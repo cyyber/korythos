@@ -48,7 +48,7 @@ describe("Hardhat QRL node", function () {
     assert.equal(await node.getGasPrice(), bigint(0));
     assert.deepEqual(await node.getCode("contract"), new Uint8Array([1]));
     assert.deepEqual(
-      await node.getStorageAt("contract", new Uint8Array(32)),
+      await node.getStorageAt("contract", new Uint8Array(64)),
       new Uint8Array([2])
     );
     assert.deepEqual(
@@ -56,7 +56,7 @@ describe("Hardhat QRL node", function () {
       new Uint8Array([1])
     );
     assert.deepEqual(
-      await node.getPendingStorageAt("contract", new Uint8Array(32)),
+      await node.getPendingStorageAt("contract", new Uint8Array(64)),
       new Uint8Array([2])
     );
   });

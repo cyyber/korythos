@@ -59,11 +59,12 @@ export const rpcHash = new t.Type<Uint8Array>(
   t.identity
 );
 
+// go-qrl keys contract storage by all 512 bits of a slot.
 export const rpcStorageKey = new t.Type<Uint8Array>(
-  "DATA_32",
-  (u): u is Uint8Array => u instanceof Uint8Array && u.length === 32,
+  "DATA_64",
+  (u): u is Uint8Array => u instanceof Uint8Array && u.length === 64,
   (u, c) =>
-    typeof u === "string" && u.length === 66 && isRpcDataString(u)
+    typeof u === "string" && u.length === 130 && isRpcDataString(u)
       ? t.success(rpcHexToBytes(u))
       : t.failure(u, c),
   t.identity

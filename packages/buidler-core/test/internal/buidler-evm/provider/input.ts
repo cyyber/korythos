@@ -20,6 +20,7 @@ import {
 const QRL_ADDRESS = `Q${"1".repeat(128)}`;
 const RPC_HASH = `0x${"2".repeat(64)}`;
 const RPC_TOPIC = `0x${"3".repeat(128)}`;
+const RPC_STORAGE_KEY = `0x${"4".repeat(128)}`;
 const bigint = (value: string | number): bigint =>
   (global as any).BigInt(value);
 
@@ -135,7 +136,7 @@ describe("validateParams", function () {
       );
     });
 
-    it("Validates block lookup params and 32-byte storage keys", function () {
+    it("Validates block lookup params and 64-byte storage keys", function () {
       assert.deepEqual(validateParams(["latest"], blockTag, optionalBoolean), [
         "latest",
         undefined,
@@ -144,11 +145,15 @@ describe("validateParams", function () {
         validateParams(["0x2", true], blockTag, optionalBoolean),
         [bigint(2), true]
       );
-      assert.deepEqual(validateParams([RPC_HASH], rpcStorageKey), [
-        Uint8Array.from(Buffer.from(RPC_HASH.slice(2), "hex")),
+      assert.deepEqual(validateParams([RPC_STORAGE_KEY], rpcStorageKey), [
+        Uint8Array.from(Buffer.from(RPC_STORAGE_KEY.slice(2), "hex")),
       ]);
       assert.throws(
         () => validateParams(["0x01"], rpcStorageKey),
+        InvalidArgumentsError
+      );
+      assert.throws(
+        () => validateParams([`0x${"4".repeat(64)}`], rpcStorageKey),
         InvalidArgumentsError
       );
     });

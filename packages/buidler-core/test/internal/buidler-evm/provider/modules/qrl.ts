@@ -20,7 +20,7 @@ const COINBASE = `Q${"02".repeat(64)}`;
 const BLOCK_HASH = "0x".concat("08".repeat(32));
 const TRANSACTION_HASH = "0x".concat("04".repeat(32));
 const UNKNOWN_HASH = "0x".concat("ff".repeat(32));
-const STORAGE_KEY = "0x".concat("03".repeat(32));
+const STORAGE_KEY = "0x".concat("03".repeat(64));
 const TOPIC = "0x".concat("07".repeat(64));
 
 const bytes = (byte: number, length: number = 32): Uint8Array =>
