@@ -54,6 +54,11 @@ by the compile task.
 
 ## Hyperion compiler configuration
 
+Hyperion 0.4.0 or later is required. From 0.4.0 the compiler derives function
+selectors, error selectors and event topics with Keccak-512, and the contract
+helpers, revert reason decoding and `console.log` decoding expect that. Code
+compiled by an earlier `hypc` is not supported.
+
 The default configuration uses a local compiler:
 
 ~~~js
@@ -86,7 +91,7 @@ and repository URL:
 ~~~js
 module.exports = {
   hyperion: {
-    version: "0.2.0",
+    version: "0.4.0",
     compilerRepositoryUrl: "https://compilers.example/hyperion/linux-amd64/",
     optimizer: {
       enabled: false,
@@ -108,16 +113,16 @@ Downloaded compiler selection uses `list.json` at the repository root:
 {
   "builds": [
     {
-      "path": "builds/hypc-0.2.0",
-      "version": "0.2.0",
-      "longVersion": "0.2.0+commit.abcdef12",
+      "path": "builds/hypc-0.4.0",
+      "version": "0.4.0",
+      "longVersion": "0.4.0+commit.abcdef12",
       "keccak256": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
     }
   ],
   "releases": {
-    "0.2.0": "builds/hypc-0.2.0"
+    "0.4.0": "builds/hypc-0.4.0"
   },
-  "latestRelease": "0.2.0"
+  "latestRelease": "0.4.0"
 }
 ~~~
 

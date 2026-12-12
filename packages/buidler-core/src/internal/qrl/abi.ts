@@ -1,5 +1,5 @@
 import BN from "bn.js";
-import { keccak_256 } from "js-sha3";
+import { keccak_512 } from "js-sha3";
 
 import { HardhatError } from "../core/errors";
 import { ERRORS } from "../core/errors-list";
@@ -284,12 +284,15 @@ function findConstructorFragment(abi: any): QrlAbiFunction | undefined {
   return matches[0];
 }
 
+// Hyperion (hypc >= 0.4.0) derives function selectors and event topics
+// with Keccak-512: a selector is the first four bytes of the hash of the
+// signature, and the first topic of an event is the whole 64-byte hash.
 function getFunctionSelector(fragment: QrlAbiFunction): string {
-  return keccak_256(getFunctionSignature(fragment)).slice(0, 8);
+  return keccak_512(getFunctionSignature(fragment)).slice(0, 8);
 }
 
 function getEventTopic(fragment: QrlAbiFunction): string {
-  return rightPadWord(keccak_256(getEventSignature(fragment)));
+  return keccak_512(getEventSignature(fragment));
 }
 
 function getEventSignature(fragment: QrlAbiFunction): string {

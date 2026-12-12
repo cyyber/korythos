@@ -1,6 +1,6 @@
 import { assert } from "chai";
 import * as fs from "fs";
-import { keccak_256 } from "js-sha3";
+import { keccak_512 } from "js-sha3";
 import path from "path";
 
 import {
@@ -41,6 +41,16 @@ describe("QRL console log decoding", () => {
       Buffer.from("71726c2e636f6e736f6c652e6c6f67", "hex").toString(),
       "qrl.console.log"
     );
+  });
+
+  it("writes the console address into console.hyp in checksummed casing", () => {
+    // hypc rejects an address literal that is not in its canonical casing.
+    const consoleHyp = fs.readFileSync(
+      path.join(__dirname, "..", "..", "..", "..", "console.hyp"),
+      "utf8"
+    );
+
+    assert.include(consoleHyp, toQrlChecksumAddress(QRL_CONSOLE_LOG_ADDRESS));
   });
 
   it("recognizes console calls through neutral VM frame events", () => {
@@ -130,7 +140,7 @@ describe("QRL console log decoding", () => {
       const signature = `log(${types.join(",")})`;
       assert.equal(
         selector,
-        keccak_256(signature).slice(0, 8),
+        keccak_512(signature).slice(0, 8),
         `selector mismatch for ${signature}`
       );
     }

@@ -560,7 +560,9 @@ export class HardhatQrlvmProvider extends EventEmitter implements IQrlProvider {
   }
 }
 
-const ERROR_STRING_SELECTOR = "0x08c379a0";
+// Selectors of the compiler's built-in errors. Hyperion (hypc >= 0.4.0)
+// derives them with Keccak-512: bytes4(keccak512("Error(string)")).
+const ERROR_STRING_SELECTOR = "0x2b24bd42";
 const QRL_HEX_DATA_REGEX = /^(0x|0X)?[0-9a-fA-F]*$/;
 
 function createRawTransactionSigner(utilQrl: any, chainId: number): any {
@@ -592,7 +594,8 @@ function createRawTransactionSigner(utilQrl: any, chainId: number): any {
       ),
   };
 }
-const PANIC_SELECTOR = "0x4e487b71";
+// bytes4(keccak512("Panic(uint512)")): the panic code is one 64-byte word.
+const PANIC_SELECTOR = "0x137f82bd";
 const PANIC_DESCRIPTIONS: { [code: string]: string } = {
   "0": "generic compiler panic",
   "1": "assertion failed",
@@ -654,7 +657,7 @@ function decodeQrlRevertReason(data: unknown): string | undefined {
     if (data.startsWith(PANIC_SELECTOR)) {
       const [code] = decodeQrlFunctionResult(
         REVERT_PANIC_ABI,
-        "Panic(uint256)",
+        "Panic(uint512)",
         body
       );
       const description = PANIC_DESCRIPTIONS[code.toString(10)];
@@ -685,8 +688,8 @@ const REVERT_PANIC_ABI = [
   {
     type: "function",
     name: "Panic",
-    inputs: [{ name: "code", type: "uint256" }],
-    outputs: [{ name: "code", type: "uint256" }],
+    inputs: [{ name: "code", type: "uint512" }],
+    outputs: [{ name: "code", type: "uint512" }],
     stateMutability: "view",
   },
 ];

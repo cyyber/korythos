@@ -148,7 +148,7 @@ describe("Web3 provider adapter", function () {
     const provider = new FakeQrlProvider(async () => {
       throw {
         code: "-32000",
-        data: "0x08c379a0",
+        data: "0x2b24bd42",
         message: "execution reverted",
       };
     });
@@ -161,7 +161,7 @@ describe("Web3 provider adapter", function () {
 
     assert.deepEqual(response.error, {
       code: -32000,
-      data: "0x08c379a0",
+      data: "0x2b24bd42",
       message: "execution reverted",
     });
   });

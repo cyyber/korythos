@@ -398,6 +398,6 @@ describe("QRL ABI anonymous events", () => {
 
 function eventTopic(signature: string): string {
   // tslint:disable-next-line: no-var-requires
-  const { keccak_256 } = require("js-sha3");
-  return `${keccak_256(signature)}`.padEnd(WORD_HEX, "0");
+  const { keccak_512 } = require("js-sha3");
+  return keccak_512(signature);
 }

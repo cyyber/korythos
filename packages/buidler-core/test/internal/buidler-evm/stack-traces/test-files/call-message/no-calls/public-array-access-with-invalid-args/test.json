@@ -6,7 +6,7 @@
     },
     {
       "to": 0,
-      "data": "0xf0fdf834",
+      "data": "0x45a9b947",
       "stackTrace": [
         {
           "type": "INVALID_PARAMS_ERROR",

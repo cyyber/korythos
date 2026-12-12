@@ -10,13 +10,15 @@
 
 const fs = require("fs");
 const path = require("path");
-const { keccak_256 } = require("js-sha3");
+const { keccak_512 } = require("js-sha3");
 
 // The console address observed by hardhatqrlvm; low bytes spell
 // "qrl.console.log". Must stay byte-identical to QRL_CONSOLE_LOG_ADDRESS in
 // src/internal/buidler-evm/stack-traces/consoleLogger.ts and in
-// qrljs-monorepo's @theqrl/util.
-const CONSOLE_ADDRESS = `Q${"0".repeat(98)}71726c2e636f6e736f6c652e6c6f67`;
+// qrljs-monorepo's @theqrl/util. hypc only accepts an address literal in
+// its canonical checksummed casing, so the hex letters are cased here; a
+// unit test checks the literal against toQrlChecksumAddress.
+const CONSOLE_ADDRESS = `Q${"0".repeat(98)}71726C2e636f6e736F6C652e6C6F67`;
 
 const MAX_FIXED_BYTES = 32;
 
@@ -162,7 +164,8 @@ function generateConsoleLibrary() {
 
   const entries = [...typeSetsBySignature.entries()].map(
     ([signature, types]) => {
-      const selector = keccak_256(signature).slice(0, 8);
+      // Hyperion derives selectors with Keccak-512 (hypc >= 0.4.0).
+      const selector = keccak_512(signature).slice(0, 8);
       const list = types.map((type) => `"${type}"`).join(", ");
       return `  ["${selector}", [${list}]],`;
     }

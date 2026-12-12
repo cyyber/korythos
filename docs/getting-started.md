@@ -13,7 +13,8 @@ project structure, configuration, compile, test, and scripts.
 
 - Node.js 20 or later.
 - npm.
-- A Hyperion compiler available to Hardhat's compile task.
+- A Hyperion compiler (`hypc` 0.4.0 or later) available to Hardhat's compile
+  task.
 - For local in-process tests: nothing extra — installed packages ship the QRL
   VM runtime bundled. (Working from this repository's source tree instead
   still needs a built `qrljs-monorepo` checkout exposed with

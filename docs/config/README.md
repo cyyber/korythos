@@ -81,9 +81,10 @@ module.exports = {
 ~~~
 
 `version` selects the expected compiler version. `"local"` (the default)
-uses a local binary. A concrete version such as `"0.2.0"` is downloaded only
+uses a local binary. A concrete version such as `"0.4.0"` is downloaded only
 when `compilerRepositoryUrl` or `HYPERION_COMPILER_REPOSITORY_URL` is set and
-no explicit local compiler override is present.
+no explicit local compiler override is present. Hyperion 0.4.0 or later is
+required.
 
 `compilerPath` points at a local `hypc` executable. Local selection takes
 precedence over downloads and follows this order:

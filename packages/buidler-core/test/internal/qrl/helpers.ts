@@ -754,7 +754,7 @@ describe("QRL runtime helpers", () => {
     assert.equal(response.hash, txHash);
     assert.deepEqual(provider.getLatestParams("qrl_sendTransaction"), [
       {
-        data: `0x6057361d${"0".repeat(126)}2a`,
+        data: `0x18026ff3${"0".repeat(126)}2a`,
         from: contractAddress,
         to: checksummedContractAddress,
       },
@@ -780,9 +780,9 @@ describe("QRL runtime helpers", () => {
     provider.setReturnValue("qrl_sendTransaction", txHash);
 
     // Arity-based routing: the tuple OBJECT is the ABI argument, not an
-    // overrides bag. keccak("setConfig((uint256,bool))") selector followed
-    // by the statically encoded components.
-    const expectedData = `0x6ebb5bea${"0".repeat(127)}5${"0".repeat(127)}1`;
+    // overrides bag. keccak512("setConfig((uint256,bool))") selector
+    // followed by the statically encoded components.
+    const expectedData = `0x1975cec8${"0".repeat(127)}5${"0".repeat(127)}1`;
 
     const response = await contract.setConfig({ threshold: 5, active: true });
     assert.equal(response.hash, txHash);
@@ -896,15 +896,15 @@ describe("QRL runtime helpers", () => {
 
     assert.equal(
       contract.encodeFunctionData("store", [42]),
-      `0x6057361d${"0".repeat(126)}2a`
+      `0x18026ff3${"0".repeat(126)}2a`
     );
     assert.equal(
       contract.encodeFunctionData("setOwner", [contractAddress]),
-      `0x13af4035${contractAddress.slice(1)}`
+      `0x48b516e7${contractAddress.slice(1)}`
     );
     assert.equal(
       contract.encodeFunctionData("setKey", [`0x${"11".repeat(32)}`]),
-      `0xc3d2c355${"11".repeat(32)}${"0".repeat(64)}`
+      `0x32fdf051${"11".repeat(32)}${"0".repeat(64)}`
     );
   });
 
@@ -927,15 +927,15 @@ describe("QRL runtime helpers", () => {
 
     assert.equal(
       contract.encodeFunctionData("setMessage", ["hello"]),
-      `0x368b8772${offset}${"0".repeat(127)}5${hello}${"0".repeat(118)}`
+      `0x440d93ac${offset}${"0".repeat(127)}5${hello}${"0".repeat(118)}`
     );
     assert.equal(
       contract.encodeFunctionData("setBlob", ["0x123456"]),
-      `0xdd7d5edb${offset}${"0".repeat(127)}3${"123456"}${"0".repeat(122)}`
+      `0xf79b904c${offset}${"0".repeat(127)}3${"123456"}${"0".repeat(122)}`
     );
     assert.equal(
       contract.encodeFunctionData("setAmounts", [[1, 2]]),
-      `0x4331153c${offset}${"0".repeat(127)}2${"0".repeat(127)}1${"0".repeat(
+      `0x806a9aed${offset}${"0".repeat(127)}2${"0".repeat(127)}1${"0".repeat(
         127
       )}2`
     );
@@ -952,7 +952,7 @@ describe("QRL runtime helpers", () => {
     assert.equal(result, txHash);
     assert.deepEqual(provider.getLatestParams("qrl_sendTransaction"), [
       {
-        data: `0x6057361d${"0".repeat(126)}2a`,
+        data: `0x18026ff3${"0".repeat(126)}2a`,
         from: contractAddress,
         to: checksummedContractAddress,
       },
@@ -970,7 +970,7 @@ describe("QRL runtime helpers", () => {
     assert.equal(result, txHash);
     assert.deepEqual(provider.getLatestParams("qrl_sendTransaction"), [
       {
-        data: `0x6057361d${"0".repeat(126)}2a`,
+        data: `0x18026ff3${"0".repeat(126)}2a`,
         from: contractAddress,
         to: checksummedContractAddress,
       },
@@ -991,7 +991,7 @@ describe("QRL runtime helpers", () => {
     assert.equal(result[0].toString(10), "42");
     assert.deepEqual(provider.getLatestParams("qrl_call"), [
       {
-        data: "0x2e64cec1",
+        data: "0xdc5c8a1d",
         from: contractAddress,
         to: checksummedContractAddress,
       },
@@ -1011,7 +1011,7 @@ describe("QRL runtime helpers", () => {
     assert.equal(result[0].toString(10), "42");
     assert.deepEqual(provider.getLatestParams("qrl_call"), [
       {
-        data: "0x2e64cec1",
+        data: "0xdc5c8a1d",
         from: contractAddress,
         to: checksummedContractAddress,
       },
@@ -1029,7 +1029,7 @@ describe("QRL runtime helpers", () => {
     assert.equal(result[0], toQrlChecksumAddress(owner));
     assert.deepEqual(provider.getLatestParams("qrl_call"), [
       {
-        data: "0x8da5cb5b",
+        data: "0xfdb0a4da",
         to: checksummedContractAddress,
       },
       "latest",
@@ -1062,7 +1062,7 @@ describe("QRL runtime helpers", () => {
     assert.equal(result[0], "hello");
     assert.deepEqual(provider.getLatestParams("qrl_call"), [
       {
-        data: "0xe21f37ce",
+        data: "0xaf54aa28",
         to: checksummedContractAddress,
       },
       "latest",
@@ -1298,9 +1298,7 @@ describe("QRL runtime helpers", () => {
       address: contractAddress,
       data: `0x${"0".repeat(126)}2a`,
       topics: [
-        `0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef${"0".repeat(
-          64
-        )}`,
+        "0x766f17d7f3585df8241b0d988a1e5492239287630b228ad28614ce01de12edef63548eb62ed02d641c68a3a9b53298b3c98bd6e8882544d1c8c90f73955e11f3",
         `0x${contractAddress.slice(1)}`,
         `0x${recipient.slice(1)}`,
       ],
@@ -1322,9 +1320,7 @@ describe("QRL runtime helpers", () => {
       address: contractAddress,
       data: `0x${offset}${"0".repeat(127)}5${hello}${"0".repeat(118)}`,
       topics: [
-        `0xbb4847942d98bb5bb249692c72ce235605e41502e705831e609875320ef2cac7${"0".repeat(
-          64
-        )}`,
+        "0xce7b1bf3a1dd8f2fe37fea4c7f7c3cf13da00983bc642f6c2cbf6130f074a49fb0b5ee654fe2236168915f85be49fe6d5182bce4961f21f86a2dc97e33e2e3eb",
       ],
     };
 
@@ -1341,9 +1337,7 @@ describe("QRL runtime helpers", () => {
       address: contractAddress,
       data: `0x${recipient.slice(1)}`,
       topics: [
-        `0x52d7d861f09ab3d26239d492e8968629f95e9e318cf0b73bfddc441522a15fd2${"0".repeat(
-          64
-        )}`,
+        "0x39331c12e03774fde35694a22543c6da5e0661cb88067150d44a411c4145462113b253df79e92d5c7e1532eea8f4a485dd38f3bfa9b893b030a0a5af85abe894",
         `0x${"0".repeat(64)}${"1".repeat(64)}`,
       ],
     };
@@ -1370,9 +1364,7 @@ describe("QRL runtime helpers", () => {
       address: contractAddress,
       data,
       topics: [
-        `0xfb6b36b568d5689ec98617abfd8ff0eccaade0ed49cef564581c257947852f32${"0".repeat(
-          64
-        )}`,
+        "0xed96e620c73f86d2340f0840d35e41b57f7ef74c2e5e06e712cb3ed6e02a9dd5c77f946def687d2af39d54c3b2ec15851025cfcaeb557987939efc8dcec526e7",
         `0x${"0".repeat(64)}${"2".repeat(64)}`,
       ],
     };
@@ -1409,9 +1401,7 @@ describe("QRL runtime helpers", () => {
       address: contractAddress,
       data: `0x${"0".repeat(126)}2a`,
       topics: [
-        `0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef${"0".repeat(
-          64
-        )}`,
+        "0x766f17d7f3585df8241b0d988a1e5492239287630b228ad28614ce01de12edef63548eb62ed02d641c68a3a9b53298b3c98bd6e8882544d1c8c90f73955e11f3",
         `0x${contractAddress.slice(1)}`,
         `0x${recipient.slice(1)}`,
       ],
@@ -1446,9 +1436,7 @@ describe("QRL runtime helpers", () => {
           address: contractAddress.toLowerCase().replace(/^q/, "Q"),
           data: `0x${"0".repeat(126)}2a`,
           topics: [
-            `0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef${"0".repeat(
-              64
-            )}`,
+            "0x766f17d7f3585df8241b0d988a1e5492239287630b228ad28614ce01de12edef63548eb62ed02d641c68a3a9b53298b3c98bd6e8882544d1c8c90f73955e11f3",
             `0x${contractAddress.slice(1)}`,
             `0x${recipient.slice(1)}`,
           ],
@@ -1599,7 +1587,7 @@ describe("QRL runtime helpers", () => {
 
       assert.equal(
         contract.encodeFunctionData("store", [42]),
-        `0x6057361d${"0".repeat(126)}2a`
+        `0x18026ff3${"0".repeat(126)}2a`
       );
       assert.deepEqual(
         contract

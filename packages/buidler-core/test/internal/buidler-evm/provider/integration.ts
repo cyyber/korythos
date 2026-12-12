@@ -645,7 +645,7 @@ describe("Hardhat QRLVM provider", function () {
     const provider = createLocalProviderWithReverter();
     // Runtime returning the canonical Error("locked") payload observed from
     // hypc: selector + 64-byte offset/length words + padded string.
-    const errorStringData = `08c379a0${"40".padStart(128, "0")}${"6".padStart(
+    const errorStringData = `2b24bd42${"40".padStart(128, "0")}${"6".padStart(
       128,
       "0"
     )}${Buffer.from("locked").toString("hex").padEnd(128, "0")}`;
@@ -669,7 +669,7 @@ describe("Hardhat QRLVM provider", function () {
 
   it("decodes Panic codes with their standard names", async () => {
     const provider = createLocalProviderWithReverter();
-    const panicData = `4e487b71${"11".padStart(128, "0")}`;
+    const panicData = `137f82bd${"11".padStart(128, "0")}`;
     const contractAddress = await deployRuntime(
       provider,
       revertWithPayloadRuntime(panicData)

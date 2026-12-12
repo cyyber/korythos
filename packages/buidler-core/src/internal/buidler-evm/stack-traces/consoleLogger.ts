@@ -1,4 +1,4 @@
-import { keccak_256 } from "js-sha3";
+import { keccak_512 } from "js-sha3";
 
 import { decodeQrlFunctionResult, getFunctionSignature } from "../../qrl/abi";
 
@@ -73,7 +73,7 @@ interface ConsoleLogEntry {
 const SELECTOR_TO_ENTRY: Map<string, ConsoleLogEntry> = new Map(
   CONSOLE_LOG_ABI.map((fragment, index) => {
     const signature = getFunctionSignature(fragment);
-    const selector = keccak_256(signature).slice(0, 8);
+    const selector = keccak_512(signature).slice(0, 8);
     return [selector, { signature, types: CONSOLE_LOG_TYPE_SETS[index] }];
   })
 );

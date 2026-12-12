@@ -578,7 +578,7 @@ function decodeRevertMessage(data: Uint8Array | undefined): string {
     return "";
   }
   const selector = Buffer.from(data.slice(0, 4)).toString("hex");
-  if (selector !== "08c379a0") {
+  if (selector !== "2b24bd42") {
     return "";
   }
   try {

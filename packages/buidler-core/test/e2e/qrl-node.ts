@@ -2,7 +2,7 @@ import { assert } from "chai";
 import { ChildProcess, execFile, spawn } from "child_process";
 import fsExtra from "fs-extra";
 import http from "http";
-import { keccak_256 } from "js-sha3";
+import { keccak_512 } from "js-sha3";
 import path from "path";
 import { promisify } from "util";
 
@@ -715,7 +715,7 @@ describe("QRL node e2e", function () {
       });
       const contractAddress = receiptOfDeploy.result.contractAddress;
 
-      const boomSelector = keccak_256("boom()").slice(0, 8);
+      const boomSelector = keccak_512("boom()").slice(0, 8);
       const boom = await rpcRequest(port, {
         jsonrpc: "2.0",
         method: "qrl_sendTransaction",
@@ -732,7 +732,7 @@ describe("QRL node e2e", function () {
       assert.equal(boom.error.code, -32000);
       assert.match(boom.error.transactionHash, /^0x[0-9a-f]{64}$/);
       // Error("boom") revert payload survives the HTTP layer.
-      assert.include(boom.error.data, "08c379a0");
+      assert.include(boom.error.data, "2b24bd42");
       const boomReceipt = await rpcRequest(port, {
         jsonrpc: "2.0",
         method: "qrl_getTransactionReceipt",
