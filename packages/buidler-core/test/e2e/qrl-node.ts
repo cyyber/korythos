@@ -352,7 +352,7 @@ describe("QRL node e2e", function () {
         params: [signedRawTransfer(qrlJsMonorepoPath)],
         id: 10,
       });
-      assert.match(rawResponse.result, /^0x[0-9a-f]{64}$/);
+      assert.match(rawResponse.result, /^0x[0-9a-f]{128}$/);
       const rawReceipt = await rpcRequest(port, {
         jsonrpc: "2.0",
         method: "qrl_getTransactionReceipt",
@@ -730,7 +730,7 @@ describe("QRL node e2e", function () {
         id: 6,
       });
       assert.equal(boom.error.code, -32000);
-      assert.match(boom.error.transactionHash, /^0x[0-9a-f]{64}$/);
+      assert.match(boom.error.transactionHash, /^0x[0-9a-f]{128}$/);
       // Error("boom") revert payload survives the HTTP layer.
       assert.include(boom.error.data, "2b24bd42");
       const boomReceipt = await rpcRequest(port, {

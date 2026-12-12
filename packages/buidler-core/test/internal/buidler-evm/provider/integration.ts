@@ -482,7 +482,7 @@ describe("Hardhat QRLVM provider", function () {
       },
     ]);
 
-    assert.match(txHash, /^0x[0-9a-f]{64}$/i);
+    assert.match(txHash, /^0x[0-9a-f]{128}$/i);
     assert.equal(await provider.send("qrl_blockNumber"), "0x1");
     assert.equal(await provider.send("qrl_getBalance", [RECEIVER]), "0x2a");
 
@@ -554,7 +554,7 @@ describe("Hardhat QRLVM provider", function () {
     assert.isDefined(caught);
     assert.match(caught.message, /revert/i);
     // The failed tx hash is part of the message and a field on the error.
-    assert.match(caught.transactionHash, /^0x[0-9a-f]{64}$/);
+    assert.match(caught.transactionHash, /^0x[0-9a-f]{128}$/);
     assert.include(caught.message, `tx: ${caught.transactionHash}`);
     // Raw revert data stays decodable for custom errors.
     assert.isTrue(caught.data.endsWith("2a"));
@@ -1088,7 +1088,7 @@ describe("Hardhat QRLVM provider", function () {
       },
     ]);
 
-    assert.match(txHash, /^0x[0-9a-f]{64}$/i);
+    assert.match(txHash, /^0x[0-9a-f]{128}$/i);
     assert.equal(await provider.send("qrl_blockNumber"), "0x1");
   });
 });
