@@ -70,6 +70,9 @@ function fixture() {
       transactionsRoot: bytes(14),
       receiptsRoot: bytes(15),
       logsBloom: bytes(0, 256),
+      random: bytes(16),
+      extraData: new Uint8Array([0xca, 0xfe]),
+      withdrawalsRoot: bytes(17),
     },
     transactions: [tx],
     receipts: [receipt],
@@ -110,6 +113,9 @@ describe("QRL RPC output", function () {
     const withTransactions = getRpcBlock(block, true);
     assert.equal(withTransactions.number, "0x7");
     assert.equal(withTransactions.miner, address(5).toString());
+    assert.equal(withTransactions.prevRandao, `0x${"10".repeat(64)}`);
+    assert.equal(withTransactions.extraData, "0xcafe");
+    assert.equal(withTransactions.withdrawalsRoot, `0x${"11".repeat(64)}`);
     assert.equal(
       (withTransactions.transactions[0] as any).from,
       address(1).toString()

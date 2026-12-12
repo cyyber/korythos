@@ -717,6 +717,14 @@ describe("Hardhat QRLVM provider", function () {
       "latest",
       false,
     ]);
+    // As in go-qrl: a 64-byte RANDAO mix, and the empty trie root for a
+    // block without withdrawals.
+    assert.match(block.prevRandao, /^0x[0-9a-f]{128}$/);
+    assert.equal(block.extraData, "0x");
+    assert.equal(
+      block.withdrawalsRoot,
+      "0xa088c353acbb4ba1d73c451acd04ce0c09dc20b5991305555c66d143aa763dc629084179101f69d2fef68731dd99c81a8357595303d53eace341a141df4cb52e"
+    );
     assert.equal(
       await provider.send("qrl_getBlockTransactionCountByHash", [block.hash]),
       "0x1"

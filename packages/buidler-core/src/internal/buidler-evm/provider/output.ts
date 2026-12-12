@@ -56,6 +56,9 @@ interface QrlBlockLike {
     transactionsRoot: Uint8Array;
     receiptsRoot: Uint8Array;
     logsBloom: Uint8Array;
+    random: Uint8Array;
+    extraData: Uint8Array;
+    withdrawalsRoot: Uint8Array;
   };
   transactions: ReadonlyArray<QrlTransactionLike>;
   receipts: ReadonlyArray<QrlReceiptLike>;
@@ -75,6 +78,9 @@ export interface RpcBlockOutput {
   transactionsRoot: string;
   receiptsRoot: string;
   logsBloom: string;
+  prevRandao: string;
+  extraData: string;
+  withdrawalsRoot: string;
   transactions: string[] | RpcTransactionOutput[];
   receipts: RpcTransactionReceiptOutput[];
 }
@@ -190,6 +196,9 @@ export function getRpcBlock(
     transactionsRoot: bufferToRpcData(block.header.transactionsRoot),
     receiptsRoot: bufferToRpcData(block.header.receiptsRoot),
     logsBloom: bufferToRpcData(block.header.logsBloom),
+    prevRandao: bufferToRpcData(block.header.random),
+    extraData: bufferToRpcData(block.header.extraData),
+    withdrawalsRoot: bufferToRpcData(block.header.withdrawalsRoot),
     transactions: includeTransactions
       ? block.transactions.map((tx, index) =>
           getRpcTransaction(
