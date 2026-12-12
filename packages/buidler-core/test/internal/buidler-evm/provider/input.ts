@@ -18,7 +18,7 @@ import {
 } from "../../../../src/internal/buidler-evm/provider/input";
 
 const QRL_ADDRESS = `Q${"1".repeat(128)}`;
-const RPC_HASH = `0x${"2".repeat(64)}`;
+const RPC_HASH = `0x${"2".repeat(128)}`;
 const RPC_TOPIC = `0x${"3".repeat(128)}`;
 const RPC_STORAGE_KEY = `0x${"4".repeat(128)}`;
 const bigint = (value: string | number): bigint =>
@@ -121,17 +121,22 @@ describe("validateParams", function () {
       );
     });
 
-    it("Uses 32-byte hashes and 64-byte QRL topics", function () {
+    it("Uses 64-byte hashes and 64-byte QRL topics", function () {
+      const shortValue = `0x${"2".repeat(64)}`;
+
       assert.deepEqual(validateParams([RPC_TOPIC], rpcTopic), [
         Uint8Array.from(Buffer.from(RPC_TOPIC.slice(2), "hex")),
       ]);
       assert.doesNotThrow(() => validateParams([[RPC_TOPIC]], logTopics));
+      assert.deepEqual(validateParams([RPC_HASH], rpcHash), [
+        Uint8Array.from(Buffer.from(RPC_HASH.slice(2), "hex")),
+      ]);
       assert.throws(
-        () => validateParams([RPC_HASH], rpcTopic),
+        () => validateParams([shortValue], rpcTopic),
         InvalidArgumentsError
       );
       assert.throws(
-        () => validateParams([RPC_TOPIC], rpcHash),
+        () => validateParams([shortValue], rpcHash),
         InvalidArgumentsError
       );
     });

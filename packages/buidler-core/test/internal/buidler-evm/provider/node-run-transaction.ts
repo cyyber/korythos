@@ -41,15 +41,15 @@ describe("Hardhat QRL node transactions", function () {
     assert.equal(result.block.header.timestamp, bigint(11));
     assert.deepEqual(
       result.block.header.parentHash,
-      new Uint8Array(32).fill(1)
+      new Uint8Array(64).fill(1)
     );
     assert.deepEqual(
       result.block.header.transactionsRoot,
-      new Uint8Array(32).fill(20)
+      new Uint8Array(64).fill(20)
     );
     assert.deepEqual(
       result.block.header.receiptsRoot,
-      new Uint8Array(32).fill(21)
+      new Uint8Array(64).fill(21)
     );
     assert.deepEqual(result.receipt.blockHash, result.block.hash());
     assert.strictEqual(await node.getLatestBlock(), result.block);
@@ -151,7 +151,7 @@ describe("Hardhat QRL node transactions", function () {
     const node = await HardhatNode.create(
       createRuntime(async () => runTxResult())
     );
-    const unknownHash = new Uint8Array(32).fill(99);
+    const unknownHash = new Uint8Array(64).fill(99);
 
     assert.isUndefined(await node.getTransactionByHash(unknownHash));
     assert.isUndefined(await node.getIndexedTransactionByHash(unknownHash));
@@ -610,7 +610,7 @@ describe("Hardhat QRL node transactions", function () {
     const filterId = await node.newPendingTransactionFilter();
     const snapshot = await node.takeSnapshot();
     const transaction = pendingTx(22);
-    const expectedHash = `0x${"16".repeat(32)}`;
+    const expectedHash = `0x${"16".repeat(64)}`;
 
     await node.runTransaction(transaction, "sender");
     assert.deepEqual(await node.getFilterChanges(filterId), [expectedHash]);
@@ -809,7 +809,7 @@ describe("Hardhat QRL node transactions", function () {
     const hashSubscription = node.newPendingTransactionsSubscription();
     const fullSubscription = node.newPendingTransactionsSubscription(true);
     const transaction = estimationTx(100_000);
-    const expectedHash = `0x${"15".repeat(32)}`;
+    const expectedHash = `0x${"15".repeat(64)}`;
 
     await node.runTransaction(transaction, "sender");
 
@@ -956,7 +956,7 @@ function estimationTx(gasLimit: number, to: any = "receiver"): any {
     extraParams: new Uint8Array(),
     signature: new Uint8Array(),
     publicKey: new Uint8Array(),
-    hash: () => new Uint8Array(32).fill(21),
+    hash: () => new Uint8Array(64).fill(21),
   };
 }
 
@@ -970,14 +970,14 @@ function pendingTx(
     value: bigint(value),
     gasUsed: bigint(gasUsed),
     gasLimit: bigint(100_000),
-    hash: () => new Uint8Array(32).fill(hashByte),
+    hash: () => new Uint8Array(64).fill(hashByte),
   };
 }
 
 function tx(chainId: bigint = bigint(1)): any {
   return {
     chainId,
-    hash: () => new Uint8Array(32).fill(9),
+    hash: () => new Uint8Array(64).fill(9),
   };
 }
 
@@ -986,7 +986,7 @@ function signer(
 ): QrlNodeSigner {
   return {
     chainId: bigint(1),
-    hash: () => new Uint8Array(32),
+    hash: () => new Uint8Array(64),
     verify: () => options.valid ?? true,
     sender: () => {
       if (options.senderError === true) {
@@ -999,7 +999,7 @@ function signer(
 
 function runTxResult(): any {
   return {
-    txHash: new Uint8Array(32).fill(9),
+    txHash: new Uint8Array(64).fill(9),
     sender: "sender",
     to: "receiver",
     returnValue: new Uint8Array(),
@@ -1085,7 +1085,7 @@ function createRuntime(
     }
 
     public hash(): Uint8Array {
-      return new Uint8Array(32).fill(Number(this.header.number) + 1);
+      return new Uint8Array(64).fill(Number(this.header.number) + 1);
     }
   }
 
@@ -1099,8 +1099,8 @@ function createRuntime(
     },
     blockQrl: {
       QRLBlock: Block,
-      genQRLTransactionsRoot: async () => new Uint8Array(32).fill(20),
-      genQRLReceiptsRoot: async () => new Uint8Array(32).fill(21),
+      genQRLTransactionsRoot: async () => new Uint8Array(64).fill(20),
+      genQRLReceiptsRoot: async () => new Uint8Array(64).fill(21),
     },
   };
 }
@@ -1128,7 +1128,7 @@ class StateManager {
 
   public async getStateRoot(): Promise<Uint8Array> {
     const balance = await this.getBalance("receiver");
-    return new Uint8Array(32).fill(Number(balance));
+    return new Uint8Array(64).fill(Number(balance));
   }
 
   public async checkpoint(): Promise<void> {

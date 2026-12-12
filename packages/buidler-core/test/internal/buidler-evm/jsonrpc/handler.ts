@@ -38,7 +38,7 @@ class MockProvider extends EventEmitter {
       const error: any = new Error("QRL execution reverted");
       error.code = -32000;
       error.data = "0x2b24bd42aabb";
-      error.transactionHash = `0x${"ab".repeat(32)}`;
+      error.transactionHash = `0x${"ab".repeat(64)}`;
       throw error;
     }
     if (method === "qrl_boom") {
@@ -137,7 +137,7 @@ describe("QRL JSON-RPC server", function () {
 
     assert.equal(response.error.code, -32000);
     assert.equal(response.error.data, "0x2b24bd42aabb");
-    assert.equal(response.error.transactionHash, `0x${"ab".repeat(32)}`);
+    assert.equal(response.error.transactionHash, `0x${"ab".repeat(64)}`);
   });
 
   it("handles batches independently with 1:1 id mapping", async function () {

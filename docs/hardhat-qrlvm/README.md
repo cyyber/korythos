@@ -179,6 +179,10 @@ probes the connection on startup works against `hardhatqrlvm` too:
 - `debug_traceCall`, `debug_traceTransaction` (go-qrl-shaped `structLogs`;
   see the [stack traces guide](../guides/stack-traces.md))
 
+As in go-qrl, block hashes, transaction hashes and storage keys are 64 bytes.
+A method that takes one of them, such as `qrl_getBlockByHash`,
+`qrl_getTransactionReceipt` or `qrl_getStorageAt`, rejects a 32-byte value.
+
 The local provider also supports local test helpers such as:
 
 - `qrl_snapshot`

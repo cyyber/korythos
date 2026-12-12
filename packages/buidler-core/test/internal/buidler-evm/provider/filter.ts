@@ -56,7 +56,7 @@ describe("QRL filters", function () {
     assert.throws(
       () =>
         parseLogFilter({
-          blockHash: `0x${"01".repeat(32)}`,
+          blockHash: `0x${"01".repeat(64)}`,
           fromBlock: "latest",
         }),
       InvalidArgumentsError

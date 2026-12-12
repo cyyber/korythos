@@ -115,7 +115,7 @@ async function createNode(): Promise<HardhatNode> {
 function tx(hashByte: number): any {
   return {
     chainId: bigint(1),
-    hash: () => new Uint8Array(32).fill(hashByte),
+    hash: () => new Uint8Array(64).fill(hashByte),
   };
 }
 
@@ -182,7 +182,7 @@ function createRuntime(
     }
 
     public hash(): Uint8Array {
-      return new Uint8Array(32).fill(Number(this.header.number) + 1);
+      return new Uint8Array(64).fill(Number(this.header.number) + 1);
     }
   }
 
@@ -195,8 +195,8 @@ function createRuntime(
     },
     blockQrl: {
       QRLBlock: Block,
-      genQRLTransactionsRoot: async () => new Uint8Array(32).fill(20),
-      genQRLReceiptsRoot: async () => new Uint8Array(32).fill(21),
+      genQRLTransactionsRoot: async () => new Uint8Array(64).fill(20),
+      genQRLReceiptsRoot: async () => new Uint8Array(64).fill(21),
     },
   };
 }
@@ -217,7 +217,7 @@ class StateManager {
   }
 
   public async getStateRoot(): Promise<Uint8Array> {
-    return new Uint8Array(32).fill(Number(await this.getBalance("receiver")));
+    return new Uint8Array(64).fill(Number(await this.getBalance("receiver")));
   }
 
   public async checkpoint(): Promise<void> {

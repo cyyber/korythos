@@ -24,7 +24,7 @@ import { MockedProvider } from "../core/providers/mocks";
 describe("QRL runtime helpers", () => {
   const contractAddress = `Q${"a".repeat(128)}`;
   const checksummedContractAddress = toQrlChecksumAddress(contractAddress);
-  const txHash = `0x${"1".repeat(64)}`;
+  const txHash = `0x${"1".repeat(128)}`;
   let provider: MockedProvider;
   let artifact: Artifact;
   let helpers: ReturnType<typeof createQrlRuntimeHelpers>;
@@ -600,7 +600,7 @@ describe("QRL runtime helpers", () => {
   it("rejects a transaction receipt for a different hash", async () => {
     provider.setReturnValue("qrl_getTransactionReceipt", {
       status: "0x1",
-      transactionHash: `0x${"2".repeat(64)}`,
+      transactionHash: `0x${"2".repeat(128)}`,
     });
 
     await expectHardhatErrorAsync(
@@ -666,7 +666,7 @@ describe("QRL runtime helpers", () => {
   it("rejects a transaction response receipt with a mismatched hash", async () => {
     provider.setReturnValue("qrl_getTransactionReceipt", {
       status: "0x1",
-      transactionHash: `0x${"2".repeat(64)}`,
+      transactionHash: `0x${"2".repeat(128)}`,
     });
 
     const response = createTransactionResponse(

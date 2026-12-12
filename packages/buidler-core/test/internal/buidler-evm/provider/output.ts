@@ -12,7 +12,7 @@ import {
 
 const bigint = (value: string | number): bigint =>
   (global as any).BigInt(value);
-const bytes = (byte: number, length = 32): Uint8Array =>
+const bytes = (byte: number, length = 64): Uint8Array =>
   new Uint8Array(length).fill(byte);
 const address = (byte: number) => ({
   toString: () => `Q${byte.toString(16).padStart(2, "0").repeat(64)}`,
@@ -97,7 +97,7 @@ describe("QRL RPC output", function () {
       block.receipts[0].from
     );
 
-    assert.equal(transaction.hash, `0x${"01".repeat(32)}`);
+    assert.equal(transaction.hash, `0x${"01".repeat(64)}`);
     assert.equal(transaction.type, "0x2");
     assert.equal(transaction.from, address(1).toString());
     assert.equal(transaction.to, address(2).toString());
@@ -105,7 +105,7 @@ describe("QRL RPC output", function () {
     assert.equal(transaction.blockNumber, "0x7");
 
     const hashesOnly = getRpcBlock(block, false);
-    assert.deepEqual(hashesOnly.transactions, [`0x${"01".repeat(32)}`]);
+    assert.deepEqual(hashesOnly.transactions, [`0x${"01".repeat(64)}`]);
 
     const withTransactions = getRpcBlock(block, true);
     assert.equal(withTransactions.number, "0x7");
@@ -125,7 +125,7 @@ describe("QRL RPC output", function () {
     assert.equal(rpcLog.topics[0], `0x${"04".repeat(64)}`);
     assert.equal(rpcLog.blockNumber, "0x7");
     assert.equal(rpcLog.transactionIndex, "0x0");
-    assert.equal(rpcReceipt.transactionHash, `0x${"01".repeat(32)}`);
+    assert.equal(rpcReceipt.transactionHash, `0x${"01".repeat(64)}`);
     assert.equal(rpcReceipt.effectiveGasPrice, "0x4");
     assert.deepEqual(rpcReceipt.logs, [rpcLog]);
   });

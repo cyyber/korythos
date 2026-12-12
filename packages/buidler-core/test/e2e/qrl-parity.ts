@@ -319,7 +319,7 @@ const { seedToAccount } = require("@theqrl/web3-qrl-accounts");
 
 const WAIT_TIMEOUT_MS = 300000;
 const TRANSFER_VALUE = 42n;
-const EMPTY_TRIE_ROOT = "0x56e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421";
+const EMPTY_TRIE_ROOT = "0xa088c353acbb4ba1d73c451acd04ce0c09dc20b5991305555c66d143aa763dc629084179101f69d2fef68731dd99c81a8357595303d53eace341a141df4cb52e";
 
 async function rpc(method, params = []) {
   return hre.network.provider.send(method, params);

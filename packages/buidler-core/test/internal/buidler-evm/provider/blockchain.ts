@@ -89,9 +89,9 @@ describe("QRL blockchain", function () {
   it("Reports missing blocks without corrupting its indexes", async function () {
     const blockchain = new Blockchain();
     await assertRejects(() => getLatestBlock(blockchain));
-    await assertRejects(() => getBlock(blockchain, new Uint8Array(32).fill(9)));
+    await assertRejects(() => getBlock(blockchain, new Uint8Array(64).fill(9)));
     await assertRejects(() =>
-      deleteBlock(blockchain, new Uint8Array(32).fill(9))
+      deleteBlock(blockchain, new Uint8Array(64).fill(9))
     );
 
     const genesis = block(0, 1);
@@ -101,7 +101,7 @@ describe("QRL blockchain", function () {
 });
 
 function block(number: number, hashByte: number): Block {
-  const hash = new Uint8Array(32).fill(hashByte);
+  const hash = new Uint8Array(64).fill(hashByte);
   return {
     header: { number: bigint(number) },
     hash: () => new Uint8Array(hash),

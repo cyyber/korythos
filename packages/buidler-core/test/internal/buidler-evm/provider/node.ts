@@ -83,7 +83,7 @@ describe("Hardhat QRL node", function () {
     assert.equal(await node.getLatestBlockNumber(), bigint(0));
     assert.equal(latest.header.timestamp, bigint(123));
     assert.equal(latest.header.gasLimit, bigint(456));
-    assert.deepEqual(latest.header.stateRoot, new Uint8Array(32).fill(7));
+    assert.deepEqual(latest.header.stateRoot, new Uint8Array(64).fill(7));
   });
 
   it("Initializes and exposes local accounts", async function () {
@@ -110,7 +110,7 @@ function createRuntime(): QrlNodeRuntime {
     public constructor(public readonly options: any) {}
 
     public async getStateRoot(): Promise<Uint8Array> {
-      return new Uint8Array(32).fill(7);
+      return new Uint8Array(64).fill(7);
     }
 
     public async getBalance(address: any): Promise<bigint> {
@@ -157,7 +157,7 @@ function createRuntime(): QrlNodeRuntime {
     }
 
     public hash(): Uint8Array {
-      return new Uint8Array(32).fill(11);
+      return new Uint8Array(64).fill(11);
     }
   }
 
@@ -170,8 +170,8 @@ function createRuntime(): QrlNodeRuntime {
     },
     blockQrl: {
       QRLBlock: Block,
-      genQRLTransactionsRoot: async () => new Uint8Array(32),
-      genQRLReceiptsRoot: async () => new Uint8Array(32),
+      genQRLTransactionsRoot: async () => new Uint8Array(64),
+      genQRLReceiptsRoot: async () => new Uint8Array(64),
     },
   };
 }

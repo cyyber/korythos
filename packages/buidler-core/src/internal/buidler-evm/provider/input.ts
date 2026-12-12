@@ -24,8 +24,9 @@ const isRpcQuantityString = (u: unknown): u is string =>
 const isRpcDataString = (u: unknown): u is string =>
   typeof u === "string" && u.match(/^0x(?:[0-9a-fA-F]{2})*$/) !== null;
 
+// go-qrl hashes blocks and transactions with Keccak-512: a hash is 64 bytes.
 const isRpcHashString = (u: unknown): u is string =>
-  typeof u === "string" && u.length === 66 && isRpcDataString(u);
+  typeof u === "string" && u.length === 130 && isRpcDataString(u);
 
 const isRpcTopicString = (u: unknown): u is string =>
   typeof u === "string" && u.length === 130 && isRpcDataString(u);

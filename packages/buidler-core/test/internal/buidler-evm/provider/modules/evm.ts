@@ -11,7 +11,7 @@ import { HardhatNode } from "../../../../../src/internal/buidler-evm/provider/no
 const bigint = (value: string | number): bigint =>
   (global as any).BigInt(value);
 const ADDRESS = `Q${"01".repeat(64)}`;
-const BLOCK_HASH = `0x${"09".repeat(32)}`;
+const BLOCK_HASH = `0x${"09".repeat(64)}`;
 
 describe("Evm module", function () {
   it("increases time and sets the next block timestamp", async function () {
@@ -116,7 +116,7 @@ function createModule(operations: any[]): EvmModule {
       },
       mineBlock: async (options: any) => {
         operations.push({ type: "mine", options });
-        return { hash: () => new Uint8Array(32).fill(9) };
+        return { hash: () => new Uint8Array(64).fill(9) };
       },
       takeSnapshot: async () => {
         const id = nextSnapshot;

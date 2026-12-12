@@ -16,7 +16,7 @@ const bigint = (value: string | number): bigint =>
 
 const FROM = `Q${"01".repeat(64)}`;
 const TO = `Q${"02".repeat(64)}`;
-const TRANSACTION_HASH = `0x${"03".repeat(32)}`;
+const TRANSACTION_HASH = `0x${"03".repeat(64)}`;
 
 describe("Debug module", function () {
   it("traces a transaction by hash with the requested config", async function () {
@@ -32,7 +32,7 @@ describe("Debug module", function () {
     assert.deepEqual(calls, [
       {
         method: "transaction",
-        hash: new Uint8Array(32).fill(3),
+        hash: new Uint8Array(64).fill(3),
         config: { disableStack: true, enableMemory: true, limit: 2 },
       },
     ]);

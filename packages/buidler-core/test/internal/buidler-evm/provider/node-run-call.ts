@@ -203,7 +203,7 @@ function createRuntime(
     }
 
     public hash(): Uint8Array {
-      return new Uint8Array(32).fill(11);
+      return new Uint8Array(64).fill(11);
     }
   }
 
@@ -225,8 +225,8 @@ function createRuntime(
     },
     blockQrl: {
       QRLBlock: Block,
-      genQRLTransactionsRoot: async () => new Uint8Array(32),
-      genQRLReceiptsRoot: async () => new Uint8Array(32),
+      genQRLTransactionsRoot: async () => new Uint8Array(64),
+      genQRLReceiptsRoot: async () => new Uint8Array(64),
     },
   };
 }
@@ -238,7 +238,7 @@ class StateManager {
   public constructor(_options: any) {}
 
   public async getStateRoot(): Promise<Uint8Array> {
-    return new Uint8Array(32).fill(7);
+    return new Uint8Array(64).fill(7);
   }
 
   public async checkpoint(): Promise<void> {

@@ -59,7 +59,7 @@ describe("Base providers wrapping", () => {
     });
 
     it("Should compose sender, gas and local signing wrappers", async () => {
-      const txHash = `0x${"1".repeat(64)}`;
+      const txHash = `0x${"1".repeat(128)}`;
       mockedProvider.setReturnValue("qrl_getTransactionCount", "0x0");
       mockedProvider.setReturnValue("qrl_gasPrice", numberToRpcQuantity(123));
       mockedProvider.setReturnValue(

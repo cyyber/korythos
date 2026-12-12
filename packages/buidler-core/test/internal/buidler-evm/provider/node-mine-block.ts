@@ -158,7 +158,7 @@ function createRuntime(generatedRoots: any[][] = []): QrlNodeRuntime {
 }
 
 function root(value: number): Uint8Array {
-  return new Uint8Array(32).fill(value);
+  return new Uint8Array(64).fill(value);
 }
 
 async function assertRejects(
