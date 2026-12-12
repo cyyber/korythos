@@ -10,7 +10,7 @@ to run JavaScript outside of a web browser.
 
 ## Installing Node.js
 
-You can skip this section if you already have a working Node.js 20 or later
+You can skip this section if you already have a working Node.js 22.12 or later
 installation. If not, install Node.js with your operating system package
 manager or with a version manager such as `nvm`.
 
@@ -23,7 +23,7 @@ sudo apt update
 sudo apt install curl git build-essential
 ```
 
-Then install Node.js 20 or later using your preferred distribution package or
+Then install Node.js 22.12 or later using your preferred distribution package or
 NodeSource setup.
 
 ### MacOS
@@ -32,9 +32,9 @@ Make sure you have git installed. You can install Node.js with `nvm`:
 
 ```sh
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
-nvm install 20
-nvm use 20
-nvm alias default 20
+nvm install 22
+nvm use 22
+nvm alias default 22
 npm install npm --global
 ```
 
@@ -46,7 +46,7 @@ xcode-select --install
 
 ### Windows
 
-Install Git for Windows and Node.js 20 or later from the official Node.js
+Install Git for Windows and Node.js 22.12 or later from the official Node.js
 download page. Use PowerShell, Windows Terminal, or WSL for the commands in
 this tutorial.
 
@@ -87,13 +87,13 @@ when using local signing, a QRL extended seed in `QRL_ACCOUNT_SEED`.
 
 ## Upgrading your Node.js installation
 
-If your Node.js version is older than 20, upgrade it before continuing. With
+If your Node.js version is older than 22.12, upgrade it before continuing. With
 `nvm`, this is:
 
 ```sh
-nvm install 20
-nvm use 20
-nvm alias default 20
+nvm install 22
+nvm use 22
+nvm alias default 22
 ```
 
 After upgrading, go back to [Checking your environment](#checking-your-environment).

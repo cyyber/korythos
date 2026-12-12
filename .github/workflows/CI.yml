@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - uses: actions/checkout@v4
       - name: Install
         run: npm install
@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - uses: actions/checkout@v4
       - name: Install
         run: npm install
@@ -41,34 +41,15 @@ jobs:
         run: npm run build-test
 
   test_windows:
-    name: Test on Windows with Node 20
+    name: Test on Windows with Node 22
     runs-on: windows-latest
     steps:
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - uses: actions/checkout@v4
       - name: Install
         run: npm install
-      - uses: actions/checkout@v4
-        with:
-          repository: adamtka42/web3.js
-          ref: migrate-64-byte-addresses
-          path: web3.js
-      - name: Enable pnpm
-        run: corepack enable pnpm
-      - name: Install web3.js
-        working-directory: web3.js
-        env:
-          npm_config_script_shell: "C:\\Program Files\\Git\\bin\\bash.exe"
-        run: pnpm install --frozen-lockfile --config.engine-strict=false
-      - name: Build web3-qrl-accounts
-        working-directory: web3.js
-        env:
-          npm_config_script_shell: "C:\\Program Files\\Git\\bin\\bash.exe"
-        run: pnpm --filter @theqrl/web3-qrl-accounts... run build
-      - name: Use local web3-qrl-accounts
-        run: npm --prefix packages/buidler-core install --no-save ./web3.js/packages/web3-qrl-accounts
       - uses: actions/checkout@v4
         with:
           repository: adamtka42/qrljs-monorepo
@@ -90,30 +71,15 @@ jobs:
         run: npm run test
 
   test_macos:
-    name: Test on MacOS with Node 20
+    name: Test on MacOS with Node 22
     runs-on: macos-13
     steps:
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - uses: actions/checkout@v4
       - name: Install
         run: npm install
-      - uses: actions/checkout@v4
-        with:
-          repository: adamtka42/web3.js
-          ref: migrate-64-byte-addresses
-          path: web3.js
-      - name: Enable pnpm
-        run: corepack enable pnpm
-      - name: Install web3.js
-        working-directory: web3.js
-        run: pnpm install --frozen-lockfile --config.engine-strict=false
-      - name: Build web3-qrl-accounts
-        working-directory: web3.js
-        run: pnpm --filter @theqrl/web3-qrl-accounts... run build
-      - name: Use local web3-qrl-accounts
-        run: npm --prefix packages/buidler-core install --no-save ./web3.js/packages/web3-qrl-accounts
       - uses: actions/checkout@v4
         with:
           repository: adamtka42/qrljs-monorepo
@@ -135,7 +101,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node: [20]
+        node: [22]
     steps:
       - uses: actions/setup-node@v4
         with:
@@ -143,21 +109,6 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install
         run: npm install
-      - uses: actions/checkout@v4
-        with:
-          repository: adamtka42/web3.js
-          ref: migrate-64-byte-addresses
-          path: web3.js
-      - name: Enable pnpm
-        run: corepack enable pnpm
-      - name: Install web3.js
-        working-directory: web3.js
-        run: pnpm install --frozen-lockfile --config.engine-strict=false
-      - name: Build web3-qrl-accounts
-        working-directory: web3.js
-        run: pnpm --filter @theqrl/web3-qrl-accounts... run build
-      - name: Use local web3-qrl-accounts
-        run: npm --prefix packages/buidler-core install --no-save ./web3.js/packages/web3-qrl-accounts
       - uses: actions/checkout@v4
         with:
           repository: adamtka42/qrljs-monorepo

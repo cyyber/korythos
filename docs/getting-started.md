@@ -11,7 +11,7 @@ project structure, configuration, compile, test, and scripts.
 
 ## Prerequisites
 
-- Node.js 20 or later.
+- Node.js 22.12 or later.
 - npm.
 - A Hyperion compiler (`hypc` 0.4.0 or later) available to Hardhat's compile
   task.
