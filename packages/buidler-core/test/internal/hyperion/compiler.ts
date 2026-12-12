@@ -66,7 +66,7 @@ describe("Hyperion compiler", function () {
     );
 
     await fsExtra.ensureDir(
-      path.join(this.tmpDir, "node_modules", "@theqrl", "hardhat")
+      path.join(this.tmpDir, "node_modules", "@theqrl", "korythos")
     );
     await fsExtra.ensureDir(
       path.join(this.tmpDir, "node_modules", "@theqrl", "qrl-contracts")
@@ -261,7 +261,7 @@ const includePathIndex = args.indexOf("--include-path");
 const includePath = includePathIndex === -1 ? undefined : args[includePathIndex + 1];
 fs.writeFileSync(${JSON.stringify(argsPath)}, JSON.stringify({
   args,
-  hasHardhatPackage: includePath !== undefined && fs.existsSync(path.join(includePath, "@theqrl", "hardhat")),
+  hasHardhatPackage: includePath !== undefined && fs.existsSync(path.join(includePath, "@theqrl", "korythos")),
   hasDuplicateQrlContractsPackage: includePath !== undefined && fs.existsSync(path.join(includePath, "@theqrl", "qrl-contracts")),
 }));
 process.stdout.write(${JSON.stringify(output)});

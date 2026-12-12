@@ -18,7 +18,7 @@ import { ERRORS } from "../../core/errors-list";
  * 2. Published `@theqrl/*` npm packages — reserved for when the runtime
  *    packages are released to the registry; not active yet.
  * 3. Bundled runtime — a self-contained bundle shipped inside the packed
- *    `@theqrl/hardhat` artifact under `qrljs-runtime/` (built by
+ *    `@theqrl/korythos` artifact under `qrljs-runtime/` (built by
  *    `scripts/bundle-qrljs-runtime.js` from a local qrljs checkout).
  *
  * All runtime modules come from ONE source; mixing versions between state,

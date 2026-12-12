@@ -15,7 +15,7 @@ Install QRL Hardhat in a new npm project:
 mkdir qrl-hardhat-project
 cd qrl-hardhat-project
 npm init --yes
-npm install --save-dev @theqrl/hardhat
+npm install --save-dev @theqrl/korythos
 ~~~
 
 Run QRL Hardhat in a directory without a config file to start the project

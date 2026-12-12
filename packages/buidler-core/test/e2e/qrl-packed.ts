@@ -17,7 +17,7 @@ const LOCAL_QRLJS_MONOREPO_PATH = path.join(
   "qrljs-monorepo"
 );
 
-// Proves the packed @theqrl/hardhat artifact is self-contained for
+// Proves the packed @theqrl/korythos artifact is self-contained for
 // `hardhatqrlvm`: npm pack (prepack bundles the qrljs runtime), install the
 // tarball into a clean project, and run a transfer WITHOUT
 // QRLJS_MONOREPO_PATH or any qrljs checkout on a resolvable path.
@@ -41,8 +41,8 @@ describe("QRL packed artifact e2e", function () {
       maxBuffer: 1024 * 1024 * 20,
     });
     const packInfo = JSON.parse(packResult.stdout);
-    // Older npm versions report the scoped filename (@theqrl/hardhat-x.tgz)
-    // while the file on disk is theqrl-hardhat-x.tgz.
+    // Older npm versions report the scoped filename (@theqrl/korythos-x.tgz)
+    // while the file on disk is theqrl-korythos-x.tgz.
     const reportedName: string = packInfo[0].filename;
     const normalizedName = reportedName.replace("@", "").replace("/", "-");
     const reportedPath = path.join(PACKAGE_ROOT, reportedName);
@@ -88,7 +88,7 @@ describe("QRL packed artifact e2e", function () {
             projectDir,
             "node_modules",
             "@theqrl",
-            "hardhat",
+            "korythos",
             "internal",
             "cli",
             "cli.js"
@@ -111,7 +111,7 @@ describe("QRL packed artifact e2e", function () {
         projectDir,
         "node_modules",
         "@theqrl",
-        "hardhat",
+        "korythos",
         "qrljs-runtime"
       );
       const manifest = await fsExtra.readJson(

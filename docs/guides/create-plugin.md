@@ -55,10 +55,10 @@ Add QRL Hardhat as a peer dependency and development dependency:
   "version": "0.1.0",
   "main": "index.js",
   "peerDependencies": {
-    "@theqrl/hardhat": "^1.3.3"
+    "@theqrl/korythos": "^1.3.3"
   },
   "devDependencies": {
-    "@theqrl/hardhat": "^1.3.3"
+    "@theqrl/korythos": "^1.3.3"
   }
 }
 ~~~
@@ -68,7 +68,7 @@ Add QRL Hardhat as a peer dependency and development dependency:
 Create `index.js`:
 
 ~~~js
-const { extendEnvironment, task } = require("@theqrl/hardhat/config");
+const { extendEnvironment, task } = require("@theqrl/korythos/config");
 
 module.exports = function qrlExamplePlugin() {
   task("qrl-accounts", "Prints QRL accounts").setAction(
@@ -129,7 +129,7 @@ const accounts = await qrlExample.accounts();
 Plugins can use the same task parameter API as project configs:
 
 ~~~js
-const { task, types } = require("@theqrl/hardhat/config");
+const { task, types } = require("@theqrl/korythos/config");
 
 task("qrl-balance", "Prints a QRL account balance")
   .addParam("account", "QRL address")
@@ -152,12 +152,12 @@ npx hardhat qrl-balance --account Q... --network qrl
 
 ## Official environment extension example
 
-`@theqrl/hardhat-web3` is an official plugin that extends the HRE with the
+`@theqrl/korythos-web3` is an official plugin that extends the HRE with the
 `Web3` constructor and a connected `web3` instance. Its network API is available
 under `web3.qrl`.
 
 ~~~js
-usePlugin("@theqrl/hardhat-web3");
+usePlugin("@theqrl/korythos-web3");
 
 task("web3-accounts", "Prints QRL accounts", async (_, { web3 }) => {
   console.log(await web3.qrl.getAccounts());

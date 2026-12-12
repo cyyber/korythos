@@ -34,16 +34,16 @@ See [Configuration](../config/README.md).
 
 ### BDLR9: Imported the runtime from the config
 
-The config probably imported `@theqrl/hardhat` instead of
-`@theqrl/hardhat/config`.
+The config probably imported `@theqrl/korythos` instead of
+`@theqrl/korythos/config`.
 
 Fix:
 
 ~~~js
-const { task } = require("@theqrl/hardhat/config");
+const { task } = require("@theqrl/korythos/config");
 ~~~
 
-Use `@theqrl/hardhat` in scripts, tests, and runtime code, not in the config
+Use `@theqrl/korythos` in scripts, tests, and runtime code, not in the config
 file.
 
 ## Network and accounts

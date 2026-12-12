@@ -17,7 +17,7 @@ Import the library from the Hardhat package root:
 // SPDX-License-Identifier: MIT
 pragma hyperion >=0.0;
 
-import "@theqrl/hardhat/console.hyp";
+import "@theqrl/korythos/console.hyp";
 
 contract Sample {
     uint256 private value;

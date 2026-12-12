@@ -112,7 +112,7 @@ export async function compileHyperion(
   const args = ["--standard-json", inputFile, "--base-path", projectRoot];
 
   // Allow library imports from installed packages, e.g.
-  // `import "@theqrl/hardhat/console.hyp";`. hypc reports ambiguous imports
+  // `import "@theqrl/korythos/console.hyp";`. hypc reports ambiguous imports
   // if the same package exists under both base-path and include-path, so expose
   // a filtered temporary include root instead of the whole node_modules tree.
   const nodeModulesInclude = prepareNodeModulesIncludePath(projectRoot);

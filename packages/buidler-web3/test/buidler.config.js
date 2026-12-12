@@ -1,4 +1,4 @@
-const { loadPluginFile } = require("@theqrl/hardhat/plugins-testing");
+const { loadPluginFile } = require("@theqrl/korythos/plugins-testing");
 loadPluginFile(__dirname + "/../src/index");
 
 module.exports = {

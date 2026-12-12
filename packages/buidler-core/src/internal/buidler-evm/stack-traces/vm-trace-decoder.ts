@@ -338,7 +338,7 @@ export class QrlStackTraceDecoder {
       if (
         source !== undefined &&
         source.functionName !== "<unknown>" &&
-        source.sourceName !== "@theqrl/hardhat/console.hyp" &&
+        source.sourceName !== "@theqrl/korythos/console.hyp" &&
         !this.isFunctionStartReference(source)
       ) {
         return source;

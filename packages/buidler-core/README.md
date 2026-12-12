@@ -9,7 +9,7 @@ in-process tests through `hardhatqrlvm`, and live go-qrl HTTP networks.
 ## Installation
 
 ~~~sh
-npm install --save-dev @theqrl/hardhat
+npm install --save-dev @theqrl/korythos
 ~~~
 
 ## Getting Started

@@ -147,7 +147,7 @@ function generateConsoleLibrary() {
     `// by hand; regenerate instead. The decoder metadata in\n` +
     `// src/internal/buidler-evm/stack-traces/logger.ts comes from the same run.\n` +
     `//\n` +
-    `// Usage: import "@theqrl/hardhat/console.hyp"; then call console.log(...)\n` +
+    `// Usage: import "@theqrl/korythos/console.hyp"; then call console.log(...)\n` +
     `// inside contract functions (view or state-changing; not pure). On\n` +
     `// hardhatqrlvm the logs are decoded and printed by Hardhat. On real networks\n` +
     `// the calls silently succeed (the console address has no code), so\n` +

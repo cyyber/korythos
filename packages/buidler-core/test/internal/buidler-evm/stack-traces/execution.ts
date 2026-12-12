@@ -245,10 +245,10 @@ function buildFixtureInput(directory: string, optimizer: boolean): any {
 
   if (
     Object.values(sources).some(({ content }) =>
-      content.includes("@theqrl/hardhat/console.hyp")
+      content.includes("@theqrl/korythos/console.hyp")
     )
   ) {
-    sources["@theqrl/hardhat/console.hyp"] = {
+    sources["@theqrl/korythos/console.hyp"] = {
       content: fsExtra.readFileSync(
         path.join(PACKAGE_ROOT, "console.hyp"),
         "utf8"

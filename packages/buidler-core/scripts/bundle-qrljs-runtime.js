@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Bundles the low-level qrljs runtime from a locally built
 // qrljs-monorepo checkout into a self-contained CJS file shipped inside the
-// packed @theqrl/hardhat artifact. This is the interim distribution channel
+// packed @theqrl/korythos artifact. This is the interim distribution channel
 // until the @theqrl/* runtime packages are published to a registry.
 //
 // Usage: node scripts/bundle-qrljs-runtime.js [qrljs-checkout-path]

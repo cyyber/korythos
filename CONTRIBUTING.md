@@ -5,7 +5,7 @@ Hardhat/Buidler v1.3.3 codebase.
 
 ## Project Structure
 
-The active package is `packages/buidler-core`, published as `@theqrl/hardhat`.
+The active package is `packages/buidler-core`, published as `@theqrl/korythos`.
 The fork intentionally targets QRL/Zond only. Do not add dual Ethereum/QRL
 paths unless the boundary is an unmodified external dependency.
 

@@ -115,11 +115,11 @@ Check the error message for details, or go to the configuration documentation to
     LIB_IMPORTED_FROM_THE_CONFIG: {
       number: 9,
       message: `Error while loading Hardhat's configuration.
-You probably imported @theqrl/hardhat instead of @theqrl/hardhat/config`,
+You probably imported @theqrl/korythos instead of @theqrl/korythos/config`,
       title: "Failed to load config file",
       description: `There was an error while loading your config file.
 
-The most common source of errors is trying to import \`@theqrl/hardhat\` instead of \`@theqrl/hardhat/config\`.
+The most common source of errors is trying to import \`@theqrl/korythos\` instead of \`@theqrl/korythos/config\`.
 
 Please make sure your config file is correct.`,
     },

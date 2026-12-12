@@ -10,7 +10,7 @@ import {
 describe("packageInfo", () => {
   it("Should give the right package.json", async () => {
     const packageJson = await getPackageJson();
-    assert.equal(packageJson.name, "@theqrl/hardhat");
+    assert.equal(packageJson.name, "@theqrl/korythos");
     // We don't test the version number because that would be hard to maintain
     assert.isString(packageJson.version);
   });

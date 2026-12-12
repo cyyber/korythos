@@ -79,7 +79,7 @@ async function prepareProject(projectRoot: string) {
 
   await symlinkPackage(
     PACKAGE_ROOT,
-    path.join(projectRoot, "node_modules", "@theqrl", "hardhat")
+    path.join(projectRoot, "node_modules", "@theqrl", "korythos")
   );
   await symlinkPackage(
     QRL_CONTRACTS_ROOT,
@@ -151,7 +151,7 @@ module.exports = {
 
 function getScriptSource(): string {
   return `
-const hre = require("@theqrl/hardhat");
+const hre = require("@theqrl/korythos");
 
 const WAIT_OPTIONS = { timeoutMs: 300000 };
 

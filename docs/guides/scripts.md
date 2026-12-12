@@ -51,7 +51,7 @@ When run through `hardhat run`, these globals are available:
 For explicit style, import the runtime instead:
 
 ~~~js
-const hre = require("@theqrl/hardhat");
+const hre = require("@theqrl/korythos");
 
 async function main() {
   const [from] = await hre.network.provider.send("qrl_accounts");
@@ -209,7 +209,7 @@ async function main() {
 ~~~
 
 `hardhat run` already runs compile before the script. Calling `run("compile")`
-can still be useful in standalone scripts that import `@theqrl/hardhat`
+can still be useful in standalone scripts that import `@theqrl/korythos`
 directly.
 
 ## Standalone scripts
@@ -217,7 +217,7 @@ directly.
 You can execute a script with `node` if it imports QRL Hardhat explicitly:
 
 ~~~js
-const hre = require("@theqrl/hardhat");
+const hre = require("@theqrl/korythos");
 
 async function main() {
   await hre.run("compile");

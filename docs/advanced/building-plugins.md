@@ -35,10 +35,10 @@ Move it to a package once the behavior is stable.
 
 ## Defining tasks
 
-Use `task()` from `@theqrl/hardhat/config`:
+Use `task()` from `@theqrl/korythos/config`:
 
 ~~~js
-const { task } = require("@theqrl/hardhat/config");
+const { task } = require("@theqrl/korythos/config");
 
 task("qrl-chain-id", "Prints the selected QRL chain id").setAction(
   async (_, { network }) => {
@@ -65,7 +65,7 @@ for artifact, deployment, contract, call, and transaction helpers.
 Use `types` for parsed task parameters:
 
 ~~~js
-const { task, types } = require("@theqrl/hardhat/config");
+const { task, types } = require("@theqrl/korythos/config");
 
 task("qrl-balance", "Prints a QRL account balance")
   .addParam("account", "QRL address")
@@ -89,7 +89,7 @@ Calling `task()` with an existing task name overrides that task. Use `runSuper`
 to preserve the original behavior:
 
 ~~~js
-const { task } = require("@theqrl/hardhat/config");
+const { task } = require("@theqrl/korythos/config");
 
 task("test").setAction(async (args, hre, runSuper) => {
   const chainId = await hre.network.provider.send("qrl_chainId");
@@ -111,7 +111,7 @@ than public tasks and may change as the QRL fork evolves.
 Use `extendConfig()` to add derived fields to the resolved config:
 
 ~~~js
-const { extendConfig } = require("@theqrl/hardhat/config");
+const { extendConfig } = require("@theqrl/korythos/config");
 
 extendConfig((config, userConfig) => {
   const userPluginConfig = userConfig.qrlExample || {};
@@ -133,7 +133,7 @@ without extra boilerplate.
 Use `extendEnvironment()` to expose helpers on `hre`:
 
 ~~~js
-const { extendEnvironment } = require("@theqrl/hardhat/config");
+const { extendEnvironment } = require("@theqrl/korythos/config");
 
 extendEnvironment((hre) => {
   hre.qrlExample = {
@@ -156,10 +156,10 @@ runtime behavior and type declarations in sync.
 
 ## Reading artifacts
 
-Plugins can use artifact helpers from `@theqrl/hardhat/plugins`:
+Plugins can use artifact helpers from `@theqrl/korythos/plugins`:
 
 ~~~js
-const { readArtifact } = require("@theqrl/hardhat/plugins");
+const { readArtifact } = require("@theqrl/korythos/plugins");
 
 task("artifact-abi", "Prints a contract ABI")
   .addParam("contract", "Contract name")
@@ -174,12 +174,12 @@ Artifacts are generated from Hyperion `.hyp` contracts and consumed by
 
 ## Lazy initialization
 
-Use `lazyObject()` or `lazyFunction()` from `@theqrl/hardhat/plugins` when a
+Use `lazyObject()` or `lazyFunction()` from `@theqrl/korythos/plugins` when a
 helper is expensive to initialize:
 
 ~~~js
-const { lazyObject } = require("@theqrl/hardhat/plugins");
-const { extendEnvironment } = require("@theqrl/hardhat/config");
+const { lazyObject } = require("@theqrl/korythos/plugins");
+const { extendEnvironment } = require("@theqrl/korythos/config");
 
 extendEnvironment((hre) => {
   hre.qrlExample = lazyObject(() => ({
@@ -197,7 +197,7 @@ This keeps startup time low when users run unrelated tasks.
 Use `HardhatPluginError` for user-facing plugin failures:
 
 ~~~js
-const { HardhatPluginError } = require("@theqrl/hardhat/plugins");
+const { HardhatPluginError } = require("@theqrl/korythos/plugins");
 
 throw new HardhatPluginError(
   "qrl-hardhat-example-plugin",
@@ -214,10 +214,10 @@ Plugin packages should treat QRL Hardhat as a peer dependency:
 ~~~json
 {
   "peerDependencies": {
-    "@theqrl/hardhat": "^1.3.3"
+    "@theqrl/korythos": "^1.3.3"
   },
   "devDependencies": {
-    "@theqrl/hardhat": "^1.3.3"
+    "@theqrl/korythos": "^1.3.3"
   }
 }
 ~~~
@@ -241,5 +241,5 @@ signers, upstream Ethereum `web3` providers, Ganache, Truffle, Waffle,
 Solidity-only compiler options, or Buidler EVM internals unless your plugin
 explicitly provides a compatibility layer and documents its limits.
 `@theqrl/web3` is the QRL-native Web3 implementation and can be exposed through
-`@theqrl/hardhat-web3`.
+`@theqrl/korythos-web3`.
 

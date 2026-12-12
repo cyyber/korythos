@@ -11,7 +11,7 @@ network behavior, external RPC infrastructure, or raw transaction submission.
 
 ## Requirements
 
-Installed `@theqrl/hardhat` packages ship the QRL VM runtime bundled inside
+Installed `@theqrl/korythos` packages ship the QRL VM runtime bundled inside
 the artifact, so `hardhatqrlvm` works out of the box — no extra repositories or
 environment variables:
 
@@ -129,10 +129,10 @@ defaults to the network's `from` config field.
 ## Contract console logging
 
 `hardhatqrlvm` can print debug logs emitted from Hyperion contracts through
-`@theqrl/hardhat/console.hyp`:
+`@theqrl/korythos/console.hyp`:
 
 ~~~solidity
-import "@theqrl/hardhat/console.hyp";
+import "@theqrl/korythos/console.hyp";
 
 contract Sample {
     function store(uint256 value) public {

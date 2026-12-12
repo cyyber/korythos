@@ -1,6 +1,6 @@
 pragma hyperion >=0.0;
 
-import "@theqrl/hardhat/console.hyp";
+import "@theqrl/korythos/console.hyp";
 
 contract D {
   constructor() public {

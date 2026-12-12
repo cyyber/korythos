@@ -30,7 +30,7 @@ Create a project directory and install QRL Hardhat:
 mkdir qrl-hardhat-example
 cd qrl-hardhat-example
 npm init -y
-npm install --save-dev @theqrl/hardhat
+npm install --save-dev @theqrl/korythos
 ~~~
 
 If you are developing against a local checkout of this repository, link or
@@ -201,11 +201,11 @@ npx hardhat test --network qrl
 ## Debug contract code with console.log
 
 When running on `hardhatqrlvm`, contracts can import
-`@theqrl/hardhat/console.hyp` and print temporary debug values from inside
+`@theqrl/korythos/console.hyp` and print temporary debug values from inside
 Hyperion code:
 
 ~~~solidity
-import "@theqrl/hardhat/console.hyp";
+import "@theqrl/korythos/console.hyp";
 
 function store(uint256 newValue) public {
     console.log("new", newValue);

@@ -405,7 +405,7 @@ async function prepareProject(projectRoot: string) {
 
   await symlinkPackage(
     PACKAGE_ROOT,
-    path.join(projectRoot, "node_modules", "@theqrl", "hardhat")
+    path.join(projectRoot, "node_modules", "@theqrl", "korythos")
   );
 
   await fsExtra.writeFile(
@@ -449,7 +449,7 @@ async function runHardhat(
   try {
     result = await execFileAsync(
       "node",
-      ["node_modules/@theqrl/hardhat/internal/cli/cli.js", ...args],
+      ["node_modules/@theqrl/korythos/internal/cli/cli.js", ...args],
       {
         cwd: projectRoot,
         env,
@@ -606,7 +606,7 @@ contract Storage {
 
 function getScriptSource(): string {
   return `
-const hre = require("@theqrl/hardhat");
+const hre = require("@theqrl/korythos");
 
 async function main() {
   const [from] = await hre.network.provider.send("qrl_accounts");
@@ -631,7 +631,7 @@ main().catch((error) => {
 function getTestSource(): string {
   return `
 const assert = require("assert");
-const hre = require("@theqrl/hardhat");
+const hre = require("@theqrl/korythos");
 
 const RECEIVER = "Q" + "02".repeat(64);
 
@@ -714,7 +714,7 @@ describe("Hardhat QRLVM", function () {
 function getPendingTestSource(): string {
   return `
 const assert = require("assert");
-const hre = require("@theqrl/hardhat");
+const hre = require("@theqrl/korythos");
 
 const RECEIVER = "Q" + "02".repeat(64);
 const LOG_TOPIC = "0x" + "00".repeat(63) + "7b";
@@ -844,7 +844,7 @@ function getConsoleProbeSource(): string {
   return `// SPDX-License-Identifier: MIT
 pragma hyperion >=0.0;
 
-import "@theqrl/hardhat/console.hyp";
+import "@theqrl/korythos/console.hyp";
 
 contract ConsoleProbe {
     uint256 public value;

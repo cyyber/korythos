@@ -10,7 +10,7 @@ Truffle, Solidity, or Ethereum-specific plugins.
 Install QRL Hardhat together with TypeScript and ts-node:
 
 ~~~sh
-npm install --save-dev @theqrl/hardhat typescript ts-node
+npm install --save-dev @theqrl/korythos typescript ts-node
 ~~~
 
 Add Node.js and Mocha types if your config, tests, or scripts use Node
@@ -51,7 +51,7 @@ execution.
 Use `hardhat.config.ts` instead of `hardhat.config.js`:
 
 ~~~ts
-import { task } from "@theqrl/hardhat/config";
+import { task } from "@theqrl/korythos/config";
 
 const localAccountAddress = "Q" + "01".repeat(64);
 const accounts =
@@ -106,7 +106,7 @@ For type-checked tests, import the runtime object explicitly:
 
 ~~~ts
 import { strict as assert } from "assert";
-import hre from "@theqrl/hardhat";
+import hre from "@theqrl/korythos";
 
 describe("network", function () {
   it("returns QRL accounts", async function () {
@@ -130,7 +130,7 @@ run, but explicit `hre` imports are easier to type-check in strict projects.
 TypeScript scripts can be run with `hardhat run`:
 
 ~~~ts
-import hre from "@theqrl/hardhat";
+import hre from "@theqrl/korythos";
 
 async function main() {
   const Sample = await hre.qrl.getContractFactory("Sample");

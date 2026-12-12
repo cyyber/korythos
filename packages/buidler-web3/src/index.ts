@@ -1,9 +1,9 @@
-import { extendEnvironment } from "@theqrl/hardhat/config";
+import { extendEnvironment } from "@theqrl/korythos/config";
 import {
   HARDHAT_QRLVM_NETWORK_NAME,
   lazyFunction,
   lazyObject,
-} from "@theqrl/hardhat/plugins";
+} from "@theqrl/korythos/plugins";
 
 import { Web3HTTPProviderAdapter } from "./web3-provider-adapter";
 

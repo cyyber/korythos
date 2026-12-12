@@ -132,7 +132,7 @@ async function prepareProject(projectRoot: string) {
 
   await symlinkPackage(
     PACKAGE_ROOT,
-    path.join(projectRoot, "node_modules", "@theqrl", "hardhat")
+    path.join(projectRoot, "node_modules", "@theqrl", "korythos")
   );
   await symlinkPackage(
     path.join(PACKAGE_ROOT, "node_modules", "@theqrl", "web3-qrl-accounts"),
@@ -166,7 +166,7 @@ function runHardhat(
 ) {
   return execFileAsync(
     "node",
-    ["node_modules/@theqrl/hardhat/internal/cli/cli.js", ...args],
+    ["node_modules/@theqrl/korythos/internal/cli/cli.js", ...args],
     {
       cwd: projectRoot,
       env,
@@ -314,7 +314,7 @@ contract ParityStorage {
 
 function getScriptSource(): string {
   return `
-const hre = require("@theqrl/hardhat");
+const hre = require("@theqrl/korythos");
 const { seedToAccount } = require("@theqrl/web3-qrl-accounts");
 
 const WAIT_TIMEOUT_MS = 300000;

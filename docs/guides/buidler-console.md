@@ -48,7 +48,7 @@ For example:
 If you prefer explicit imports, require the runtime:
 
 ~~~js
-> const hre = require("@theqrl/hardhat")
+> const hre = require("@theqrl/korythos")
 undefined
 > hre.network.name
 'hardhatqrlvm'
@@ -163,7 +163,7 @@ build the checkout it points to. If no override is set, the bundled runtime in
 the installed package may be corrupted; reinstall the package:
 
 ~~~sh
-npm install @theqrl/hardhat --force
+npm install @theqrl/korythos --force
 npx hardhat console --network hardhatqrlvm
 ~~~
 

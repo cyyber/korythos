@@ -40,7 +40,7 @@ For temporary logs inside Hyperion contracts, import the QRL Hardhat console
 library and run on `hardhatqrlvm`:
 
 ```solidity
-import "@theqrl/hardhat/console.hyp";
+import "@theqrl/korythos/console.hyp";
 
 function transfer(address to, uint256 amount) public {
     console.log("amount", amount);

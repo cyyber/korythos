@@ -4,7 +4,7 @@
     {
       "file": "c.hyp",
       "contract": "C",
-      "imports": ["@theqrl/hardhat/console.hyp"],
+      "imports": ["@theqrl/korythos/console.hyp"],
       "consoleLogs": [["C"]]
     }
   ]

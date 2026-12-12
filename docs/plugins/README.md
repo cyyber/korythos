@@ -31,12 +31,12 @@ while loading the config.
 
 ## Official QRL Web3 plugin
 
-`@theqrl/hardhat-web3` is the official QRL-compatible Web3 plugin. It adds the
+`@theqrl/korythos-web3` is the official QRL-compatible Web3 plugin. It adds the
 `Web3` constructor and a `web3` instance connected to the selected Hardhat
 network. Use the QRL namespace:
 
 ~~~js
-usePlugin("@theqrl/hardhat-web3");
+usePlugin("@theqrl/korythos-web3");
 
 task("accounts", "Prints QRL accounts", async (_, { web3 }) => {
   console.log(await web3.qrl.getAccounts());
@@ -58,7 +58,7 @@ const {
   extendEnvironment,
   types,
   usePlugin,
-} = require("@theqrl/hardhat/config");
+} = require("@theqrl/korythos/config");
 ~~~
 
 Plugins can also use helpers from:
@@ -71,7 +71,7 @@ const {
   readArtifact,
   readArtifactSync,
   saveArtifact,
-} = require("@theqrl/hardhat/plugins");
+} = require("@theqrl/korythos/plugins");
 ~~~
 
 The most common plugin features are:

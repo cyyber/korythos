@@ -7,7 +7,7 @@ provider, task runner, and QRL-specific runtime helpers.
 In this fork, the HRE is QRL-only. It does not expose Ethereum convenience
 libraries such as Ethers.js, Web3.js, Waffle, or Truffle by default. Contract
 interaction goes through `hre.qrl` and direct `qrl_*` JSON-RPC calls. The optional
-`@theqrl/hardhat-web3` plugin extends the HRE with `Web3` and a connected
+`@theqrl/korythos-web3` plugin extends the HRE with `Web3` and a connected
 `web3` instance; these are not core HRE fields.
 
 ## What the HRE contains
@@ -56,7 +56,7 @@ const Sample = await qrl.getContractFactory("Sample");
 If you prefer explicit imports, require the package:
 
 ~~~js
-const hre = require("@theqrl/hardhat");
+const hre = require("@theqrl/korythos");
 
 async function main() {
   const [from] = await hre.network.provider.send("qrl_accounts");
@@ -87,7 +87,7 @@ runtime bundled with the package, or from a built `qrljs-monorepo` checkout
 when the development override is set.
 
 Contract console logging is wired through the `hardhatqrlvm` provider. When a
-Hyperion contract imports `@theqrl/hardhat/console.hyp`, local executions can
+Hyperion contract imports `@theqrl/korythos/console.hyp`, local executions can
 print decoded `console.log` lines to stdout. The HRE does not expose a separate
 log collection API; logs are streamed by the provider. See
 [Contract console logging](../guides/console-log.md).
@@ -346,7 +346,7 @@ Use `hre.run` to invoke another task from a task, script, or test:
 await hre.run("compile");
 ~~~
 
-This is useful in standalone scripts that import `@theqrl/hardhat` directly and
+This is useful in standalone scripts that import `@theqrl/korythos` directly and
 need to make sure artifacts are current before deploying.
 
 ## Differences from upstream Buidler docs
@@ -357,11 +357,11 @@ Ethers.js, Web3.js, Waffle, Truffle, Ganache, Ethereum HD wallets, and
 
 Use these QRL-specific surfaces instead:
 
-- `@theqrl/hardhat` instead of `@nomiclabs/buidler`.
+- `@theqrl/korythos` instead of `@nomiclabs/buidler`.
 - `hardhat.config.js` instead of `buidler.config.js`.
 - Hyperion `.hyp` contracts instead of Solidity `.sol` contracts.
 - `hardhatqrlvm` for in-process QRL contract execution.
 - QRL addresses and QRL extended seeds instead of Ethereum addresses and private
   keys.
 - `hre.qrl` and `qrl_*` JSON-RPC methods for the core runtime; use the optional
-  `@theqrl/hardhat-web3` plugin when a QRL Web3 API is preferred.
+  `@theqrl/korythos-web3` plugin when a QRL Web3 API is preferred.

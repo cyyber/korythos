@@ -1,5 +1,5 @@
-import { resetHardhatContext } from "@theqrl/hardhat/plugins-testing";
-import { HardhatRuntimeEnvironment } from "@theqrl/hardhat/types";
+import { resetHardhatContext } from "@theqrl/korythos/plugins-testing";
+import { HardhatRuntimeEnvironment } from "@theqrl/korythos/types";
 import path from "path";
 
 declare module "mocha" {
@@ -24,7 +24,7 @@ export function useEnvironment(
     process.env.HARDHAT_CONFIG = path.join(projectPath, "buidler.config.js");
     process.env.HARDHAT_NETWORK = networkName;
 
-    this.env = require("@theqrl/hardhat");
+    this.env = require("@theqrl/korythos");
   });
 
   afterEach("Resetting Hardhat", function () {

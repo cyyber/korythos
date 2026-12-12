@@ -1,4 +1,4 @@
-import { resetHardhatContext } from "@theqrl/hardhat/plugins-testing";
+import { resetHardhatContext } from "@theqrl/korythos/plugins-testing";
 import { assert } from "chai";
 import path from "path";
 
@@ -57,7 +57,7 @@ describe("Hardhat Web3 lazy loading", function () {
   });
 
   it("does not load @theqrl/web3 while loading the configuration", function () {
-    require("@theqrl/hardhat");
+    require("@theqrl/korythos");
 
     assert.isUndefined(require.cache[require.resolve("@theqrl/web3")]);
   });

@@ -70,11 +70,11 @@ async function prepareProject(projectRoot: string) {
   await fsExtra.ensureDir(path.join(projectRoot, "node_modules", "@theqrl"));
 
   await fsExtra.remove(
-    path.join(projectRoot, "node_modules", "@theqrl", "hardhat")
+    path.join(projectRoot, "node_modules", "@theqrl", "korythos")
   );
   await fsExtra.symlink(
     PACKAGE_ROOT,
-    path.join(projectRoot, "node_modules", "@theqrl", "hardhat"),
+    path.join(projectRoot, "node_modules", "@theqrl", "korythos"),
     "dir"
   );
   await fsExtra.symlink(
@@ -167,7 +167,7 @@ contract Storage {
 
 function getScriptSource(): string {
   return `
-const hre = require("@theqrl/hardhat");
+const hre = require("@theqrl/korythos");
 const { seedToAccount } = require("@theqrl/web3-qrl-accounts");
 
 const WAIT_TIMEOUT_MS = 300000;

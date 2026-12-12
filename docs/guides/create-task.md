@@ -133,7 +133,7 @@ Available task argument types include:
 Example with an integer parameter:
 
 ~~~js
-const { task, types } = require("@theqrl/hardhat/config");
+const { task, types } = require("@theqrl/korythos/config");
 
 task("wait-blocks", "Waits for a number of blocks")
   .addOptionalParam("count", "Number of blocks", 1, types.int)
@@ -143,7 +143,7 @@ task("wait-blocks", "Waits for a number of blocks")
 ~~~
 
 When writing tasks in `hardhat.config.js`, `task` is available globally. Import
-from `@theqrl/hardhat/config` if you prefer explicit config files or need
+from `@theqrl/korythos/config` if you prefer explicit config files or need
 `types`.
 
 ## Positional parameters
@@ -243,7 +243,7 @@ Use `internalTask` for helper tasks that should not appear in the normal help
 output:
 
 ~~~js
-const { internalTask, task } = require("@theqrl/hardhat/config");
+const { internalTask, task } = require("@theqrl/korythos/config");
 
 internalTask("project:get-deployer", "Returns the deployer account").setAction(
   async (_, { network }) => {
@@ -268,7 +268,7 @@ testable steps.
 Advanced projects and plugins can extend the HRE with `extendEnvironment`:
 
 ~~~js
-const { extendEnvironment } = require("@theqrl/hardhat/config");
+const { extendEnvironment } = require("@theqrl/korythos/config");
 
 extendEnvironment((hre) => {
   hre.projectName = "example";

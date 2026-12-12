@@ -112,7 +112,7 @@ function inferInternalCallstack(
     if (location?.jumpType === "i") {
       const source = decoder.decodeFrame(code, step.pc, isCreate);
       if (source !== undefined && source.functionName !== "<unknown>") {
-        if (source.sourceName === "@theqrl/hardhat/console.hyp") {
+        if (source.sourceName === "@theqrl/korythos/console.hyp") {
           continue;
         }
         active.push(source);

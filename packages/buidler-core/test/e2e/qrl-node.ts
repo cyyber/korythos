@@ -103,7 +103,12 @@ async function prepareProject(projectRoot: string) {
   await fsExtra.ensureDir(path.join(projectRoot, "scripts"));
   await fsExtra.ensureDir(path.join(projectRoot, "node_modules", "@theqrl"));
 
-  const linkPath = path.join(projectRoot, "node_modules", "@theqrl", "hardhat");
+  const linkPath = path.join(
+    projectRoot,
+    "node_modules",
+    "@theqrl",
+    "korythos"
+  );
   await fsExtra.symlink(PACKAGE_ROOT, linkPath, "dir");
 
   await fsExtra.writeFile(
@@ -111,7 +116,7 @@ async function prepareProject(projectRoot: string) {
     `// SPDX-License-Identifier: MIT
 pragma hyperion >=0.0;
 
-import "@theqrl/hardhat/console.hyp";
+import "@theqrl/korythos/console.hyp";
 
 contract Probe {
     uint256 public value;
@@ -187,7 +192,7 @@ function startNode(
   const child = spawn(
     process.execPath,
     [
-      "node_modules/@theqrl/hardhat/internal/cli/cli.js",
+      "node_modules/@theqrl/korythos/internal/cli/cli.js",
       "node",
       "--hostname",
       "127.0.0.1",
@@ -295,7 +300,7 @@ describe("QRL node e2e", function () {
     // Compile ahead of time so the node serves ready artifacts.
     await execFileAsync(
       process.execPath,
-      ["node_modules/@theqrl/hardhat/internal/cli/cli.js", "compile"],
+      ["node_modules/@theqrl/korythos/internal/cli/cli.js", "compile"],
       { cwd: this.tmpDir, env, maxBuffer: 1024 * 1024 * 20 }
     );
 
@@ -304,7 +309,7 @@ describe("QRL node e2e", function () {
       await execFileAsync(
         process.execPath,
         [
-          "node_modules/@theqrl/hardhat/internal/cli/cli.js",
+          "node_modules/@theqrl/korythos/internal/cli/cli.js",
           "node",
           "--network",
           "nodeHttp",
@@ -392,7 +397,7 @@ describe("QRL node e2e", function () {
       const scriptResult = await execFileAsync(
         process.execPath,
         [
-          "node_modules/@theqrl/hardhat/internal/cli/cli.js",
+          "node_modules/@theqrl/korythos/internal/cli/cli.js",
           "run",
           "scripts/via-http.js",
           "--network",

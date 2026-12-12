@@ -205,7 +205,7 @@ no logs are printed.
 Check these items:
 
 - run the script or test with `--network hardhatqrlvm`,
-- make sure the contract imports `@theqrl/hardhat/console.hyp`,
+- make sure the contract imports `@theqrl/korythos/console.hyp`,
 - check that `networks.hardhatqrlvm.consoleLog` is not set to `false`,
 - if Hardhat warns that the loaded QRL runtime does not support contract
   console logging: update the installed package (bundled runtime) or rebuild

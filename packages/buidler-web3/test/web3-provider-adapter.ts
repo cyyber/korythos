@@ -1,4 +1,4 @@
-import { QrlProvider } from "@theqrl/hardhat/types";
+import { QrlProvider } from "@theqrl/korythos/types";
 import { assert } from "chai";
 import { EventEmitter } from "events";
 

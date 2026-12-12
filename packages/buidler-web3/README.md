@@ -11,13 +11,13 @@ the selected QRL Hardhat network.
 ## Installation
 
 ~~~bash
-npm install --save-dev @theqrl/hardhat-web3 @theqrl/web3
+npm install --save-dev @theqrl/korythos-web3 @theqrl/web3
 ~~~
 
 Add the plugin to `hardhat.config.js`:
 
 ~~~js
-usePlugin("@theqrl/hardhat-web3");
+usePlugin("@theqrl/korythos-web3");
 ~~~
 
 ## Tasks
@@ -46,7 +46,7 @@ Access Web3 through the Hardhat Runtime Environment in tasks, scripts, tests,
 or the console. For example, in `hardhat.config.js`:
 
 ~~~js
-usePlugin("@theqrl/hardhat-web3");
+usePlugin("@theqrl/korythos-web3");
 
 task("accounts", "Prints QRL accounts", async (_, { web3 }) => {
   console.log(await web3.qrl.getAccounts());
@@ -68,7 +68,7 @@ Add the plugin's module augmentation to the `files` array in `tsconfig.json`:
 ~~~json
 {
   "files": [
-    "node_modules/@theqrl/hardhat-web3/src/type-extensions.d.ts"
+    "node_modules/@theqrl/korythos-web3/src/type-extensions.d.ts"
   ]
 }
 ~~~

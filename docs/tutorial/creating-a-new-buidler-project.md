@@ -9,7 +9,7 @@ Open a new terminal and run these commands:
 mkdir qrl-hardhat-tutorial
 cd qrl-hardhat-tutorial
 npm init --yes
-npm install --save-dev @theqrl/hardhat
+npm install --save-dev @theqrl/korythos
 ```
 
 ::: tip
