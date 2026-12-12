@@ -1,4 +1,4 @@
-import { keccak_256 } from "js-sha3";
+import { keccak_512 } from "js-sha3";
 
 import { toQrlChecksumAddress } from "../../qrl/address";
 
@@ -359,8 +359,10 @@ function normalizeLogTopics(
   });
 }
 
+// go-qrl takes the three bloom bits of a value from the first six bytes of
+// its Keccak-512 hash.
 function bloomContains(bloom: Uint8Array, value: Uint8Array): boolean {
-  const hash = new Uint8Array(keccak_256.arrayBuffer(value));
+  const hash = new Uint8Array(keccak_512.arrayBuffer(value));
   for (let index = 0; index < 6; index += 2) {
     const bit = ((hash[index] << 8) | hash[index + 1]) & 0x7ff;
     const byteIndex = QRL_LOGS_BLOOM_BYTES - (bit >> 3) - 1;

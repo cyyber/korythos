@@ -1,5 +1,5 @@
 import { assert } from "chai";
-import { keccak_256 } from "js-sha3";
+import { keccak_256, keccak_512 } from "js-sha3";
 
 import { InvalidArgumentsError } from "../../../../src/internal/buidler-evm/provider/errors";
 import {
@@ -171,6 +171,34 @@ describe("QRL filters", function () {
     );
   });
 
+  it("Derives bloom bits as go-qrl does", function () {
+    // The entries and the hash of the resulting bloom are those of go-qrl's
+    // TestBloomExtensively (core/types/bloom9_test.go).
+    const entries: Uint8Array[] = [];
+    for (let index = 0; index < 100; index++) {
+      entries.push(
+        Uint8Array.from(
+          Buffer.from(`xxxxxxxxxx data ${index} yyyyyyyyyyyyyy`, "utf8")
+        )
+      );
+    }
+    const bloom = new Uint8Array(256);
+    for (const entry of entries) {
+      addToBloom(bloom, entry);
+    }
+
+    assert.equal(
+      keccak_256(bloom),
+      "36dc45254e10fd57a8cddb1d520adf6116b91e5167fada69e326e1bec6845e9d"
+    );
+    for (const entry of entries) {
+      assert.isTrue(bloomFilter(bloom, [], [[entry]]));
+    }
+    assert.isFalse(
+      bloomFilter(bloom, [], [[Uint8Array.from(Buffer.from("absent", "utf8"))]])
+    );
+  });
+
   it("Resolves installed filter and pending block boundaries", function () {
     const latest = bigint(5);
     assert.deepEqual(resolveLogFilterBlock("pending", bigint(0), latest), {
@@ -199,7 +227,7 @@ function rpcLog(
 }
 
 function addToBloom(bloom: Uint8Array, value: Uint8Array): void {
-  const hash = new Uint8Array(keccak_256.arrayBuffer(value));
+  const hash = new Uint8Array(keccak_512.arrayBuffer(value));
   for (let index = 0; index < 6; index += 2) {
     const bit = ((hash[index] << 8) | hash[index + 1]) & 0x7ff;
     const byteIndex = bloom.length - (bit >> 3) - 1;
