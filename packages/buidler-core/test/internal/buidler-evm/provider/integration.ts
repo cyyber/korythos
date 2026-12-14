@@ -74,6 +74,23 @@ const PREVRANDAO_RUNTIME = [
   0xf3,
 ];
 
+// Runtime: hash = BLOCKHASH(CALLDATALOAD(0)); SSTORE(0, hash);
+// MSTORE(0, hash); RETURN([0..64)). DUP1 is 0xa0: PUSH1-64 take 0x60-0x9f.
+const BLOCKHASH_RUNTIME = [
+  0x5f,
+  0x35,
+  0x40,
+  0xa0,
+  0x5f,
+  0x55,
+  0x5f,
+  0x52,
+  0x60,
+  0x40,
+  0x5f,
+  0xf3,
+];
+
 const ZERO_WORD = `0x${"00".repeat(64)}`;
 
 // Runtime: MSTORE(0, 42); STATICCALL(gas, CONSOLE, args=[0..64), ret=[]); STOP.
@@ -733,6 +750,56 @@ describe("Hardhat QRLVM provider", function () {
     assert.equal(
       await provider.send("qrl_getStorageAt", [contractAddress, ZERO_WORD]),
       minedBlock.prevRandao
+    );
+  });
+
+  it("answers BLOCKHASH with the hashes of the blocks before the current one", async () => {
+    const provider = createLocalProviderWithReverter();
+    const contractAddress = await deployRuntime(provider, BLOCKHASH_RUNTIME);
+    await provider.send("qrl_mine");
+    const blockHashCall = (blockNumber: number) => ({
+      from: SENDER,
+      to: contractAddress,
+      gas: "0x186a0",
+      data: `0x${blockNumber.toString(16).padStart(128, "0")}`,
+    });
+    const hashOfBlock = async (blockNumber: number) =>
+      (
+        await provider.send("qrl_getBlockByNumber", [
+          `0x${blockNumber.toString(16)}`,
+          false,
+        ])
+      ).hash;
+
+    // A call runs in the latest block, block 2, which reaches blocks 0 and 1.
+    assert.equal(await provider.send("qrl_blockNumber"), "0x2");
+    assert.equal(
+      await provider.send("qrl_call", [blockHashCall(0)]),
+      await hashOfBlock(0)
+    );
+    assert.equal(
+      await provider.send("qrl_call", [blockHashCall(1)]),
+      await hashOfBlock(1)
+    );
+    assert.equal(
+      await provider.send("qrl_call", [blockHashCall(2)]),
+      ZERO_WORD
+    );
+    assert.equal(
+      await provider.send("qrl_call", [blockHashCall(3)]),
+      ZERO_WORD
+    );
+
+    // A transaction that is mined in block 3 reaches block 2 as well.
+    const txHash = await provider.send("qrl_sendTransaction", [
+      blockHashCall(2),
+    ]);
+    const receipt = await provider.send("qrl_getTransactionReceipt", [txHash]);
+    assert.equal(receipt.status, "0x1");
+    assert.equal(receipt.blockNumber, "0x3");
+    assert.equal(
+      await provider.send("qrl_getStorageAt", [contractAddress, ZERO_WORD]),
+      await hashOfBlock(2)
     );
   });
 

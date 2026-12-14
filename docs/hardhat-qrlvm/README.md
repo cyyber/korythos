@@ -300,6 +300,8 @@ go-qrl takes the `prevRandao` of a block from the beacon chain. `hardhatqrlvm`
 has none, so every block derives its own from the block before it:
 `block.prevrandao` differs from block to block, and is the same in every run.
 
+`blockhash` answers for the 256 blocks before the current one, as in go-qrl.
+
 ## Common errors
 
 If the QRL runtime cannot be loaded, Hardhat throws `BDLR123`. With installed

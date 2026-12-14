@@ -164,6 +164,54 @@ describe("Hardhat QRL node transactions", function () {
     assert.equal(contexts[1].prevRandao, bytesToBigInt(block.header.random));
   });
 
+  it("Runs a transaction with the hashes of the blocks before its own", async function () {
+    const contexts: any[] = [];
+    const runtime = createRuntime(async (options) => {
+      contexts.push(options.context);
+      return runTxResult();
+    });
+    const node = await HardhatNode.create(runtime, {
+      accounts: [{ address: "sender" }],
+    });
+    const genesis = await node.getLatestBlock();
+
+    const first = await node.runTransactionInNewBlock(pendingTx(30), "sender");
+    await node.runTransactionInNewBlock(pendingTx(31), "sender");
+
+    assert.equal(contexts[0].blockHashes.size, 1);
+    assert.deepEqual(contexts[0].blockHashes.get(bigint(0)), genesis.hash());
+    assert.equal(contexts[1].blockHashes.size, 2);
+    assert.deepEqual(contexts[1].blockHashes.get(bigint(0)), genesis.hash());
+    assert.deepEqual(
+      contexts[1].blockHashes.get(bigint(1)),
+      first.block.hash()
+    );
+  });
+
+  it("Leaves out the hashes of blocks that BLOCKHASH does not reach", async function () {
+    let context: any;
+    const runtime = createRuntime(async (options) => {
+      context = options.context;
+      return runTxResult();
+    });
+    const node = await HardhatNode.create(runtime, {
+      accounts: [{ address: "sender" }],
+    });
+    for (let mined = 0; mined < 300; mined++) {
+      await node.mineEmptyBlock();
+    }
+
+    const result = await node.runTransactionInNewBlock(pendingTx(30), "sender");
+
+    // The transaction is in block 301, which reaches back to block 45.
+    assert.equal(result.block.header.number, bigint(301));
+    assert.equal(context.blockHashes.size, 256);
+    assert.isDefined(context.blockHashes.get(bigint(300)));
+    assert.isDefined(context.blockHashes.get(bigint(45)));
+    assert.isUndefined(context.blockHashes.get(bigint(44)));
+    assert.isUndefined(context.blockHashes.get(bigint(301)));
+  });
+
   it("Removes the block and reverts state when final commit fails", async function () {
     const runtime = createRuntime(async (_options, stateManager) => {
       await stateManager.setBalance("receiver", bigint(25));
@@ -772,7 +820,7 @@ describe("Hardhat QRL node transactions", function () {
     assert.equal(await node.getAccountBalance("flag"), bigint(112));
   });
 
-  it("Replays a mined transaction with the random of its block", async function () {
+  it("Replays a mined transaction with the random and the block hashes of its block", async function () {
     const contexts: any[] = [];
     const runtime = createRuntime(async (options) => {
       contexts.push(options.context);
@@ -781,6 +829,7 @@ describe("Hardhat QRL node transactions", function () {
     const node = await HardhatNode.create(runtime, {
       accounts: [{ address: "sender" }],
     });
+    const genesis = await node.getLatestBlock();
     const target = pendingTx(30);
     const mined = await node.runTransactionInNewBlock(target, "sender");
     await node.runTransactionInNewBlock(pendingTx(31), "sender");
@@ -793,6 +842,8 @@ describe("Hardhat QRL node transactions", function () {
       contexts[0].prevRandao,
       bytesToBigInt(mined.block.header.random)
     );
+    assert.equal(contexts[0].blockHashes.size, 1);
+    assert.deepEqual(contexts[0].blockHashes.get(bigint(0)), genesis.hash());
   });
 
   it("Builds failed transaction frames and counts collector failures", async function () {

@@ -96,6 +96,24 @@ describe("Hardhat QRL node calls", function () {
     );
   });
 
+  it("Runs a call with the hashes of the blocks before the one it runs in", async function () {
+    const contexts: any[] = [];
+    const runtime = createRuntime(async (call) => {
+      contexts.push(call.context);
+      return executionResult(1);
+    });
+    const node = await HardhatNode.create(runtime);
+    const genesis = await node.getLatestBlock();
+
+    await node.runCall(callParams());
+    await node.runCall(callParams(), { usePendingState: true });
+
+    // No block comes before the genesis block.
+    assert.equal(contexts[0].blockHashes.size, 0);
+    assert.equal(contexts[1].blockHashes.size, 1);
+    assert.deepEqual(contexts[1].blockHashes.get(bigint(0)), genesis.hash());
+  });
+
   it("Returns call failures without preserving their state changes", async function () {
     const failure = new Error("execution reverted");
     const runtime = createRuntime(async (call, callStateManager) => {

@@ -171,8 +171,12 @@ export interface QrlTraceFrame {
   children: QrlTraceFrame[];
 }
 
+// BLOCKHASH answers for the 256 blocks before the one it runs in.
+const BLOCK_HASH_WINDOW = 256;
+
 interface QrlBlockEnvironment {
   prevRandao: bigint;
+  blockHashes: Map<bigint, Uint8Array>;
 }
 
 interface GasEstimationExecutionContext {
@@ -395,7 +399,10 @@ export class HardhatNode extends EventEmitter {
     }
 
     const stateManager = stateBefore.shallowCopy();
-    const blockEnvironment = this._getBlockEnvironment(block.header.random);
+    const blockEnvironment = await this._getBlockEnvironment(
+      block.header.number,
+      block.header.random
+    );
     for (const transaction of block.transactions) {
       const indexed = await this.getIndexedTransactionByHash(
         transaction.hash()
@@ -562,7 +569,7 @@ export class HardhatNode extends EventEmitter {
           this._calculateNextBlockTimestamp(latestBlock),
         gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
         noBaseFee: this._context.noBaseFee ?? true,
-        ...this._getNextBlockEnvironment(latestBlock),
+        ...(await this._getNextBlockEnvironment(latestBlock)),
       },
     });
     if (execution.runTxResult !== undefined) {
@@ -948,7 +955,7 @@ export class HardhatNode extends EventEmitter {
           this._calculateNextBlockTimestamp(latestBlock),
         gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
         noBaseFee: this._context.noBaseFee ?? true,
-        ...this._getNextBlockEnvironment(latestBlock),
+        ...(await this._getNextBlockEnvironment(latestBlock)),
       },
     };
     const upperTransaction = this._copyTransactionWithGasLimit(
@@ -1270,8 +1277,11 @@ export class HardhatNode extends EventEmitter {
           baseFee: this._context.baseFee ?? latestBlock.header.baseFee,
           gasPrice: call.gasPrice,
           ...(usePendingState
-            ? this._getNextBlockEnvironment(latestBlock)
-            : this._getBlockEnvironment(latestBlock.header.random)),
+            ? await this._getNextBlockEnvironment(latestBlock)
+            : await this._getBlockEnvironment(
+                latestBlock.header.number,
+                latestBlock.header.random
+              )),
         },
       });
     } finally {
@@ -1589,7 +1599,7 @@ export class HardhatNode extends EventEmitter {
           timestamp,
           gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
           noBaseFee: this._context.noBaseFee ?? true,
-          ...this._getNextBlockEnvironment(latestBlock),
+          ...(await this._getNextBlockEnvironment(latestBlock)),
         },
       });
     } catch (error) {
@@ -1649,7 +1659,7 @@ export class HardhatNode extends EventEmitter {
           timestamp,
           gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
           noBaseFee: this._context.noBaseFee ?? true,
-          ...this._getNextBlockEnvironment(latestBlock),
+          ...(await this._getNextBlockEnvironment(latestBlock)),
         },
       });
       const receipt = this._runtime.vmQrl.createReceiptFromRunTxResult({
@@ -1802,14 +1812,46 @@ export class HardhatNode extends EventEmitter {
     return new Uint8Array(keccak_512.arrayBuffer(parent.header.random));
   }
 
-  /** What PREVRANDAO answers with in a block: the `random` of its header. */
-  private _getBlockEnvironment(random: Uint8Array): QrlBlockEnvironment {
-    return { prevRandao: (global as any).BigInt(bufferToRpcData(random)) };
+  /**
+   * What PREVRANDAO and BLOCKHASH answer with in a block: the `random` of its
+   * header, and the hashes of the blocks before it that BLOCKHASH reaches.
+   */
+  private async _getBlockEnvironment(
+    blockNumber: bigint,
+    random: Uint8Array
+  ): Promise<QrlBlockEnvironment> {
+    const zero: bigint = (global as any).BigInt(0);
+    const one: bigint = (global as any).BigInt(1);
+    const blockHashes = new Map<bigint, Uint8Array>();
+
+    let ancestorNumber = blockNumber;
+    for (
+      let reached = 0;
+      // tslint:disable-next-line:strict-comparisons
+      reached < BLOCK_HASH_WINDOW && ancestorNumber > zero;
+      reached++
+    ) {
+      ancestorNumber -= one;
+      const ancestor = await this._getBlock(ancestorNumber);
+      if (ancestor !== undefined) {
+        blockHashes.set(ancestorNumber, ancestor.hash());
+      }
+    }
+
+    return {
+      prevRandao: (global as any).BigInt(bufferToRpcData(random)),
+      blockHashes,
+    };
   }
 
   /** The block environment of the block that is mined next. */
-  private _getNextBlockEnvironment(latestBlock: Block): QrlBlockEnvironment {
+  private async _getNextBlockEnvironment(
+    latestBlock: Block
+  ): Promise<QrlBlockEnvironment> {
+    const one: bigint = (global as any).BigInt(1);
+    const latestBlockNumber: bigint = latestBlock.header.number;
     return this._getBlockEnvironment(
+      latestBlockNumber + one,
       this._calculateNextBlockRandom(latestBlock)
     );
   }
