@@ -64,7 +64,7 @@ Please upgrade your version of Node.js and try again.`,
 
 Unless you are creating a task or plugin, this is probably a bug.
 
-Please report it to the QRL Korythos maintainers to help improve Korythos.`,
+Please report it to the Korythos maintainers to help improve Korythos.`,
     },
     CONTEXT_ALREADY_CREATED: {
       number: 4,
@@ -72,7 +72,7 @@ Please report it to the QRL Korythos maintainers to help improve Korythos.`,
       title: "Korythos was already initialized",
       description: `Korythos initialization was executed twice. This is a bug.
 
-Please report it to the QRL Korythos maintainers to help improve Korythos.`,
+Please report it to the Korythos maintainers to help improve Korythos.`,
     },
     CONTEXT_NOT_CREATED: {
       number: 5,
@@ -80,7 +80,7 @@ Please report it to the QRL Korythos maintainers to help improve Korythos.`,
       title: "Korythos wasn't initialized",
       description: `Korythos initialization failed. This is a bug.
 
-Please report it to the QRL Korythos maintainers to help improve Korythos.`,
+Please report it to the Korythos maintainers to help improve Korythos.`,
     },
     CONTEXT_BRE_NOT_DEFINED: {
       number: 6,
@@ -89,7 +89,7 @@ Please report it to the QRL Korythos maintainers to help improve Korythos.`,
       title: "Korythos Runtime Environment not created",
       description: `Korythos initialization failed. This is a bug.
 
-Please report it to the QRL Korythos maintainers to help improve Korythos.`,
+Please report it to the Korythos maintainers to help improve Korythos.`,
     },
     CONTEXT_BRE_ALREADY_DEFINED: {
       number: 7,
@@ -98,7 +98,7 @@ Please report it to the QRL Korythos maintainers to help improve Korythos.`,
       title: "Tried to create the Korythos Runtime Environment twice",
       description: `The Korythos initialization process was executed twice. This is a bug.
 
-Please report it to the QRL Korythos maintainers to help improve Korythos.`,
+Please report it to the Korythos maintainers to help improve Korythos.`,
     },
     INVALID_CONFIG: {
       number: 8,
@@ -106,7 +106,7 @@ Please report it to the QRL Korythos maintainers to help improve Korythos.`,
 
 %errors%
 
-To learn more about Korythos's configuration, please go to the QRL Korythos configuration documentation`,
+To learn more about Korythos's configuration, please go to the Korythos configuration documentation`,
       title: "Invalid Korythos config",
       description: `You have one or more errors in your config file.
 
@@ -132,7 +132,7 @@ You or one of your plugins is trying to modify the userConfig.%path% value from 
 
 This is probably a bug in one of your plugins.
 
-Please report it to the QRL Korythos maintainers to help improve Korythos.`,
+Please report it to the Korythos maintainers to help improve Korythos.`,
     },
   },
   NETWORK: {
@@ -161,7 +161,7 @@ Please make sure you are setting your config correctly.`,
       title: "Incorrectly send chainId in a transaction",
       description: `Korythos sent the \`chainId\` field in a transaction.
 
-Please report it to the QRL Korythos maintainers to help improve Korythos.`,
+Please report it to the Korythos maintainers to help improve Korythos.`,
     },
     QRLSIGN_MISSING_DATA_PARAM: {
       number: 103,
@@ -620,7 +620,7 @@ This is disabled for security reasons.`,
       title: "Resolved library file as a local one",
       description: `One of your libraries' files was treated as a local file. This is a bug.
 
-Please report it to the QRL Korythos maintainers to help improve Korythos.`,
+Please report it to the Korythos maintainers to help improve Korythos.`,
     },
     LIBRARY_NOT_INSTALLED: {
       number: 403,
@@ -818,7 +818,7 @@ Please use \`usePlugin(npm-plugin-package)\` instead.`,
       title: "Invalid error message template",
       description: `An error message template contains an invalid variable name. This is a bug.
 
-Please report it to the QRL Korythos maintainers to help improve Korythos.`,
+Please report it to the Korythos maintainers to help improve Korythos.`,
     },
     TEMPLATE_VALUE_CONTAINS_VARIABLE_TAG: {
       number: 901,
@@ -827,7 +827,7 @@ Please report it to the QRL Korythos maintainers to help improve Korythos.`,
       title: "Invalid error message replacement",
       description: `Tried to replace an error message variable with a value that contains another variable name. This is a bug.
 
-Please report it to the QRL Korythos maintainers to help improve Korythos.`,
+Please report it to the Korythos maintainers to help improve Korythos.`,
     },
     TEMPLATE_VARIABLE_TAG_MISSING: {
       number: 902,
@@ -835,7 +835,7 @@ Please report it to the QRL Korythos maintainers to help improve Korythos.`,
       title: "Missing replacement value from error message template",
       description: `An error message template is missing a replacement value. This is a bug.
 
-Please report it to the QRL Korythos maintainers to help improve Korythos.`,
+Please report it to the Korythos maintainers to help improve Korythos.`,
     },
   },
 };

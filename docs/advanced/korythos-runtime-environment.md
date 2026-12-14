@@ -1,6 +1,6 @@
 # Korythos Runtime Environment
 
-The Korythos Runtime Environment, or KRE, is the object QRL Korythos creates for
+The Korythos Runtime Environment, or KRE, is the object Korythos creates for
 every task, test, and script. It contains the resolved config, selected network,
 provider, task runner, and QRL-specific runtime helpers.
 
@@ -18,7 +18,7 @@ The runtime object has these core fields:
   `hyperion`.
 - `korythosArguments`: parsed global CLI arguments such as `--network`,
   `--config`, `--verbose`, and `--show-stack-traces`.
-- `tasks`: the task definitions loaded from QRL Korythos, the project config, and
+- `tasks`: the task definitions loaded from Korythos, the project config, and
   plugins.
 - `run(taskName, taskArgs?)`: executes another task programmatically.
 - `network`: the selected network object.
@@ -44,7 +44,7 @@ task("accounts", "Prints QRL accounts").setAction(async (_, kre) => {
 });
 ~~~
 
-QRL Korythos also injects the KRE fields into the global scope while tasks,
+Korythos also injects the KRE fields into the global scope while tasks,
 tests, and scripts are running. This is why tests and scripts can use `network`
 or `qrl` directly:
 
@@ -66,7 +66,7 @@ async function main() {
 
 ## Provider access
 
-Use `kre.network.provider.send(method, params?)` for direct RPC access. QRL
+Use `kre.network.provider.send(method, params?)` for direct RPC access.
 Korythos speaks QRL JSON-RPC methods, for example:
 
 ~~~js
@@ -183,7 +183,7 @@ await kre.qrl.waitForTransaction(txHash, 300000);
 
 Transaction quantity fields such as `gas`, `gasLimit`, `gasPrice`, `value`,
 `nonce`, `chainId`, `maxFeePerGas`, and `maxPriorityFeePerGas` can be numbers,
-hex strings, or decimal strings. QRL Korythos normalizes them before sending RPC
+hex strings, or decimal strings. Korythos normalizes them before sending RPC
 requests.
 
 ### Simulating calls
@@ -316,7 +316,7 @@ const data = resolver.encodeFunctionData("setAddr(bytes32,address)", [
 ]);
 ~~~
 
-QRL Korythos also exposes the short function name when the name is unambiguous:
+Korythos also exposes the short function name when the name is unambiguous:
 
 ~~~js
 const [name] = await token.callStatic.name();
@@ -353,7 +353,7 @@ need to make sure artifacts are current before deploying.
 
 Older upstream Buidler documentation refers to the BRE, Buidler EVM, Solidity,
 Ethers.js, Web3.js, Waffle, Truffle, Ganache, Ethereum HD wallets, and
-`@nomiclabs/buidler`. Those examples are not valid QRL Korythos examples.
+`@nomiclabs/buidler`. Those examples are not valid Korythos examples.
 
 Use these QRL-specific surfaces instead:
 

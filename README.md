@@ -1,6 +1,6 @@
-# QRL Korythos
+# Korythos
 
-QRL Korythos is a QRL-only smart contract development toolchain based on
+Korythos is a QRL-only smart contract development toolchain based on
 Hardhat/Buidler `v1.3.3`.
 
 This repository is intentionally a new project, not a GitHub fork. The first

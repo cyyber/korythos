@@ -34,7 +34,7 @@ main()
   });
 ```
 
-To tell QRL Korythos to connect to a specific network when running a task, use
+To tell Korythos to connect to a specific network when running a task, use
 the `--network` parameter:
 
 ```sh

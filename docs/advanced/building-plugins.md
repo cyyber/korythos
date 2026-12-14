@@ -1,6 +1,6 @@
 # Building plugins
 
-Plugins are reusable QRL Korythos configuration. Anything you can do in a plugin
+Plugins are reusable Korythos configuration. Anything you can do in a plugin
 can usually be prototyped in `korythos.config.js` first and moved into a package
 when it becomes reusable.
 
@@ -27,7 +27,7 @@ module.exports = function qrlExamplePlugin() {
 };
 ~~~
 
-When loaded, QRL Korythos calls the exported function while processing
+When loaded, Korythos calls the exported function while processing
 `korythos.config.js`.
 
 During development, you can put the same code directly in `korythos.config.js`.
@@ -200,7 +200,7 @@ Use `KorythosPluginError` for user-facing plugin failures:
 const { KorythosPluginError } = require("@theqrl/korythos/plugins");
 
 throw new KorythosPluginError(
-  "qrl-korythos-example-plugin",
+  "korythos-example-plugin",
   "QRL_RPC_URL must be set for this task"
 );
 ~~~
@@ -209,7 +209,7 @@ This gives users cleaner error messages than throwing arbitrary errors.
 
 ## Dependencies
 
-Plugin packages should treat QRL Korythos as a peer dependency:
+Plugin packages should treat Korythos as a peer dependency:
 
 ~~~json
 {
@@ -228,7 +228,7 @@ consider making that library a peer dependency so users control the version.
 
 ## QRL-only assumptions
 
-QRL Korythos plugins should not assume Ethereum-only APIs. Prefer:
+Korythos plugins should not assume Ethereum-only APIs. Prefer:
 
 - `qrl_*` JSON-RPC methods,
 - `kre.qrl` contract helpers,

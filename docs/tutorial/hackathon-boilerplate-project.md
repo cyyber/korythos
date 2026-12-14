@@ -1,4 +1,4 @@
-# QRL Korythos project skeleton
+# Korythos project skeleton
 
 If you want to get started with a QRL contract project quickly, use the project
 created in this tutorial as a small skeleton. It contains the same pieces that a
@@ -14,7 +14,7 @@ configuration.
 
 ### Hyperion contract and tests
 
-In the root of the project you have the QRL Korythos project we put together
+In the root of the project you have the Korythos project we put together
 through this tutorial with the `Token` contract. To refresh your memory on what
 it implements:
 

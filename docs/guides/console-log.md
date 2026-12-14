@@ -1,6 +1,6 @@
 # Contract console logging
 
-QRL Korythos supports `console.log`-style debugging from Hyperion contracts when
+Korythos supports `console.log`-style debugging from Hyperion contracts when
 those contracts run on `korythosqrvm`. It is a development tool: use it in tests and
 local scripts, then remove it from production contract code when you are done
 debugging.
@@ -124,7 +124,7 @@ fail validation, but it only has an effect on `korythosqrvm` networks.
 
 ## Gas and state
 
-QRL Korythos observes the console call; it does not intercept or replace VM
+Korythos observes the console call; it does not intercept or replace VM
 execution. The `staticcall` itself costs gas everywhere, including real
 networks, but attaching the local log listener does not change gas accounting or
 state.

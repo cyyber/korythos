@@ -60,7 +60,7 @@ contract Token {
 ```
 
 ::: tip
-QRL Korythos compiles Hyperion source files with the `.hyp` extension. We
+Korythos compiles Hyperion source files with the `.hyp` extension. We
 recommend matching the file name to the contract it contains.
 :::
 

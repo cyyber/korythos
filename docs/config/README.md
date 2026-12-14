@@ -1,6 +1,6 @@
 # Configuration
 
-QRL Korythos is configured with `korythos.config.js` in the root of your project.
+Korythos is configured with `korythos.config.js` in the root of your project.
 The config file is loaded before every task, test, and script. It defines the
 Hyperion compiler settings, project paths, networks, accounts, gas defaults, and
 Mocha options.
@@ -48,7 +48,7 @@ module.exports = {
 ## Top-level options
 
 `defaultNetwork` selects the network used when a command does not pass
-`--network`. The default built into QRL Korythos is `qrl`, but projects commonly
+`--network`. The default built into Korythos is `qrl`, but projects commonly
 set it to `korythosqrvm` for tests.
 
 `networks` maps network names to either an HTTP go-qrl network or a local
@@ -65,7 +65,7 @@ mnemonics is not part of the QRL-only configuration surface.
 
 ## Hyperion compiler
 
-QRL Korythos compiles Hyperion `.hyp` files. The compiler config supports:
+Korythos compiles Hyperion `.hyp` files. The compiler config supports:
 
 ~~~js
 module.exports = {
@@ -202,16 +202,16 @@ module.exports = {
 or Kurtosis ports, so prefer `QRL_RPC_URL` over committing a machine-specific
 port.
 
-`chainId` is optional. If set, QRL Korythos validates that the connected network
+`chainId` is optional. If set, Korythos validates that the connected network
 matches it.
 
-`from` sets the default sender. If omitted, QRL Korythos uses the first available
+`from` sets the default sender. If omitted, Korythos uses the first available
 account.
 
-`gas` can be `"auto"` or a number. With `"auto"`, QRL Korythos calls
+`gas` can be `"auto"` or a number. With `"auto"`, Korythos calls
 `qrl_estimateGas`.
 
-`gasPrice` can be `"auto"` or a number. With `"auto"`, QRL Korythos calls
+`gasPrice` can be `"auto"` or a number. With `"auto"`, Korythos calls
 `qrl_gasPrice` when needed.
 
 `gasMultiplier` multiplies automatic gas estimates and is useful when estimation
@@ -322,6 +322,6 @@ repository.
 ## QRL-only configuration
 
 Ethereum HD wallet config, raw Ethereum private keys, `eth_*` network assumptions,
-Solidity `solc` config, and EVM hardfork settings are not valid QRL Korythos
+Solidity `solc` config, and EVM hardfork settings are not valid Korythos
 configuration. Use Hyperion, QRL addresses, QRL extended seeds, and `qrl_*`
 JSON-RPC networks instead.

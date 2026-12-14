@@ -1,6 +1,6 @@
 # Deploying contracts
 
-Deployment in QRL Korythos is done with scripts and the `kre.qrl` runtime helpers.
+Deployment in Korythos is done with scripts and the `kre.qrl` runtime helpers.
 The same deployment script can target `korythosqrvm` for fast local checks or an HTTP
 go-qrl network for private/devnet deployments.
 
@@ -232,7 +232,7 @@ An unmanaged `from` account causes `BDLR104`.
 
 ## Gas and fees
 
-For most deployments, leave `gas` as `"auto"` in the network config. QRL Korythos
+For most deployments, leave `gas` as `"auto"` in the network config. Korythos
 will call `qrl_estimateGas` and normalize numeric transaction quantities for
 QRL JSON-RPC.
 
@@ -248,7 +248,7 @@ const sample = await Sample.deploy(
 ~~~
 
 Transaction quantity fields can be numbers, hex strings, or decimal strings.
-QRL Korythos normalizes fields such as `gas`, `gasLimit`, `gasPrice`, `value`,
+Korythos normalizes fields such as `gas`, `gasLimit`, `gasPrice`, `value`,
 `nonce`, `chainId`, `maxFeePerGas`, and `maxPriorityFeePerGas` before sending
 RPC requests.
 
@@ -271,7 +271,7 @@ const txHash = await qrl.sendTransaction({ from, data });
 const receipt = await qrl.waitForTransaction(txHash, 300000, 1000);
 ~~~
 
-If a receipt has a failed status, QRL Korythos reports deployment failure instead
+If a receipt has a failed status, Korythos reports deployment failure instead
 of returning a contract address.
 
 ## Verifying a deployment
@@ -336,7 +336,7 @@ see "Deploying contracts with external libraries" above.
 
 ### Connected to the wrong network
 
-If the config sets `chainId`, QRL Korythos validates it against `qrl_chainId`.
+If the config sets `chainId`, Korythos validates it against `qrl_chainId`.
 Update the config or connect to the intended network.
 
 ### Transaction timeout

@@ -1,12 +1,12 @@
-# QRL Korythos Web3
+# Korythos Web3
 
-This plugin integrates [`@theqrl/web3`](https://www.npmjs.com/package/@theqrl/web3) with QRL Korythos.
+This plugin integrates [`@theqrl/web3`](https://www.npmjs.com/package/@theqrl/web3) with Korythos.
 
 ## What
 
 This plugin adds the `@theqrl/web3` constructor and an initialized Web3
 instance to the Korythos Runtime Environment. The instance uses the provider of
-the selected QRL Korythos network.
+the selected Korythos network.
 
 ## Installation
 

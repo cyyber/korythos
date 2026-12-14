@@ -167,7 +167,7 @@ export default function () {
       if (hasConsoleLogErrors) {
         console.error(
           chalk.red(
-            `The console.log call you made isn’t supported. See the QRL Korythos documentation for the list of supported methods.`
+            `The console.log call you made isn’t supported. See the Korythos documentation for the list of supported methods.`
           )
         );
         console.log();

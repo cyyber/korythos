@@ -1,12 +1,12 @@
-# QRL Korythos documentation
+# Korythos documentation
 
-This directory contains the QRL Korythos documentation. QRL Korythos targets
+This directory contains the Korythos documentation. Korythos targets
 Hyperion `.hyp` contracts, QRL addresses, `qrl_*` JSON-RPC methods, local
 in-process tests through `korythosqrvm`, and live go-qrl HTTP networks.
 
 ## Start here
 
-- [Tutorial](tutorial/README.md): a step-by-step walkthrough for a new QRL
+- [Tutorial](tutorial/README.md): a step-by-step walkthrough for a new
   Korythos project.
 - [Getting started](getting-started.md): a compact setup guide with one sample
   contract, test, and deployment script.
@@ -33,7 +33,7 @@ in-process tests through `korythosqrvm`, and live go-qrl HTTP networks.
   Hyperion contracts on `korythosqrvm`.
 - [Creating tasks](guides/create-task.md): custom CLI tasks for QRL projects.
 - [Creating plugins](guides/create-plugin.md): a small QRL-compatible plugin walkthrough.
-- [QRL Korythos plugins](plugins/README.md): plugin status, loading, and QRL compatibility expectations.
+- [Korythos plugins](plugins/README.md): plugin status, loading, and QRL compatibility expectations.
 
 ## Networks and tooling
 
@@ -48,7 +48,7 @@ in-process tests through `korythosqrvm`, and live go-qrl HTTP networks.
 
 ## Troubleshooting
 
-- [Common problems](troubleshooting/common-problems.md): common QRL Korythos
+- [Common problems](troubleshooting/common-problems.md): common Korythos
   setup, network, account, ABI, and gas issues.
 - [Error codes](troubleshooting/error-codes.md): QRL-focused `BDLRxxx` reference and fixes.
 - [Verbose logging](troubleshooting/verbose-logging.md): collecting detailed

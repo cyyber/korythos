@@ -164,7 +164,7 @@ async function main() {
     } else {
       if (!isKorythosError) {
         console.error(
-          `If you think this is a bug in Korythos, please report it to the QRL Korythos maintainers`
+          `If you think this is a bug in Korythos, please report it to the Korythos maintainers`
         );
       }
 
@@ -172,7 +172,7 @@ async function main() {
         const errorCode = getErrorCode(error.errorDescriptor);
 
         console.error(
-          `For more info, check the QRL Korythos error code documentation for ${errorCode} or run ${KORYTHOS_NAME} with --show-stack-traces`
+          `For more info, check the Korythos error code documentation for ${errorCode} or run ${KORYTHOS_NAME} with --show-stack-traces`
         );
       } else {
         console.error(

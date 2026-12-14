@@ -1,6 +1,6 @@
 # Hyperion stack traces
 
-When a transaction or call reverts on `korythosqrvm`, QRL Korythos appends a
+When a transaction or call reverts on `korythosqrvm`, Korythos appends a
 Hyperion stack trace to the error: the chain of contracts and functions that
 led to the revert, with source file and line for every frame.
 

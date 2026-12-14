@@ -1,6 +1,6 @@
-# Getting started with QRL Korythos
+# Getting started with Korythos
 
-QRL Korythos is a QRL-only smart contract development toolchain based on the
+Korythos is a QRL-only smart contract development toolchain based on the
 upstream Hardhat/Buidler `v1.3.3` codebase. It compiles Hyperion `.hyp`
 contracts, uses QRL addresses as the native address format, and talks to QRL
 nodes through `qrl_*` JSON-RPC methods.
@@ -25,11 +25,11 @@ project structure, configuration, compile, test, and scripts.
 
 ## Installation
 
-Create a project directory and install QRL Korythos:
+Create a project directory and install Korythos:
 
 ~~~sh
-mkdir qrl-korythos-example
-cd qrl-korythos-example
+mkdir korythos-example
+cd korythos-example
 npm init -y
 npm install --save-dev @theqrl/korythos
 ~~~
@@ -39,10 +39,10 @@ install the package from that checkout using your normal workspace workflow.
 
 ## Project structure
 
-A minimal QRL Korythos project looks like this:
+A minimal Korythos project looks like this:
 
 ~~~text
-qrl-korythos-example/
+korythos-example/
   contracts/
     Sample.hyp
   scripts/
@@ -259,7 +259,7 @@ See [guides/deploying.md](guides/deploying.md) for deployment details and
 
 ## Runtime helpers
 
-QRL Korythos extends the runtime with `qrl` helpers:
+Korythos extends the runtime with `qrl` helpers:
 
 - `qrl.getContractFactory(name)`: load a compiled Hyperion artifact. The
   factory's `deploy()` returns a ready-to-use contract wrapper.
@@ -327,7 +327,7 @@ cd /path/to/qrljs-monorepo
 npm install
 npm run build
 
-cd /path/to/qrl-korythos-example
+cd /path/to/korythos-example
 export QRLJS_MONOREPO_PATH=/path/to/qrljs-monorepo
 npx korythos test --network korythosqrvm
 ~~~

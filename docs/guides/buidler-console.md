@@ -1,6 +1,6 @@
 # Using the Korythos console
 
-QRL Korythos includes an interactive JavaScript console. It starts a Node.js REPL
+Korythos includes an interactive JavaScript console. It starts a Node.js REPL
 with the Korythos Runtime Environment loaded, so you can inspect configuration,
 query QRL JSON-RPC methods, and interact with deployed Hyperion contracts.
 

@@ -1,13 +1,13 @@
 # TypeScript projects
 
-QRL Korythos can load TypeScript config files, discover TypeScript tests, and run
+Korythos can load TypeScript config files, discover TypeScript tests, and run
 TypeScript scripts when `typescript` and `ts-node` are installed in the project.
 This support is for QRL and Hyperion workflows; it does not add Ethers, Waffle,
 Truffle, Solidity, or Ethereum-specific plugins.
 
 ## Install TypeScript support
 
-Install QRL Korythos together with TypeScript and ts-node:
+Install Korythos together with TypeScript and ts-node:
 
 ~~~sh
 npm install --save-dev @theqrl/korythos typescript ts-node
@@ -42,7 +42,7 @@ A small project config is enough for Korythos config files, tests, and scripts:
 }
 ~~~
 
-QRL Korythos sets `TS_NODE_FILES=true` when it loads TypeScript support, so
+Korythos sets `TS_NODE_FILES=true` when it loads TypeScript support, so
 `ts-node` reads files from `tsconfig.json` during config, task, and script
 execution.
 
@@ -89,7 +89,7 @@ export default {
 };
 ~~~
 
-QRL Korythos looks for `korythos.config.ts` before `korythos.config.js` when
+Korythos looks for `korythos.config.ts` before `korythos.config.js` when
 TypeScript support is available.
 
 ## TypeScript tests
@@ -116,7 +116,7 @@ describe("network", function () {
 });
 ~~~
 
-Run it like any other QRL Korythos test:
+Run it like any other Korythos test:
 
 ~~~sh
 npx korythos test --network korythosqrvm

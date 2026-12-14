@@ -1,19 +1,19 @@
-# 3. Creating a new QRL Korythos project
+# 3. Creating a new Korythos project
 
-We will install QRL Korythos using the npm CLI. The Node.js package manager is
+We will install Korythos using the npm CLI. The Node.js package manager is
 used to create the project and install JavaScript dependencies.
 
 Open a new terminal and run these commands:
 
 ```sh
-mkdir qrl-korythos-tutorial
-cd qrl-korythos-tutorial
+mkdir korythos-tutorial
+cd korythos-tutorial
 npm init --yes
 npm install --save-dev @theqrl/korythos
 ```
 
 ::: tip
-Installing QRL Korythos may install native and QRL JavaScript dependencies, so be
+Installing Korythos may install native and QRL JavaScript dependencies, so be
 patient.
 :::
 
@@ -56,19 +56,19 @@ module.exports = {
 };
 ```
 
-When QRL Korythos is run, it searches for the closest `korythos.config.js` file
+When Korythos is run, it searches for the closest `korythos.config.js` file
 starting from the current working directory. This file normally lives in the
 root of your project and contains your tasks, compiler settings, and network
 configuration.
 
-## QRL Korythos's architecture
+## Korythos's architecture
 
-QRL Korythos is designed around the concepts of **tasks**, the **Korythos Runtime
+Korythos is designed around the concepts of **tasks**, the **Korythos Runtime
 Environment**, and QRL network providers.
 
 ### Tasks
 
-Every time you run QRL Korythos from the CLI you are running a task. For example,
+Every time you run Korythos from the CLI you are running a task. For example,
 `npx korythos compile` runs the `compile` task. To see the currently available
 tasks in your project, run:
 
@@ -89,7 +89,7 @@ You can create your own tasks. Check out the
 
 ### Runtime helpers
 
-QRL Korythos exposes QRL-specific helpers through the Korythos Runtime
+Korythos exposes QRL-specific helpers through the Korythos Runtime
 Environment. In tests, scripts, and tasks you will use `qrl` to deploy
 contracts, get contract instances, encode calls, and wait for transaction
 receipts.

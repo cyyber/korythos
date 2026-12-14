@@ -1,6 +1,6 @@
 # Compiling contracts
 
-QRL Korythos compiles Hyperion contracts with the built-in `compile` task. Source
+Korythos compiles Hyperion contracts with the built-in `compile` task. Source
 files use the `.hyp` extension and are read from `config.paths.sources`, which
 defaults to `./contracts`.
 
@@ -10,7 +10,7 @@ Run compilation with:
 npx korythos compile
 ~~~
 
-If the sources and compiler configuration have not changed, QRL Korythos reuses
+If the sources and compiler configuration have not changed, Korythos reuses
 the cache:
 
 ~~~text
@@ -129,7 +129,7 @@ Downloaded compiler selection uses `list.json` at the repository root:
 The upstream-compatible `keccak256` field is preferred. Repositories may
 alternatively provide `sha256`, or a `checksum` plus a `checksumAlgorithm`
 of `sha256` or `keccak256`. Each build must contain exactly one checksum.
-QRL Korythos verifies the compiler before every use, deletes a corrupt cached
+Korythos verifies the compiler before every use, deletes a corrupt cached
 file, and downloads it again. A newly downloaded file with an invalid checksum
 is removed and never executed. Build paths must remain below the repository
 URL.
@@ -141,7 +141,7 @@ cache/hyperion-compilers/
 ~~~
 
 A valid cached manifest is reused without a network request when it contains the
-requested version. QRL Korythos refreshes the manifest only when the cache is
+requested version. Korythos refreshes the manifest only when the cache is
 missing, invalid, or does not contain that version. This also allows a cached
 manifest and compiler to be used while the repository is unavailable.
 `korythos clean` removes this project-local compiler cache along with other
@@ -159,14 +159,14 @@ JSON input.
 
 ## Compiler input and output
 
-QRL Korythos builds a Hyperion standard JSON input with:
+Korythos builds a Hyperion standard JSON input with:
 
 - `language: "Hyperion"`,
 - all `.hyp` source contents,
 - `settings.optimizer` from `config.hyperion.optimizer`.
 
 The compiler output is converted into Korythos artifacts. During compilation,
-QRL Korythos also writes the compiler input and output JSON files into the cache
+Korythos also writes the compiler input and output JSON files into the cache
 directory:
 
 ~~~text
@@ -193,7 +193,7 @@ Each artifact contains:
 - `linkReferences`,
 - `deployedLinkReferences`.
 
-QRL Korythos writes each contract artifact using its contract name:
+Korythos writes each contract artifact using its contract name:
 
 ~~~text
 artifacts/ContractName.json
@@ -201,7 +201,7 @@ artifacts/ContractName.json
 
 ## Cache invalidation
 
-Compilation is skipped only when all relevant cache checks pass. QRL Korythos
+Compilation is skipped only when all relevant cache checks pass. Korythos
 recompiles when:
 
 - `compile --force` is used,
@@ -213,7 +213,7 @@ recompiles when:
   detected version differs from the one that produced the cache,
 - a downloaded compiler's version, long version, checksum, checksum algorithm,
   or repository URL differs from the cached identity,
-- the QRL Korythos package version differs from the cached version.
+- the Korythos package version differs from the cached version.
 
 Use `npx korythos clean` when you want to remove cache and artifacts explicitly.
 
@@ -261,6 +261,6 @@ Make sure the contract was compiled and that the name matches its artifact.
 
 ### Solidity or EVM compiler options
 
-QRL Korythos does not use `solc`, `evmVersion`, Solidity hardfork settings, or
+Korythos does not use `solc`, `evmVersion`, Solidity hardfork settings, or
 multi-version Solidity compiler configuration. Use Hyperion `.hyp` contracts and
 the `hyperion` config field instead.

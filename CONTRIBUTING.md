@@ -1,6 +1,6 @@
-# Contributing to QRL Korythos
+# Contributing to Korythos
 
-This repository contains QRL Korythos, a QRL-only port of the upstream
+This repository contains Korythos, a QRL-only port of the upstream
 Hardhat/Buidler v1.3.3 codebase.
 
 ## Project Structure

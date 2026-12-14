@@ -2,7 +2,7 @@
 
 Congratulations on finishing the tutorial.
 
-You now have a QRL Korythos project that can:
+You now have a Korythos project that can:
 
 - Compile Hyperion `.hyp` contracts
 - Test contracts on korythosqrvm

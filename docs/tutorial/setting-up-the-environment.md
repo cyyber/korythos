@@ -4,7 +4,7 @@ prev: false
 
 # 1. Setting up the environment
 
-Most smart contract development tooling is written in JavaScript, and so is QRL
+Most smart contract development tooling is written in JavaScript, and so is
 Korythos. If you are not familiar with Node.js, it is a JavaScript runtime used
 to run JavaScript outside of a web browser.
 
@@ -62,7 +62,7 @@ git --version
 
 Node.js should report version 20 or later.
 
-QRL Korythos compiles Hyperion `.hyp` contracts. Make sure the Hyperion compiler
+Korythos compiles Hyperion `.hyp` contracts. Make sure the Hyperion compiler
 required by your checkout is available before compiling a project.
 
 Installed packages include the QRL VM runtime, so local in-process tests need
@@ -76,7 +76,7 @@ npm run build --workspaces --if-present
 npm run tsc
 ```
 
-Then expose it to QRL Korythos:
+Then expose it to Korythos:
 
 ```sh
 export QRLJS_MONOREPO_PATH=/path/to/qrljs-monorepo

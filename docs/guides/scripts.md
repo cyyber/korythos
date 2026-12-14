@@ -4,7 +4,7 @@ Scripts are regular JavaScript files that use the Korythos Runtime Environment t
 compile, deploy, query, and maintain QRL contracts. They are useful for
 deployments, admin actions, migrations, smoke tests, and one-off network checks.
 
-The recommended way to run a script is through QRL Korythos:
+The recommended way to run a script is through Korythos:
 
 ~~~sh
 npx korythos run scripts/deploy.js --network korythosqrvm
@@ -214,7 +214,7 @@ directly.
 
 ## Standalone scripts
 
-You can execute a script with `node` if it imports QRL Korythos explicitly:
+You can execute a script with `node` if it imports Korythos explicitly:
 
 ~~~js
 const kre = require("@theqrl/korythos");
@@ -298,7 +298,7 @@ wait timeouts where needed.
 
 Old upstream Buidler examples often use Ethers.js, Web3.js, Waffle, Truffle,
 Ganache, Solidity contracts, Ethereum addresses, and `eth_*` JSON-RPC methods.
-Those examples are not the QRL Korythos scripting surface.
+Those examples are not the Korythos scripting surface.
 
 Use Hyperion `.hyp` contracts, QRL addresses, QRL extended seeds, `kre.qrl`, and
 `qrl_*` JSON-RPC methods instead.

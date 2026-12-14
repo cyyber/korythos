@@ -1,6 +1,6 @@
 # Common problems
 
-This page collects the QRL Korythos issues most likely to appear while compiling,
+This page collects the Korythos issues most likely to appear while compiling,
 testing, deploying, or running scripts against `korythosqrvm` and HTTP go-qrl
 networks.
 
@@ -32,7 +32,7 @@ cd /path/to/qrljs-monorepo
 npm install
 npm run build
 
-cd /path/to/qrl-korythos-project
+cd /path/to/korythos-project
 QRLJS_MONOREPO_PATH=/path/to/qrljs-monorepo \
 npx korythos test --network korythosqrvm
 ~~~
@@ -229,7 +229,7 @@ This avoids private-network errors such as missing a required RPC argument.
 
 ## Chain id mismatch
 
-If a network config sets `chainId`, QRL Korythos validates it against
+If a network config sets `chainId`, Korythos validates it against
 `qrl_chainId`. A mismatch fails early so transactions are not sent to the wrong
 network.
 
@@ -265,7 +265,7 @@ const tx = await contract.method(arg1, arg2, {
 await tx.wait();
 ~~~
 
-QRL Korythos normalizes numeric transaction quantity fields before sending RPC
+Korythos normalizes numeric transaction quantity fields before sending RPC
 requests, including `gas`, `gasLimit`, `gasPrice`, `value`, `nonce`, `chainId`,
 `maxFeePerGas`, and `maxPriorityFeePerGas`.
 
@@ -352,7 +352,7 @@ Unambiguous function names are still available by short name.
 
 ## Invalid QRL ABI operation
 
-`BDLR117` means QRL Korythos could not encode or decode the requested ABI
+`BDLR117` means Korythos could not encode or decode the requested ABI
 operation. Common causes are:
 
 - wrong function or event name,

@@ -1,6 +1,6 @@
 # 6. Debugging with korythosqrvm
 
-QRL Korythos includes **korythosqrvm**, an in-process QRL VM network designed for
+Korythos includes **korythosqrvm**, an in-process QRL VM network designed for
 development. It lets you deploy contracts and run tests without starting a
 go-qrl node.
 
@@ -36,7 +36,7 @@ For more details, see
 
 ## Contract console logging
 
-For temporary logs inside Hyperion contracts, import the QRL Korythos console
+For temporary logs inside Hyperion contracts, import the Korythos console
 library and run on `korythosqrvm`:
 
 ```solidity
@@ -72,7 +72,7 @@ successfully.
 
 ## Debugging scripts in VS Code
 
-QRL Korythos tests and scripts can be debugged with Node.js launch
+Korythos tests and scripts can be debugged with Node.js launch
 configurations. See [VS Code tests and scripts](../guides/vscode-tests.md) for
 ready-to-use launch configuration examples.
 

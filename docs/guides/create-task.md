@@ -1,6 +1,6 @@
 # Creating tasks
 
-Tasks are named actions that can be run from the QRL Korythos CLI. Built-in
+Tasks are named actions that can be run from the Korythos CLI. Built-in
 commands like `compile`, `test`, `clean`, and `run` are tasks. Projects can add
 their own tasks in `korythos.config.js` to automate contract operations, network
 checks, deployment steps, and maintenance workflows.
@@ -288,7 +288,7 @@ Use namespaced names for internal or workflow-specific tasks, such as
 
 ## Error handling
 
-Task actions can throw regular JavaScript errors. QRL Korythos prints the error
+Task actions can throw regular JavaScript errors. Korythos prints the error
 and exits with a non-zero code.
 
 Common task failures include:
@@ -305,7 +305,7 @@ For deployment-specific troubleshooting, see [deploying.md](deploying.md).
 
 Old upstream task examples often use Web3.js, Ethers.js, Waffle, Truffle,
 Ganache, Ethereum addresses, Solidity contracts, and `eth_*` JSON-RPC methods.
-Those examples are not the QRL Korythos task surface.
+Those examples are not the Korythos task surface.
 
 Use QRL addresses, Hyperion `.hyp` artifacts, `kre.qrl`, and `qrl_*` JSON-RPC
 methods instead.

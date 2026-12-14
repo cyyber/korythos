@@ -6,7 +6,7 @@
   "homepage": "https://theqrl.org",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "description": "QRL Korythos plugin for using @theqrl/web3",
+  "description": "Korythos plugin for using @theqrl/web3",
   "keywords": [
     "qrl",
     "post-quantum",

@@ -1,6 +1,6 @@
-# QRL Korythos plugins
+# Korythos plugins
 
-QRL Korythos still supports the core Hardhat/Buidler plugin mechanism:
+Korythos still supports the core Hardhat/Buidler plugin mechanism:
 
 - `usePlugin()` loads a plugin from `korythos.config.js`.
 - Plugins can define and override tasks.
@@ -11,14 +11,14 @@ QRL Korythos still supports the core Hardhat/Buidler plugin mechanism:
 This fork does not include the old Ethereum plugin set. The removed upstream
 plugins for Ethers.js, Ethereum Web3.js, Waffle, Truffle, Ganache, Etherscan,
 Solidity linting, Solidity preprocessing, Vyper, and Docker Solidity compilation
-were specific to Ethereum/Solidity workflows and are not part of QRL Korythos.
+were specific to Ethereum/Solidity workflows and are not part of Korythos.
 
 ## Loading a plugin
 
 Install a QRL-compatible plugin and load it from `korythos.config.js`:
 
 ~~~js
-usePlugin("qrl-korythos-example-plugin");
+usePlugin("korythos-example-plugin");
 
 module.exports = {
   defaultNetwork: "korythosqrvm",
@@ -26,7 +26,7 @@ module.exports = {
 ~~~
 
 `usePlugin()` validates the plugin package and peer dependencies before loading
-the plugin entrypoint. If the package exports a function, QRL Korythos calls it
+the plugin entrypoint. If the package exports a function, Korythos calls it
 while loading the config.
 
 ## Official QRL Web3 plugin

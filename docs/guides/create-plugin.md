@@ -1,6 +1,6 @@
 # Creating a plugin
 
-Plugins are reusable QRL Korythos configuration. They are useful when a task,
+Plugins are reusable Korythos configuration. They are useful when a task,
 runtime helper, or config extension should be shared across multiple projects.
 
 This guide creates a small QRL-compatible plugin that:
@@ -42,16 +42,16 @@ If the behavior is useful in more than one project, move it into a plugin.
 Create a new package:
 
 ~~~sh
-mkdir qrl-korythos-example-plugin
-cd qrl-korythos-example-plugin
+mkdir korythos-example-plugin
+cd korythos-example-plugin
 npm init --yes
 ~~~
 
-Add QRL Korythos as a peer dependency and development dependency:
+Add Korythos as a peer dependency and development dependency:
 
 ~~~json
 {
-  "name": "qrl-korythos-example-plugin",
+  "name": "korythos-example-plugin",
   "version": "0.1.0",
   "main": "index.js",
   "peerDependencies": {
@@ -95,11 +95,11 @@ The exported function is called when the plugin is loaded with `usePlugin()`.
 
 ## Load the plugin
 
-Install the plugin in a QRL Korythos project and load it from
+Install the plugin in a Korythos project and load it from
 `korythos.config.js`:
 
 ~~~js
-usePlugin("qrl-korythos-example-plugin");
+usePlugin("korythos-example-plugin");
 
 module.exports = {
   defaultNetwork: "korythosqrvm",

@@ -1,6 +1,6 @@
 # korythosqrvm network
 
-`korythosqrvm` is the in-process QRL VM network used by QRL Korythos for fast local
+`korythosqrvm` is the in-process QRL VM network used by Korythos for fast local
 tests, scripts, and contract development. It is the QRL replacement for the old
 Ethereum in-memory network docs; it does not emulate `eth_*` JSON-RPC or the old
 Buidler EVM.
@@ -27,7 +27,7 @@ cd /path/to/qrljs-monorepo
 npm install
 npm run build
 
-cd /path/to/qrl-korythos-project
+cd /path/to/korythos-project
 export QRLJS_MONOREPO_PATH=/path/to/qrljs-monorepo
 npx korythos test --network korythosqrvm
 ~~~

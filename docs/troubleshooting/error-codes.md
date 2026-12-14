@@ -1,6 +1,6 @@
 # Error codes
 
-QRL Korythos errors use the `BDLR` prefix followed by a numeric code. This page
+Korythos errors use the `BDLR` prefix followed by a numeric code. This page
 documents the error codes most likely to appear in QRL projects and the normal
 fixes for each one.
 
@@ -10,7 +10,7 @@ For broader troubleshooting examples, see [Common problems](common-problems.md).
 
 ### BDLR1: You are not inside a Korythos project
 
-QRL Korythos could not find a `korythos.config.js` file in the current directory
+Korythos could not find a `korythos.config.js` file in the current directory
 or its parents.
 
 Fix:
@@ -237,7 +237,7 @@ npm install
 npm run build --workspaces --if-present
 npm run tsc
 
-cd /path/to/qrl-korythos-project
+cd /path/to/korythos-project
 QRLJS_MONOREPO_PATH=/path/to/qrljs-monorepo \
 npx korythos test --network korythosqrvm
 ~~~
@@ -361,4 +361,4 @@ Fix:
 - make sure peer dependency versions match,
 - load QRL-compatible plugins with `usePlugin()`.
 
-See [QRL Korythos plugins](../plugins/README.md).
+See [Korythos plugins](../plugins/README.md).

@@ -1,6 +1,6 @@
-# QRL Korythos
+# Korythos
 
-QRL Korythos is a QRL-only smart contract development tool based on the upstream
+Korythos is a QRL-only smart contract development tool based on the upstream
 Hardhat/Buidler `v1.3.3` codebase.
 
 It targets Hyperion `.hyp` contracts, QRL addresses, `qrl_*` JSON-RPC methods, local

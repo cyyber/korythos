@@ -1,6 +1,6 @@
 # Verbose logging
 
-Use verbose logging when a QRL Korythos command fails before the real error is
+Use verbose logging when a Korythos command fails before the real error is
 visible, or when you need to collect enough context to debug a network,
 configuration, plugin, or task issue.
 
@@ -34,7 +34,7 @@ npx korythos --verbose --show-stack-traces run scripts/deploy.js --network qrl
 
 ## DEBUG environment variable
 
-QRL Korythos uses the `debug` package internally, so you can enable the same logs
+Korythos uses the `debug` package internally, so you can enable the same logs
 with `DEBUG`:
 
 ~~~sh
