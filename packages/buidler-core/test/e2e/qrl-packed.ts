@@ -1,5 +1,5 @@
 import { assert } from "chai";
-import { execFile } from "child_process";
+import { exec, execFile } from "child_process";
 import crypto from "crypto";
 import fsExtra from "fs-extra";
 import path from "path";
@@ -7,6 +7,7 @@ import { promisify } from "util";
 
 import { useTmpDir } from "../helpers/fs";
 
+const execAsync = promisify(exec);
 const execFileAsync = promisify(execFile);
 
 const PACKAGE_ROOT = path.join(__dirname, "..", "..");
@@ -35,7 +36,7 @@ describe("QRL packed artifact e2e", function () {
     }
 
     // npm pack runs prepack (build + bundle-qrljs-runtime).
-    const packResult = await execFileAsync("npm", ["pack", "--json"], {
+    const packResult = await runNpm(["pack", "--json"], {
       cwd: PACKAGE_ROOT,
       env: { ...process.env, QRLJS_MONOREPO_PATH: qrlJsMonorepoPath },
       maxBuffer: 1024 * 1024 * 20,
@@ -62,8 +63,7 @@ describe("QRL packed artifact e2e", function () {
       const projectDir = path.join(this.tmpDir, "project");
       await prepareProject(projectDir);
 
-      await execFileAsync(
-        "npm",
+      await runNpm(
         [
           "install",
           resolvedTarball,
@@ -145,6 +145,20 @@ describe("QRL packed artifact e2e", function () {
     }
   });
 });
+
+// On Windows npm is a .cmd file, which Node only starts through a shell. The
+// shell splits its command line on spaces, so every argument is quoted.
+function runNpm(
+  args: string[],
+  options: { cwd: string; env?: NodeJS.ProcessEnv; maxBuffer: number }
+): Promise<{ stdout: string; stderr: string }> {
+  if (process.platform !== "win32") {
+    return execFileAsync("npm", args, options);
+  }
+
+  const quotedArgs = args.map((arg) => `"${arg}"`);
+  return execAsync(["npm", ...quotedArgs].join(" "), options);
+}
 
 async function prepareProject(projectDir: string) {
   await fsExtra.ensureDir(path.join(projectDir, "scripts"));
