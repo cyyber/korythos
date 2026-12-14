@@ -10,7 +10,7 @@ declare module "mocha" {
 
 export function useEnvironment(
   projectPath: string,
-  networkName = "hardhatqrlvm"
+  networkName = "hardhatqrvm"
 ) {
   let previousConfig: string | undefined;
   let previousCwd: string;

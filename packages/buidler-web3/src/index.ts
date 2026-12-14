@@ -1,6 +1,6 @@
 import { extendEnvironment } from "@theqrl/korythos/config";
 import {
-  HARDHAT_QRLVM_NETWORK_NAME,
+  HARDHAT_QRVM_NETWORK_NAME,
   lazyFunction,
   lazyObject,
 } from "@theqrl/korythos/plugins";
@@ -13,7 +13,7 @@ export default function () {
     env.web3 = lazyObject(() => {
       const Web3 = require("@theqrl/web3").Web3;
       const supportsSubscriptions =
-        env.network.name === HARDHAT_QRLVM_NETWORK_NAME;
+        env.network.name === HARDHAT_QRVM_NETWORK_NAME;
       return new Web3(
         new Web3HTTPProviderAdapter(env.network.provider, supportsSubscriptions)
       );

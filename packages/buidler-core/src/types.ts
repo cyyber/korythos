@@ -15,7 +15,7 @@ interface CommonNetworkConfig {
   gasMultiplier?: number;
   /**
    * Contract console logging (development only). Meaningful on the
-   * `hardhatqrlvm` network, where it defaults to enabled; accepted but inert
+   * `hardhatqrvm` network, where it defaults to enabled; accepted but inert
    * on HTTP networks so shared config files validate everywhere.
    */
   consoleLog?: boolean;
@@ -25,7 +25,7 @@ export interface OtherAccountsConfig {
   type: string;
 }
 
-export interface HardhatQrlvmAccountConfig {
+export interface HardhatQrvmAccountConfig {
   /**
    * Optional extended seed enabling `qrl_sign` for this account. Local
    * transactions never need it — the local network accepts unsigned
@@ -37,8 +37,8 @@ export interface HardhatQrlvmAccountConfig {
   nonce?: number;
 }
 
-export interface HardhatQrlvmNetworkConfig extends CommonNetworkConfig {
-  accounts?: HardhatQrlvmAccountConfig[];
+export interface HardhatQrvmNetworkConfig extends CommonNetworkConfig {
+  accounts?: HardhatQrvmAccountConfig[];
   automine?: boolean;
   loggingEnabled?: boolean;
   blockGasLimit?: number;
@@ -87,7 +87,7 @@ export interface HttpNetworkConfig extends CommonNetworkConfig {
   accounts?: NetworkConfigAccounts;
 }
 
-export type NetworkConfig = HttpNetworkConfig | HardhatQrlvmNetworkConfig;
+export type NetworkConfig = HttpNetworkConfig | HardhatQrvmNetworkConfig;
 
 export interface Networks {
   [networkName: string]: NetworkConfig;

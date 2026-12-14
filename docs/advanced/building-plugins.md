@@ -234,7 +234,7 @@ QRL Hardhat plugins should not assume Ethereum-only APIs. Prefer:
 - `hre.qrl` contract helpers,
 - QRL addresses,
 - Hyperion artifacts,
-- hardhatqrlvm or HTTP go-qrl networks.
+- hardhatqrvm or HTTP go-qrl networks.
 
 Avoid depending on `eth_*` RPC methods, Ethereum private keys, Ethers.js
 signers, upstream Ethereum `web3` providers, Ganache, Truffle, Waffle,

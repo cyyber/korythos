@@ -2,7 +2,7 @@ import { assert } from "chai";
 import fsExtra from "fs-extra";
 import path from "path";
 
-import { HardhatQrlvmProvider } from "../../../../src/internal/buidler-evm/provider/provider";
+import { HardhatQrvmProvider } from "../../../../src/internal/buidler-evm/provider/provider";
 import { QRL_CONSOLE_LOG_ADDRESS } from "../../../../src/internal/buidler-evm/stack-traces/consoleLogger";
 import { ERRORS } from "../../../../src/internal/core/errors-list";
 import { createProvider } from "../../../../src/internal/core/providers/construction";
@@ -27,7 +27,7 @@ function hasQrlJsMonorepoDist(): boolean {
 }
 
 function createLocalProvider() {
-  return new HardhatQrlvmProvider({
+  return new HardhatQrvmProvider({
     chainId: 1337,
     blockGasLimit: 30000,
     qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
@@ -47,7 +47,7 @@ function createLocalProviderWithReverter(
     allowUnlimitedContractSize: boolean;
   }> = {}
 ) {
-  return new HardhatQrlvmProvider({
+  return new HardhatQrvmProvider({
     chainId: 1337,
     blockGasLimit: 30000000,
     qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
@@ -137,7 +137,7 @@ function revertWithPayloadRuntime(payloadHex: string): number[] {
 
 // Init code: CODECOPY the trailing runtime into memory and RETURN it.
 async function deployRuntime(
-  provider: HardhatQrlvmProvider,
+  provider: HardhatQrvmProvider,
   runtime: number[]
 ): Promise<string> {
   const data = runtimeDeploymentData(runtime);
@@ -175,10 +175,10 @@ function runtimeDeploymentData(runtime: number[]): string {
 function createConsoleProvider(
   automine: boolean = true
 ): {
-  provider: HardhatQrlvmProvider;
+  provider: HardhatQrvmProvider;
   received: Uint8Array[];
 } {
-  const provider = new HardhatQrlvmProvider({
+  const provider = new HardhatQrvmProvider({
     chainId: 1337,
     blockGasLimit: 30000000,
     qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
@@ -210,11 +210,11 @@ async function captureConsoleLogs(
   }
 }
 
-async function deployReverter(provider: HardhatQrlvmProvider): Promise<string> {
+async function deployReverter(provider: HardhatQrvmProvider): Promise<string> {
   return deployRuntime(provider, REVERTER_RUNTIME);
 }
 
-describe("Hardhat QRLVM provider", function () {
+describe("Hardhat QRVM provider", function () {
   beforeEach(function () {
     const testTitle =
       this.currentTest === undefined ? "" : this.currentTest.title;
@@ -345,7 +345,7 @@ describe("Hardhat QRLVM provider", function () {
   });
 
   it("logs QRL calls, transactions, and method errors", async () => {
-    const provider = new HardhatQrlvmProvider({
+    const provider = new HardhatQrvmProvider({
       chainId: 1337,
       blockGasLimit: 30000,
       qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
@@ -525,7 +525,7 @@ describe("Hardhat QRLVM provider", function () {
   });
 
   it("keeps direct provider quantities strict", async () => {
-    const provider = createProvider("hardhatqrlvm", {
+    const provider = createProvider("hardhatqrvm", {
       chainId: 1337,
       blockGasLimit: 30000,
       qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
@@ -893,7 +893,7 @@ describe("Hardhat QRLVM provider", function () {
     ));
     const signerAddress = seedToAccount(seed).address;
 
-    const provider = new HardhatQrlvmProvider({
+    const provider = new HardhatQrvmProvider({
       chainId: 1337,
       blockGasLimit: 30000000,
       qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
@@ -982,7 +982,7 @@ describe("Hardhat QRLVM provider", function () {
     const { seedToAccount } = require("@theqrl/web3-qrl-accounts");
     const account = seedToAccount(seed);
 
-    const provider = new HardhatQrlvmProvider({
+    const provider = new HardhatQrvmProvider({
       chainId: 1337,
       qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
       accounts: [
@@ -1024,7 +1024,7 @@ describe("Hardhat QRLVM provider", function () {
 
   it("validates qrl_sign data and seed/address consistency", async () => {
     const seed = `0x010000${"04".repeat(48)}`;
-    const provider = new HardhatQrlvmProvider({
+    const provider = new HardhatQrvmProvider({
       chainId: 1337,
       qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
       accounts: [{ address: SENDER, balance: "1000", seed }],
@@ -1077,7 +1077,7 @@ describe("Hardhat QRLVM provider", function () {
   });
 
   it("applies initialDate to the genesis block and supports time controls", async () => {
-    const provider = new HardhatQrlvmProvider({
+    const provider = new HardhatQrvmProvider({
       chainId: 1337,
       qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
       initialDate: "2026-01-01T00:00:00Z",
@@ -1121,7 +1121,7 @@ describe("Hardhat QRLVM provider", function () {
       return;
     }
 
-    const provider = new HardhatQrlvmProvider({
+    const provider = new HardhatQrvmProvider({
       qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
       initialDate: "not-a-date",
     });
@@ -1132,7 +1132,7 @@ describe("Hardhat QRLVM provider", function () {
   });
 
   it("uses an explicit qrljs-monorepo path from the network config", async () => {
-    const provider = new HardhatQrlvmProvider({
+    const provider = new HardhatQrvmProvider({
       qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
       chainId: 1337,
       accounts: [{ address: SENDER, balance: "1000" }],
@@ -1146,7 +1146,7 @@ describe("Hardhat QRLVM provider", function () {
 
   it("fails with a Hardhat error when qrljs-monorepo cannot be loaded", async () => {
     const missingQrlJsMonorepoPath = path.resolve("missing-qrljs-monorepo");
-    const provider = new HardhatQrlvmProvider({
+    const provider = new HardhatQrvmProvider({
       qrlJsMonorepoPath: missingQrlJsMonorepoPath,
     });
     await expectHardhatErrorAsync(
@@ -1175,13 +1175,13 @@ describe("Hardhat QRLVM provider", function () {
     try {
       if (bundlePresent) {
         // With a bundled runtime present, no override is required at all.
-        const provider = new HardhatQrlvmProvider({});
-        assert.instanceOf(provider, HardhatQrlvmProvider);
+        const provider = new HardhatQrvmProvider({});
+        assert.instanceOf(provider, HardhatQrvmProvider);
         await provider.send("qrl_chainId");
         return;
       }
 
-      const unavailableProvider = new HardhatQrlvmProvider({});
+      const unavailableProvider = new HardhatQrvmProvider({});
       await expectHardhatErrorAsync(
         () => unavailableProvider.send("qrl_chainId"),
         ERRORS.NETWORK.QRLJS_MONOREPO_UNAVAILABLE,
@@ -1197,7 +1197,7 @@ describe("Hardhat QRLVM provider", function () {
   });
 
   it("can be created through the standard provider factory", async () => {
-    const provider = createProvider("hardhatqrlvm", {
+    const provider = createProvider("hardhatqrvm", {
       chainId: 1,
       from: SENDER,
       qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,

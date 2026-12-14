@@ -36,7 +36,7 @@ QRL network APIs are available under `web3.qrl`. The plugin does not add an
 Ethereum `web3.eth` alias.
 
 Subscriptions are available when the selected provider supports them.
-`hardhatqrlvm` forwards subscription notifications, including `newHeads`. HTTP
+`hardhatqrvm` forwards subscription notifications, including `newHeads`. HTTP
 networks do not advertise subscription support; use a subscription-capable
 transport when push events are required.
 

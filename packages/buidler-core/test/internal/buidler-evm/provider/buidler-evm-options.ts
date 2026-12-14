@@ -8,7 +8,7 @@ import {
 const bigint = (value: string | number): bigint =>
   (global as any).BigInt(value);
 
-describe("Hardhat QRLVM special options", function () {
+describe("Hardhat QRVM special options", function () {
   describe("allowUnlimitedContractSize", function () {
     for (const allowUnlimitedContractSize of [true, false]) {
       it(`preserves ${allowUnlimitedContractSize} when recreating the VM`, async function () {

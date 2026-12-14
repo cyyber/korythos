@@ -157,9 +157,9 @@ describe("plugin system", function () {
 });
 
 describe("Plugin public API", function () {
-  it("exports the `hardhatqrlvm` network name for plugin authors", function () {
+  it("exports the `hardhatqrvm` network name for plugin authors", function () {
     // tslint:disable-next-line no-implicit-dependencies
     const pluginApi = require("../../../src/plugins");
-    assert.equal(pluginApi.HARDHAT_QRLVM_NETWORK_NAME, "hardhatqrlvm");
+    assert.equal(pluginApi.HARDHAT_QRVM_NETWORK_NAME, "hardhatqrvm");
   });
 });

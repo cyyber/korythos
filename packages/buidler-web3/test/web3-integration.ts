@@ -37,7 +37,7 @@ describe("Hardhat Web3 lazy loading", function () {
     resetHardhatContext();
     process.chdir(projectPath);
     process.env.HARDHAT_CONFIG = path.join(projectPath, "buidler.config.js");
-    process.env.HARDHAT_NETWORK = "hardhatqrlvm";
+    process.env.HARDHAT_NETWORK = "hardhatqrvm";
     delete require.cache[require.resolve("@theqrl/web3")];
   });
 
@@ -113,7 +113,7 @@ describe("Hardhat Web3 integration", function () {
     }
   });
 
-  it("forwards newHeads subscriptions from hardhatqrlvm", async function () {
+  it("forwards newHeads subscriptions from hardhatqrvm", async function () {
     this.timeout(10000);
     const subscription = await this.env.web3.qrl.subscribe("newHeads");
 

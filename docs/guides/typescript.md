@@ -67,9 +67,9 @@ task("accounts", "Prints QRL accounts", async (_, { network }) => {
 });
 
 export default {
-  defaultNetwork: process.env.HARDHAT_DEFAULT_NETWORK || "hardhatqrlvm",
+  defaultNetwork: process.env.HARDHAT_DEFAULT_NETWORK || "hardhatqrvm",
   networks: {
-    hardhatqrlvm: {
+    hardhatqrvm: {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
@@ -119,7 +119,7 @@ describe("network", function () {
 Run it like any other QRL Hardhat test:
 
 ~~~sh
-npx hardhat test --network hardhatqrlvm
+npx hardhat test --network hardhatqrvm
 ~~~
 
 Hardhat also injects runtime globals such as `network` and `qrl` when tests
@@ -151,7 +151,7 @@ main()
 Run the script with the selected QRL network:
 
 ~~~sh
-npx hardhat run scripts/deploy.ts --network hardhatqrlvm
+npx hardhat run scripts/deploy.ts --network hardhatqrvm
 
 QRL_RPC_URL=http://127.0.0.1:33462 \
 QRL_ACCOUNT_SEED=<qrl-extended-seed> \

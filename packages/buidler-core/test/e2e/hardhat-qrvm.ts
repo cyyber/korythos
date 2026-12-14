@@ -23,10 +23,10 @@ const LOCAL_QRLJS_MONOREPO_PATH = path.join(
   "qrljs-monorepo"
 );
 
-describe("Hardhat QRLVM e2e", function () {
-  useTmpDir("hardhat-qrlvm-e2e");
+describe("Hardhat QRVM e2e", function () {
+  useTmpDir("hardhat-qrvm-e2e");
 
-  it("runs scripts and tests against the in-memory hardhatqrlvm provider", async function () {
+  it("runs scripts and tests against the in-memory hardhatqrvm provider", async function () {
     this.timeout(420000);
 
     const hypcPath = resolveHypcPath();
@@ -59,27 +59,27 @@ describe("Hardhat QRLVM e2e", function () {
 
     const runResult = await runHardhat(this.tmpDir, env, [
       "run",
-      "scripts/hardhat-qrlvm-e2e.js",
+      "scripts/hardhat-qrvm-e2e.js",
     ]);
     assert.include(runResult.stdout, "Stored value: 42");
 
     const explicitRunResult = await runHardhat(this.tmpDir, env, [
       "run",
-      "scripts/hardhat-qrlvm-e2e.js",
+      "scripts/hardhat-qrvm-e2e.js",
       "--network",
-      "hardhatqrlvm",
+      "hardhatqrvm",
     ]);
     assert.include(explicitRunResult.stdout, "Stored value: 42");
 
     const testResult = await runHardhat(this.tmpDir, env, [
       "test",
-      "test/hardhat-qrlvm-e2e.js",
+      "test/hardhat-qrvm-e2e.js",
     ]);
     assert.include(testResult.stdout, "1 passing");
 
     const pendingTestResult = await runHardhat(this.tmpDir, env, [
       "test",
-      "test/hardhat-qrlvm-pending.js",
+      "test/hardhat-qrvm-pending.js",
       "--config",
       "hardhat.manual.config.js",
     ]);
@@ -110,7 +110,7 @@ describe("Hardhat QRLVM e2e", function () {
     );
   });
 
-  it("prints contract console logs on hardhatqrlvm", async function () {
+  it("prints contract console logs on hardhatqrvm", async function () {
     this.timeout(420000);
 
     const hypcPath = resolveHypcPath();
@@ -349,7 +349,7 @@ describe("Hardhat QRLVM e2e", function () {
     assert.notInclude(offOutput, "at Inner.fail");
   });
 
-  it("deploys contracts with external libraries on hardhatqrlvm", async function () {
+  it("deploys contracts with external libraries on hardhatqrvm", async function () {
     this.timeout(420000);
 
     const hypcPath = resolveHypcPath();
@@ -421,15 +421,15 @@ async function prepareProject(projectRoot: string) {
     getManualConfigSource()
   );
   await fsExtra.writeFile(
-    path.join(projectRoot, "scripts", "hardhat-qrlvm-e2e.js"),
+    path.join(projectRoot, "scripts", "hardhat-qrvm-e2e.js"),
     getScriptSource()
   );
   await fsExtra.writeFile(
-    path.join(projectRoot, "test", "hardhat-qrlvm-e2e.js"),
+    path.join(projectRoot, "test", "hardhat-qrvm-e2e.js"),
     getTestSource()
   );
   await fsExtra.writeFile(
-    path.join(projectRoot, "test", "hardhat-qrlvm-pending.js"),
+    path.join(projectRoot, "test", "hardhat-qrvm-pending.js"),
     getPendingTestSource()
   );
 }
@@ -561,12 +561,12 @@ task("accounts", "Prints the list of QRL accounts", async (_, { network }) => {
 const localAccountAddress = \`Q\${"01".repeat(64)}\`;
 
 module.exports = {
-  defaultNetwork: "hardhatqrlvm",
+  defaultNetwork: "hardhatqrvm",
   hyperion: {
     compilerPath: process.env.HYPERION_HYPC_PATH,
   },
   networks: {
-    hardhatqrlvm: {
+    hardhatqrvm: {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
@@ -635,7 +635,7 @@ const hre = require("@theqrl/korythos");
 
 const RECEIVER = "Q" + "02".repeat(64);
 
-describe("Hardhat QRLVM", function () {
+describe("Hardhat QRVM", function () {
   it("deploys and calls a contract", async function () {
     const [from] = await hre.network.provider.send("qrl_accounts");
     const Storage = await hre.qrl.getContractFactory("Storage");
@@ -721,7 +721,7 @@ const LOG_TOPIC = "0x" + "00".repeat(63) + "7b";
 const LOG_DATA = "0x" + "00".repeat(63) + "2a";
 const LOGGING_INIT_CODE = "0x602a5f52607b60405fc100";
 
-describe("Hardhat QRLVM pending", function () {
+describe("Hardhat QRVM pending", function () {
   it("exposes pending state, pending blocks, mining, gas estimation, and logs", async function () {
     const [from] = await hre.network.provider.send("qrl_accounts");
 
@@ -868,12 +868,12 @@ function getNoTraceConfigSource(): string {
   return `const localAccountAddress = \`Q\${"01".repeat(64)}\`;
 
 module.exports = {
-  defaultNetwork: "hardhatqrlvm",
+  defaultNetwork: "hardhatqrvm",
   hyperion: {
     compilerPath: process.env.HYPERION_HYPC_PATH,
   },
   networks: {
-    hardhatqrlvm: {
+    hardhatqrvm: {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
@@ -1056,12 +1056,12 @@ function getInitialDateConfigSource(): string {
   return `const localAccountAddress = \`Q\${"01".repeat(64)}\`;
 
 module.exports = {
-  defaultNetwork: "hardhatqrlvm",
+  defaultNetwork: "hardhatqrvm",
   hyperion: {
     compilerPath: process.env.HYPERION_HYPC_PATH,
   },
   networks: {
-    hardhatqrlvm: {
+    hardhatqrvm: {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
@@ -1218,7 +1218,7 @@ main()
 
 function getConsoleOffConfigSource(): string {
   return getConfigSource().replace(
-    "    hardhatqrlvm: {",
-    "    hardhatqrlvm: {\n      consoleLog: false,"
+    "    hardhatqrvm: {",
+    "    hardhatqrvm: {\n      consoleLog: false,"
   );
 }

@@ -1,22 +1,22 @@
-# hardhatqrlvm network
+# hardhatqrvm network
 
-`hardhatqrlvm` is the in-process QRL VM network used by QRL Hardhat for fast local
+`hardhatqrvm` is the in-process QRL VM network used by QRL Hardhat for fast local
 tests, scripts, and contract development. It is the QRL replacement for the old
 Ethereum in-memory network docs; it does not emulate `eth_*` JSON-RPC or the old
 Buidler EVM.
 
-Use `hardhatqrlvm` when you want local execution without starting a go-qrl node. Use
+Use `hardhatqrvm` when you want local execution without starting a go-qrl node. Use
 an HTTP go-qrl network when you need to test node-managed accounts, private
 network behavior, external RPC infrastructure, or raw transaction submission.
 
 ## Requirements
 
 Installed `@theqrl/korythos` packages ship the QRL VM runtime bundled inside
-the artifact, so `hardhatqrlvm` works out of the box — no extra repositories or
+the artifact, so `hardhatqrvm` works out of the box — no extra repositories or
 environment variables:
 
 ~~~sh
-npx hardhat test --network hardhatqrlvm
+npx hardhat test --network hardhatqrvm
 ~~~
 
 For qrljs or Hardhat development you can override the bundled runtime with a
@@ -29,24 +29,24 @@ npm run build
 
 cd /path/to/qrl-hardhat-project
 export QRLJS_MONOREPO_PATH=/path/to/qrljs-monorepo
-npx hardhat test --network hardhatqrlvm
+npx hardhat test --network hardhatqrvm
 ~~~
 
 A set override is authoritative: when the checkout is missing or unbuilt the
 error surfaces instead of silently falling back to the bundle. The path can
-also be set in `hardhat.config.js` with `networks.hardhatqrlvm.qrlJsMonorepoPath`.
+also be set in `hardhat.config.js` with `networks.hardhatqrvm.qrlJsMonorepoPath`.
 
 ## Configuration
 
-A typical `hardhatqrlvm` config looks like this:
+A typical `hardhatqrvm` config looks like this:
 
 ~~~js
 const localAccountAddress = "Q" + "01".repeat(64);
 
 module.exports = {
-  defaultNetwork: "hardhatqrlvm",
+  defaultNetwork: "hardhatqrvm",
   networks: {
-    hardhatqrlvm: {
+    hardhatqrvm: {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
@@ -67,7 +67,7 @@ module.exports = {
 };
 ~~~
 
-The in-process provider is selected by the reserved network name `hardhatqrlvm`.
+The in-process provider is selected by the reserved network name `hardhatqrvm`.
 
 `chainId` defaults to `1`.
 
@@ -98,13 +98,13 @@ processes), run it as a standalone endpoint with
 Run tests against the in-process network:
 
 ~~~sh
-npx hardhat test --network hardhatqrlvm
+npx hardhat test --network hardhatqrvm
 ~~~
 
 Run a script:
 
 ~~~sh
-npx hardhat run scripts/deploy.js --network hardhatqrlvm
+npx hardhat run scripts/deploy.js --network hardhatqrvm
 ~~~
 
 Inside tests and scripts, use the same runtime APIs as with HTTP networks:
@@ -123,12 +123,12 @@ const sample = await Sample.deploy();
 console.log(sample.address);
 ~~~
 
-`deploy()` returns a ready-to-use contract wrapper. On `hardhatqrlvm`, the sender
+`deploy()` returns a ready-to-use contract wrapper. On `hardhatqrvm`, the sender
 defaults to the network's `from` config field.
 
 ## Contract console logging
 
-`hardhatqrlvm` can print debug logs emitted from Hyperion contracts through
+`hardhatqrvm` can print debug logs emitted from Hyperion contracts through
 `@theqrl/korythos/console.hyp`:
 
 ~~~solidity
@@ -141,8 +141,8 @@ contract Sample {
 }
 ~~~
 
-Logs are enabled by default on `hardhatqrlvm`. Disable them with
-`networks.hardhatqrlvm.consoleLog: false`. HTTP go-qrl networks accept the same
+Logs are enabled by default on `hardhatqrvm`. Disable them with
+`networks.hardhatqrvm.consoleLog: false`. HTTP go-qrl networks accept the same
 config field for shared config compatibility, but they do not print contract
 console logs.
 
@@ -151,7 +151,7 @@ signatures, formatting, and limitations.
 
 ## Supported local RPC behavior
 
-`hardhatqrlvm` supports the QRL JSON-RPC methods implemented by the underlying local
+`hardhatqrvm` supports the QRL JSON-RPC methods implemented by the underlying local
 VM provider. Hardhat handles these methods directly:
 
 - `qrl_chainId`
@@ -169,7 +169,7 @@ VM provider. Hardhat handles these methods directly:
   WebSocket clients by `hardhat node`)
 
 The provider mirrors the go-qrl node's compatibility surface, so tooling that
-probes the connection on startup works against `hardhatqrlvm` too:
+probes the connection on startup works against `hardhatqrvm` too:
 
 - `net_version`, `net_listening`, `net_peerCount`
 - `web3_clientVersion`, `web3_sha3` (keccak-256, like go-qrl)
@@ -201,7 +201,7 @@ await network.provider.send("qrl_revert", [snapshot]);
 
 ## Time manipulation
 
-Block timestamps on `hardhatqrlvm` are deterministic: the genesis block starts at
+Block timestamps on `hardhatqrvm` are deterministic: the genesis block starts at
 `0` (or at the configured `initialDate`) and every mined block gets
 `parent + 1` second. Time-dependent contracts (vesting, timelocks, deadlines)
 are tested with the time helpers:
@@ -224,7 +224,7 @@ To start the chain clock at a real date, set `initialDate` (ISO 8601) on the
 network config:
 
 ~~~js
-hardhatqrlvm: {
+hardhatqrvm: {
   qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
   initialDate: "2026-01-01T00:00:00Z",
 },
@@ -244,7 +244,7 @@ are pending.
 
 ## Transaction failures
 
-By default `hardhatqrlvm` throws when a transaction or call reverts, matching the
+By default `hardhatqrvm` throws when a transaction or call reverts, matching the
 original Hardhat in-memory network:
 
 - `qrl_call` throws a provider error with the raw revert payload in
@@ -267,7 +267,7 @@ original Hardhat in-memory network:
 Both behaviors can be disabled per network:
 
 ~~~js
-hardhatqrlvm: {
+hardhatqrvm: {
   qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
   throwOnTransactionFailures: false,
   throwOnCallFailures: false,
@@ -279,24 +279,24 @@ status-`0x0` transaction and `qrl_call` returns the raw revert data.
 
 ## Differences from HTTP go-qrl networks
 
-`hardhatqrlvm` does not connect to a go-qrl node and does not use node-managed
+`hardhatqrvm` does not connect to a go-qrl node and does not use node-managed
 accounts. Accounts are configured in `hardhat.config.js`.
 
 HTTP networks can use locally signed QRL extended seeds or `accounts: "remote"`.
-`hardhatqrlvm` uses configured local account objects instead. A local account can
+`hardhatqrvm` uses configured local account objects instead. A local account can
 optionally include a seed to enable `qrl_sign`; the seed must derive the
 configured address.
 
-`hardhatqrlvm` rejects `eth_*` RPC methods. Use `qrl_*` methods only.
+`hardhatqrvm` rejects `eth_*` RPC methods. Use `qrl_*` methods only.
 
-`hardhatqrlvm` accepts signed QRL transactions through `qrl_sendRawTransaction`.
+`hardhatqrvm` accepts signed QRL transactions through `qrl_sendRawTransaction`.
 It verifies the ML-DSA signature and public key, then validates the local chain
 id and current account nonce before execution.
 
 Chain id validation is applied to HTTP networks with configured `chainId`.
-`hardhatqrlvm` exposes its configured chain id directly from the in-process provider.
+`hardhatqrvm` exposes its configured chain id directly from the in-process provider.
 
-go-qrl takes the `prevRandao` of a block from the beacon chain. `hardhatqrlvm`
+go-qrl takes the `prevRandao` of a block from the beacon chain. `hardhatqrvm`
 has none, so every block derives its own from the block before it:
 `block.prevrandao` differs from block to block, and is the same in every run.
 
@@ -310,18 +310,18 @@ packages this normally means the development override (`QRLJS_MONOREPO_PATH`
 override never falls back to the bundled runtime. Unset the override or build
 the checkout it points to (see Requirements above).
 
-If a config includes `url` under a `hardhatqrlvm` network, config validation fails.
-`hardhatqrlvm` is not an HTTP network.
+If a config includes `url` under a `hardhatqrvm` network, config validation fails.
+`hardhatqrvm` is not an HTTP network.
 
 If a local account address is malformed, config validation fails. Use native QRL
 addresses, not Ethereum-style `0x` addresses.
 
 If deployment fails because the sender is not managed, set `from` to one of the
-addresses in `networks.hardhatqrlvm.accounts` or pass `{ from }` explicitly.
+addresses in `networks.hardhatqrvm.accounts` or pass `{ from }` explicitly.
 
 ## When to use HTTP instead
 
-Use an HTTP go-qrl network instead of `hardhatqrlvm` when you need to validate:
+Use an HTTP go-qrl network instead of `hardhatqrvm` when you need to validate:
 
 - private-network ports and connectivity,
 - node-managed accounts,

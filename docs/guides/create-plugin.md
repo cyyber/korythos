@@ -25,14 +25,14 @@ task("qrl-accounts", "Prints QRL accounts").setAction(async (_, { network }) => 
 });
 
 module.exports = {
-  defaultNetwork: "hardhatqrlvm",
+  defaultNetwork: "hardhatqrvm",
 };
 ~~~
 
 Run it with:
 
 ~~~sh
-npx hardhat qrl-accounts --network hardhatqrlvm
+npx hardhat qrl-accounts --network hardhatqrvm
 ~~~
 
 If the behavior is useful in more than one project, move it into a plugin.
@@ -102,9 +102,9 @@ Install the plugin in a QRL Hardhat project and load it from
 usePlugin("qrl-hardhat-example-plugin");
 
 module.exports = {
-  defaultNetwork: "hardhatqrlvm",
+  defaultNetwork: "hardhatqrvm",
   networks: {
-    hardhatqrlvm: {
+    hardhatqrvm: {
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       accounts: [{ address: "Q" + "01".repeat(64), balance: "1000000000000" }],
     },
@@ -115,7 +115,7 @@ module.exports = {
 Run the plugin task:
 
 ~~~sh
-npx hardhat qrl-accounts --network hardhatqrlvm
+npx hardhat qrl-accounts --network hardhatqrvm
 ~~~
 
 Use the runtime helper from a task, script, test, or console:
@@ -172,7 +172,7 @@ QRL-compatible plugins should prefer:
 - `hre.qrl` helpers,
 - Hyperion `.hyp` artifacts,
 - QRL addresses,
-- hardhatqrlvm and HTTP go-qrl networks.
+- hardhatqrvm and HTTP go-qrl networks.
 
 Avoid assuming Ethereum private keys, Ethers.js signers, or Ethereum Web3
 providers, Ganache, Truffle, Waffle, Buidler EVM, or Solidity-only compiler behavior unless

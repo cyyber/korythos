@@ -139,12 +139,12 @@ contract Probe {
     `const localAccountAddress = process.env.QRL_NODE_E2E_ADDRESS;
 
 module.exports = {
-  defaultNetwork: "hardhatqrlvm",
+  defaultNetwork: "hardhatqrvm",
   hyperion: {
     compilerPath: process.env.HYPERION_HYPC_PATH,
   },
   networks: {
-    hardhatqrlvm: {
+    hardhatqrvm: {
       chainId: 1337,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
@@ -304,7 +304,7 @@ describe("QRL node e2e", function () {
       { cwd: this.tmpDir, env, maxBuffer: 1024 * 1024 * 20 }
     );
 
-    // The node refuses to serve non-hardhatqrlvm networks.
+    // The node refuses to serve non-hardhatqrvm networks.
     try {
       await execFileAsync(
         process.execPath,

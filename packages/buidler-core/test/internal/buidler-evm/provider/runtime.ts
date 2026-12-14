@@ -53,13 +53,13 @@ describe("qrljs runtime resolver", function () {
     const brokenPath = path.join(this.tmpDir, "not-a-checkout");
 
     expectHardhatError(
-      () => loadQrlJsRuntime("hardhatqrlvm", brokenPath),
+      () => loadQrlJsRuntime("hardhatqrvm", brokenPath),
       ERRORS.NETWORK.QRLJS_MONOREPO_UNAVAILABLE
     );
 
     process.env[envVar] = brokenPath;
     expectHardhatError(
-      () => loadQrlJsRuntime("hardhatqrlvm"),
+      () => loadQrlJsRuntime("hardhatqrvm"),
       ERRORS.NETWORK.QRLJS_MONOREPO_UNAVAILABLE
     );
   });
@@ -88,7 +88,7 @@ describe("qrljs runtime resolver", function () {
     }
 
     expectHardhatError(
-      () => loadQrlJsRuntime("hardhatqrlvm", checkout),
+      () => loadQrlJsRuntime("hardhatqrvm", checkout),
       ERRORS.NETWORK.QRLJS_MONOREPO_UNAVAILABLE,
       /does not export qrl\.Block/
     );
@@ -99,7 +99,7 @@ describe("qrljs runtime resolver", function () {
       this.skip();
     }
 
-    const runtime = loadQrlJsRuntime("hardhatqrlvm");
+    const runtime = loadQrlJsRuntime("hardhatqrvm");
     assert.equal(runtime.source.kind, "override");
     assert.isDefined(runtime.blockQrl.Block);
     assert.isDefined(runtime.qrvmQrl.QRVM);
@@ -120,7 +120,7 @@ describe("qrljs runtime resolver", function () {
     const overridePath = process.env[envVar]!;
     delete process.env[envVar];
 
-    const runtime = loadQrlJsRuntime("hardhatqrlvm", overridePath);
+    const runtime = loadQrlJsRuntime("hardhatqrvm", overridePath);
     assert.equal(runtime.source.kind, "override");
 
     const txQrl = loadQrlJsTxRuntime();
@@ -133,7 +133,7 @@ describe("qrljs runtime resolver", function () {
     }
 
     delete process.env[envVar];
-    const runtime = loadQrlJsRuntime("hardhatqrlvm");
+    const runtime = loadQrlJsRuntime("hardhatqrvm");
     assert.equal(runtime.source.kind, "bundled");
     assert.isDefined(runtime.blockQrl.Block);
     assert.isDefined(runtime.qrvmQrl.QRVM);
@@ -160,7 +160,7 @@ describe("qrljs runtime resolver", function () {
 
     delete process.env[envVar];
     expectHardhatError(
-      () => loadQrlJsRuntime("hardhatqrlvm"),
+      () => loadQrlJsRuntime("hardhatqrvm"),
       ERRORS.NETWORK.QRLJS_MONOREPO_UNAVAILABLE
     );
   });

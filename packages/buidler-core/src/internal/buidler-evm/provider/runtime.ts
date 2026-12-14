@@ -6,7 +6,7 @@ import { HardhatError } from "../../core/errors";
 import { ERRORS } from "../../core/errors-list";
 
 /**
- * Single resolver for the qrljs runtime modules that power `hardhatqrlvm`.
+ * Single resolver for the qrljs runtime modules that power `hardhatqrvm`.
  *
  * Resolution order:
  *
@@ -89,7 +89,7 @@ export function loadQrlJsTxRuntime(): any | undefined {
   if (configuredPath !== undefined) {
     lastResolvedRuntime = loadOverrideRuntime(
       path.resolve(configuredPath),
-      "hardhatqrlvm"
+      "hardhatqrvm"
     );
     return lastResolvedRuntime.txQrl;
   }
@@ -98,7 +98,7 @@ export function loadQrlJsTxRuntime(): any | undefined {
     return undefined;
   }
 
-  lastResolvedRuntime = loadBundledRuntime("hardhatqrlvm");
+  lastResolvedRuntime = loadBundledRuntime("hardhatqrvm");
   return lastResolvedRuntime.txQrl;
 }
 

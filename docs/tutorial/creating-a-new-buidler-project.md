@@ -39,9 +39,9 @@ const localAccounts = [
 ];
 
 module.exports = {
-  defaultNetwork: process.env.HARDHAT_DEFAULT_NETWORK || "hardhatqrlvm",
+  defaultNetwork: process.env.HARDHAT_DEFAULT_NETWORK || "hardhatqrvm",
   networks: {
-    hardhatqrlvm: {
+    hardhatqrvm: {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccounts[0].address,

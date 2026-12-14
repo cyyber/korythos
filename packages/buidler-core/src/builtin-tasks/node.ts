@@ -5,14 +5,14 @@ import {
   JsonRpcServer,
   JsonRpcServerConfig,
 } from "../internal/buidler-evm/jsonrpc/server";
-import { HARDHAT_QRLVM_NETWORK_NAME } from "../internal/constants";
+import { HARDHAT_QRVM_NETWORK_NAME } from "../internal/constants";
 import { task, types } from "../internal/core/config/config-env";
 import { HardhatError } from "../internal/core/errors";
 import { ERRORS } from "../internal/core/errors-list";
 import { createProvider } from "../internal/core/providers/construction";
 import { lazyObject } from "../internal/util/lazy";
 import {
-  HardhatQrlvmNetworkConfig,
+  HardhatQrvmNetworkConfig,
   IQrlProvider,
   ResolvedHardhatConfig,
 } from "../types";
@@ -21,18 +21,18 @@ import { TASK_NODE } from "./task-names";
 
 const log = debug("buidler:core:tasks:node");
 
-function _createHardhatQrlvmProvider(
+function _createHardhatQrvmProvider(
   config: ResolvedHardhatConfig
 ): IQrlProvider {
-  log("Creating Hardhat QRLVM Provider");
+  log("Creating Hardhat QRVM Provider");
 
-  const networkName = HARDHAT_QRLVM_NETWORK_NAME;
+  const networkName = HARDHAT_QRVM_NETWORK_NAME;
   const networkConfig = config.networks[
     networkName
-  ] as HardhatQrlvmNetworkConfig;
+  ] as HardhatQrvmNetworkConfig;
 
   return lazyObject(() => {
-    log("Creating hardhatqrlvm provider for JSON-RPC server");
+    log("Creating hardhatqrvm provider for JSON-RPC server");
     return createProvider(
       networkName,
       { loggingEnabled: true, ...networkConfig },
@@ -41,7 +41,7 @@ function _createHardhatQrlvmProvider(
   });
 }
 
-function logHardhatQrlvmAccounts(networkConfig: HardhatQrlvmNetworkConfig) {
+function logHardhatQrvmAccounts(networkConfig: HardhatQrvmNetworkConfig) {
   if (networkConfig.accounts === undefined) {
     return;
   }
@@ -76,7 +76,7 @@ export default function () {
     .setAction(
       async ({ hostname, port }, { network, hardhatArguments, config }) => {
         if (
-          network.name !== HARDHAT_QRLVM_NETWORK_NAME &&
+          network.name !== HARDHAT_QRVM_NETWORK_NAME &&
           // We normally set the default network as hardhatArguments.network,
           // so this check isn't enough, and we add the next one. This has the
           // effect of `--network <defaultNetwork>` being a false negative, but
@@ -93,7 +93,7 @@ export default function () {
           const serverConfig: JsonRpcServerConfig = {
             hostname,
             port,
-            provider: _createHardhatQrlvmProvider(config),
+            provider: _createHardhatQrvmProvider(config),
           };
 
           const server = new JsonRpcServer(serverConfig);
@@ -109,9 +109,9 @@ export default function () {
           console.log();
 
           const networkConfig = config.networks[
-            HARDHAT_QRLVM_NETWORK_NAME
-          ] as HardhatQrlvmNetworkConfig;
-          logHardhatQrlvmAccounts(networkConfig);
+            HARDHAT_QRVM_NETWORK_NAME
+          ] as HardhatQrvmNetworkConfig;
+          logHardhatQrvmAccounts(networkConfig);
 
           // Graceful shutdown: close the HTTP/WS servers and exit cleanly.
           const shutdown = () => {

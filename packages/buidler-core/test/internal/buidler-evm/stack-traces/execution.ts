@@ -3,7 +3,7 @@ import fsExtra from "fs-extra";
 import os from "os";
 import path from "path";
 
-import { HardhatQrlvmProvider } from "../../../../src/internal/buidler-evm/provider/provider";
+import { HardhatQrvmProvider } from "../../../../src/internal/buidler-evm/provider/provider";
 import {
   inferQrlStackTrace,
   loadQrlDebugInfo,
@@ -163,7 +163,7 @@ async function runFixture(
       (contract) => !contract.contractName.startsWith("Ignored")
     );
     const decoder = new QrlStackTraceDecoder(debugInfo!);
-    const provider = new HardhatQrlvmProvider({
+    const provider = new HardhatQrvmProvider({
       chainId: 1337,
       blockGasLimit: 50000000,
       qrlJsMonorepoPath,

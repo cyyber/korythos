@@ -6,8 +6,8 @@ import path from "path";
 import util from "util";
 
 import {
-  HardhatQrlvmAccountConfig,
-  HardhatQrlvmNetworkConfig,
+  HardhatQrvmAccountConfig,
+  HardhatQrvmNetworkConfig,
   IQrlProvider,
   ProjectPaths,
 } from "../../../types";
@@ -68,7 +68,7 @@ const QRL_EVM_METHODS = new Set([
   "qrl_snapshot",
 ]);
 
-export class HardhatQrlvmProvider extends EventEmitter implements IQrlProvider {
+export class HardhatQrvmProvider extends EventEmitter implements IQrlProvider {
   private _node?: HardhatNode;
   private _qrlModule?: QrlModule;
   private _netModule?: NetModule;
@@ -80,8 +80,8 @@ export class HardhatQrlvmProvider extends EventEmitter implements IQrlProvider {
   private readonly _chainId: number;
   private readonly _blockGasLimit: number;
   private _stackTracesEnabled = false;
-  private readonly _config: HardhatQrlvmNetworkConfig;
-  private readonly _accountConfigs: HardhatQrlvmAccountConfig[];
+  private readonly _config: HardhatQrvmNetworkConfig;
+  private readonly _accountConfigs: HardhatQrvmAccountConfig[];
   private readonly _cachePath?: string;
   private readonly _projectRoot?: string;
   private _stackTraceDecoder?: QrlStackTraceDecoder | null;
@@ -93,7 +93,7 @@ export class HardhatQrlvmProvider extends EventEmitter implements IQrlProvider {
   private _methodCollapsedCount = 0;
   private _consoleLogMessages: string[] = [];
 
-  constructor(config: HardhatQrlvmNetworkConfig, paths?: ProjectPaths) {
+  constructor(config: HardhatQrvmNetworkConfig, paths?: ProjectPaths) {
     super();
     this._config = config;
     this._cachePath = paths?.cache;
@@ -284,7 +284,7 @@ export class HardhatQrlvmProvider extends EventEmitter implements IQrlProvider {
       txQrl,
       utilQrl,
       vmQrl,
-    } = loadQrlJsRuntime("hardhatqrlvm", config.qrlJsMonorepoPath);
+    } = loadQrlJsRuntime("hardhatqrvm", config.qrlJsMonorepoPath);
     const stackTracesSupported =
       typeof (vmQrl as any).createFrameCollector === "function";
     if (config.stackTraces === true && !stackTracesSupported) {
@@ -694,7 +694,7 @@ const REVERT_PANIC_ABI = [
 
 function normalizeLocalAccountAddress(
   utilQrl: any,
-  account: HardhatQrlvmAccountConfig
+  account: HardhatQrvmAccountConfig
 ): string {
   return utilQrl.Address.fromString(account.address).toString();
 }

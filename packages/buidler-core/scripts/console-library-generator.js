@@ -12,7 +12,7 @@ const fs = require("fs");
 const path = require("path");
 const { keccak_512 } = require("js-sha3");
 
-// The console address observed by hardhatqrlvm; low bytes spell
+// The console address observed by hardhatqrvm; low bytes spell
 // "qrl.console.log". Must stay byte-identical to QRL_CONSOLE_LOG_ADDRESS in
 // src/internal/buidler-evm/stack-traces/consoleLogger.ts and in
 // qrljs-monorepo's @theqrl/util. hypc only accepts an address literal in
@@ -151,7 +151,7 @@ function generateConsoleLibrary() {
     `//\n` +
     `// Usage: import "@theqrl/korythos/console.hyp"; then call console.log(...)\n` +
     `// inside contract functions (view or state-changing; not pure). On\n` +
-    `// hardhatqrlvm the logs are decoded and printed by Hardhat. On real networks\n` +
+    `// hardhatqrvm the logs are decoded and printed by Hardhat. On real networks\n` +
     `// the calls silently succeed (the console address has no code), so\n` +
     `// contracts behave identically everywhere; only local output differs.\n` +
     `pragma hyperion >=0.0;\n` +
@@ -207,7 +207,5 @@ if (require.main === module) {
   );
 
   // eslint-disable-next-line no-console
-  console.error(
-    `console-library-generator: wrote console.hyp and logger.ts`
-  );
+  console.error(`console-library-generator: wrote console.hyp and logger.ts`);
 }

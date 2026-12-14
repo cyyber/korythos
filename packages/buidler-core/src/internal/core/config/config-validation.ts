@@ -2,7 +2,7 @@ import * as t from "io-ts";
 import { Context, getFunctionName, ValidationError } from "io-ts/lib";
 import { Reporter } from "io-ts/lib/Reporter";
 
-import { HARDHAT_QRLVM_NETWORK_NAME } from "../../constants";
+import { HARDHAT_QRVM_NETWORK_NAME } from "../../constants";
 import { isValidQrlAddress } from "../../qrl/address";
 import { HardhatError } from "../errors";
 import { ERRORS } from "../errors-list";
@@ -84,7 +84,7 @@ const NetworkConfigAccounts = t.union([
 ]);
 
 const QRL_EXTENDED_SEED_REGEX = /^0x[0-9a-fA-F]{102}$/;
-const HARDHAT_QRLVM_BALANCE_REGEX = /^(0x[0-9a-fA-F]+|[0-9]+)$/;
+const HARDHAT_QRVM_BALANCE_REGEX = /^(0x[0-9a-fA-F]+|[0-9]+)$/;
 
 const HttpHeaders = t.record(t.string, t.string, "httpHeaders");
 
@@ -100,20 +100,20 @@ const HttpNetworkConfig = t.type({
   httpHeaders: optional(HttpHeaders),
 });
 
-const HardhatQrlvmAccountConfig = t.type({
+const HardhatQrvmAccountConfig = t.type({
   address: t.string,
   balance: optional(t.union([t.string, t.number])),
   seed: optional(t.string),
   nonce: optional(t.number),
 });
 
-const HardhatQrlvmNetworkConfig = t.type({
+const HardhatQrvmNetworkConfig = t.type({
   chainId: optional(t.number),
   from: optional(t.string),
   gas: optional(t.union([t.literal("auto"), t.number])),
   gasPrice: optional(t.union([t.literal("auto"), t.number])),
   gasMultiplier: optional(t.number),
-  accounts: optional(t.array(HardhatQrlvmAccountConfig)),
+  accounts: optional(t.array(HardhatQrvmAccountConfig)),
   automine: optional(t.boolean),
   loggingEnabled: optional(t.boolean),
   consoleLog: optional(t.boolean),
@@ -126,7 +126,7 @@ const HardhatQrlvmNetworkConfig = t.type({
   qrlJsMonorepoPath: optional(t.string),
 });
 
-const NetworkConfig = t.union([HttpNetworkConfig, HardhatQrlvmNetworkConfig]);
+const NetworkConfig = t.union([HttpNetworkConfig, HardhatQrvmNetworkConfig]);
 
 const Networks = t.record(t.string, NetworkConfig);
 
@@ -185,7 +185,7 @@ export function getValidationErrors(config: any): string[] {
     for (const [networkName, netConfig] of Object.entries<any>(
       config.networks
     )) {
-      if (networkName === HARDHAT_QRLVM_NETWORK_NAME) {
+      if (networkName === HARDHAT_QRVM_NETWORK_NAME) {
         if (netConfig.url !== undefined) {
           errors.push(
             getErrorMessage(
@@ -202,7 +202,7 @@ export function getValidationErrors(config: any): string[] {
               getErrorMessage(
                 `HardhatConfig.networks.${networkName}.accounts`,
                 netConfig.accounts,
-                "Hardhat QRLVM account array"
+                "Hardhat QRVM account array"
               )
             );
           } else {
@@ -219,7 +219,7 @@ export function getValidationErrors(config: any): string[] {
                   getErrorMessage(
                     `HardhatConfig.networks.${networkName}.accounts.${accountIndex}`,
                     account,
-                    "Hardhat QRLVM account"
+                    "Hardhat QRVM account"
                   )
                 );
                 continue;
@@ -243,7 +243,7 @@ export function getValidationErrors(config: any): string[] {
                 ((typeof account.balance !== "string" &&
                   typeof account.balance !== "number") ||
                   (typeof account.balance === "string" &&
-                    !HARDHAT_QRLVM_BALANCE_REGEX.test(account.balance)) ||
+                    !HARDHAT_QRVM_BALANCE_REGEX.test(account.balance)) ||
                   (typeof account.balance === "number" &&
                     (!Number.isSafeInteger(account.balance) ||
                       account.balance < 0)))

@@ -70,7 +70,7 @@ describe("QRL parity e2e", function () {
     }
   });
 
-  it("matches private-network and hardhatqrlvm behavior for core workflows", async function () {
+  it("matches private-network and hardhatqrvm behavior for core workflows", async function () {
     this.timeout(600000);
 
     const hypcPath = resolveHypcPath();
@@ -111,7 +111,7 @@ describe("QRL parity e2e", function () {
     const localResult = await runParityScenario(
       this.tmpDir,
       env,
-      "hardhatqrlvm"
+      "hardhatqrvm"
     );
 
     assert.deepEqual(
@@ -120,7 +120,7 @@ describe("QRL parity e2e", function () {
     );
     assert.isTrue(
       localResult.rawTransactionRejected,
-      "hardhatqrlvm should reject raw transactions until QRL raw tx signing is wired"
+      "hardhatqrvm should reject raw transactions until QRL raw tx signing is wired"
     );
   });
 });
@@ -178,7 +178,7 @@ function runHardhat(
 async function runParityScenario(
   projectRoot: string,
   env: NodeJS.ProcessEnv,
-  network: "qrlPrivate" | "hardhatqrlvm"
+  network: "qrlPrivate" | "hardhatqrvm"
 ): Promise<ParityResult> {
   const { stdout } = await runHardhat(projectRoot, env, [
     "run",
@@ -269,7 +269,7 @@ function getConfigSource(): string {
 const localAccountAddress = \`Q\${"01".repeat(64)}\`;
 
 module.exports = {
-  defaultNetwork: "hardhatqrlvm",
+  defaultNetwork: "hardhatqrvm",
   hyperion: {
     compilerPath: process.env.HYPERION_HYPC_PATH,
   },
@@ -278,7 +278,7 @@ module.exports = {
       url: process.env.QRL_PARITY_RPC_URL,
       accounts: [process.env.QRL_PARITY_ACCOUNT_SEED],
     },
-    hardhatqrlvm: {
+    hardhatqrvm: {
       chainId: Number(process.env.QRL_PARITY_CHAIN_ID),
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
@@ -333,12 +333,12 @@ async function wait(hash) {
   return receipt;
 }
 
-function isHardhatQrlvm() {
-  return hre.network.name === "hardhatqrlvm";
+function isHardhatQrvm() {
+  return hre.network.name === "hardhatqrvm";
 }
 
 function txOptions(from, gas) {
-  if (isHardhatQrlvm()) {
+  if (isHardhatQrvm()) {
     return { from, gas };
   }
   return {
@@ -368,7 +368,7 @@ async function expectRejects(method, params) {
 
 async function main() {
   const [from] = await rpc("qrl_accounts");
-  const recipient = isHardhatQrlvm()
+  const recipient = isHardhatQrvm()
     ? "Q" + "02".repeat(64)
     : seedToAccount(process.env.QRL_PARITY_RECIPIENT_SEED).address;
   const blockBefore = BigInt(await rpc("qrl_blockNumber"));

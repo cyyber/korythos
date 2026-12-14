@@ -267,13 +267,13 @@ describe("Config validation", function () {
         });
       });
 
-      describe("Hardhat QRLVM network config", function () {
+      describe("Hardhat QRVM network config", function () {
         const localAddress = `Q${"01".repeat(64)}`;
 
-        it("Should accept a valid `hardhatqrlvm` network", function () {
+        it("Should accept a valid `hardhatqrvm` network", function () {
           const errors = getValidationErrors({
             networks: {
-              hardhatqrlvm: {
+              hardhatqrvm: {
                 chainId: 1,
                 from: localAddress,
                 accounts: [
@@ -310,18 +310,18 @@ describe("Config validation", function () {
           );
         });
 
-        it("Should reject url on `hardhatqrlvm` networks", function () {
+        it("Should reject url on `hardhatqrvm` networks", function () {
           expectHardhatError(
             () =>
               validateConfig({
                 networks: {
-                  hardhatqrlvm: {
+                  hardhatqrvm: {
                     url: "http://localhost",
                   },
                 },
               }),
             ERRORS.GENERAL.INVALID_CONFIG,
-            "HardhatConfig.networks.hardhatqrlvm.url"
+            "HardhatConfig.networks.hardhatqrvm.url"
           );
         });
 
@@ -330,7 +330,7 @@ describe("Config validation", function () {
             () =>
               validateConfig({
                 networks: {
-                  hardhatqrlvm: {
+                  hardhatqrvm: {
                     accounts: [{ address: `Q${"01".repeat(20)}` }],
                   },
                 },
@@ -351,7 +351,7 @@ describe("Config validation", function () {
               () =>
                 validateConfig({
                   networks: {
-                    hardhatqrlvm: {
+                    hardhatqrvm: {
                       accounts: [{ address: localAddress, seed }],
                     },
                   },
@@ -371,13 +371,13 @@ describe("Config validation", function () {
               () =>
                 validateConfig({
                   networks: {
-                    hardhatqrlvm: {
+                    hardhatqrvm: {
                       accounts,
                     },
                   },
                 }),
               ERRORS.GENERAL.INVALID_CONFIG,
-              "Hardhat QRLVM account array"
+              "Hardhat QRVM account array"
             );
           }
         });
