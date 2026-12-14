@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches:
-      - master
+      - main
       - development
       # We want to build "wip*" branches since they are not intended for PRs.
       - "[Ww][Ii][Pp]*"
