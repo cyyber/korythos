@@ -81,10 +81,10 @@ module.exports = function qrlExamplePlugin() {
     }
   );
 
-  extendEnvironment((hre) => {
-    hre.qrlExample = {
+  extendEnvironment((kre) => {
+    kre.qrlExample = {
       async accounts() {
-        return hre.network.provider.send("qrl_accounts");
+        return kre.network.provider.send("qrl_accounts");
       },
     };
   });
@@ -152,7 +152,7 @@ npx korythos qrl-balance --account Q... --network qrl
 
 ## Official environment extension example
 
-`@theqrl/korythos-web3` is an official plugin that extends the HRE with the
+`@theqrl/korythos-web3` is an official plugin that extends the KRE with the
 `Web3` constructor and a connected `web3` instance. Its network API is available
 under `web3.qrl`.
 
@@ -169,7 +169,7 @@ task("web3-accounts", "Prints QRL accounts", async (_, { web3 }) => {
 QRL-compatible plugins should prefer:
 
 - `qrl_*` JSON-RPC methods,
-- `hre.qrl` helpers,
+- `kre.qrl` helpers,
 - Hyperion `.hyp` artifacts,
 - QRL addresses,
 - korythosqrvm and HTTP go-qrl networks.

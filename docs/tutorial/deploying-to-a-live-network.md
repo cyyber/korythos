@@ -5,7 +5,7 @@ to a running QRL network. This can be a private development network, a shared
 test network, or another go-qrl network with HTTP JSON-RPC enabled.
 
 At the software level, deploying to korythosqrvm and deploying to an HTTP network
-use the same `hre.qrl` helpers. The main difference is which network you connect
+use the same `kre.qrl` helpers. The main difference is which network you connect
 to and how the deployer account signs transactions.
 
 Let's create a new directory called `scripts` inside the project root directory

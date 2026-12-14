@@ -314,7 +314,7 @@ contract ParityStorage {
 
 function getScriptSource(): string {
   return `
-const hre = require("@theqrl/korythos");
+const kre = require("@theqrl/korythos");
 const { seedToAccount } = require("@theqrl/web3-qrl-accounts");
 
 const WAIT_TIMEOUT_MS = 300000;
@@ -322,11 +322,11 @@ const TRANSFER_VALUE = 42n;
 const EMPTY_TRIE_ROOT = "0xa088c353acbb4ba1d73c451acd04ce0c09dc20b5991305555c66d143aa763dc629084179101f69d2fef68731dd99c81a8357595303d53eace341a141df4cb52e";
 
 async function rpc(method, params = []) {
-  return hre.network.provider.send(method, params);
+  return kre.network.provider.send(method, params);
 }
 
 async function wait(hash) {
-  const receipt = await hre.qrl.waitForTransaction(hash, WAIT_TIMEOUT_MS);
+  const receipt = await kre.qrl.waitForTransaction(hash, WAIT_TIMEOUT_MS);
   if (receipt.status !== "0x1" && receipt.status !== 1 && receipt.status !== true) {
     throw new Error(\`Transaction \${hash} failed with status \${receipt.status}\`);
   }
@@ -334,7 +334,7 @@ async function wait(hash) {
 }
 
 function isKorythosQrvm() {
-  return hre.network.name === "korythosqrvm";
+  return kre.network.name === "korythosqrvm";
 }
 
 function txOptions(from, gas) {
@@ -374,14 +374,14 @@ async function main() {
   const blockBefore = BigInt(await rpc("qrl_blockNumber"));
   const recipientBefore = BigInt(await rpc("qrl_getBalance", [recipient, "latest"]));
 
-  const Storage = await hre.qrl.getContractFactory("ParityStorage");
+  const Storage = await kre.qrl.getContractFactory("ParityStorage");
   const deployment = await Storage.deploy(
     txOptions(from, "0x300000"),
     "0x",
     { timeoutMs: WAIT_TIMEOUT_MS }
   );
   const deploymentReceipt = await wait(deployment.hash);
-  const storage = await hre.qrl.getContractAt("ParityStorage", deployment.address);
+  const storage = await kre.qrl.getContractAt("ParityStorage", deployment.address);
   const [storedBefore] = await storage.callStatic.retrieve();
 
   const storeHash = await storage.functions.store(42, txOptions(from, "0x200000"));
@@ -394,7 +394,7 @@ async function main() {
     throw new Error(\`Expected one ValueChanged event, got \${decodedLogs.length}\`);
   }
 
-  const transferHash = await hre.qrl.sendTransaction({
+  const transferHash = await kre.qrl.sendTransaction({
     ...txOptions(from, "0x5208"),
     to: recipient,
     value: "0x" + TRANSFER_VALUE.toString(16),
@@ -408,7 +408,7 @@ async function main() {
   const code = await rpc("qrl_getCode", [deployment.address, "latest"]);
 
   const result = {
-    network: hre.network.name,
+    network: kre.network.name,
     chainId: await rpc("qrl_chainId"),
     blockDelta: (blockAfter - blockBefore).toString(10),
     transferDelta: (recipientAfter - recipientBefore).toString(10),

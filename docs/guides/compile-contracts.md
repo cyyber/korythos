@@ -255,7 +255,7 @@ npx korythos compile
 
 This removes cache and artifacts before compiling again.
 
-### Contract not found by `hre.qrl`
+### Contract not found by `kre.qrl`
 
 Make sure the contract was compiled and that the name matches its artifact.
 

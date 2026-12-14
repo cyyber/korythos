@@ -48,9 +48,9 @@ For example:
 If you prefer explicit imports, require the runtime:
 
 ~~~js
-> const hre = require("@theqrl/korythos")
+> const kre = require("@theqrl/korythos")
 undefined
-> hre.network.name
+> kre.network.name
 'korythosqrvm'
 ~~~
 

@@ -328,7 +328,7 @@ export function createQrlRuntimeHelpers(
 /**
  * Wraps a transaction hash in a response object with a `wait()` helper that
  * polls for the mined receipt. Building block for the ergonomic contract API;
- * not part of the documented `hre.qrl` surface.
+ * not part of the documented `kre.qrl` surface.
  */
 export function createTransactionResponse(
   hash: string,

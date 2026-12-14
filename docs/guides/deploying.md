@@ -1,6 +1,6 @@
 # Deploying contracts
 
-Deployment in QRL Korythos is done with scripts and the `hre.qrl` runtime helpers.
+Deployment in QRL Korythos is done with scripts and the `kre.qrl` runtime helpers.
 The same deployment script can target `korythosqrvm` for fast local checks or an HTTP
 go-qrl network for private/devnet deployments.
 

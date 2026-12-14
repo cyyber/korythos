@@ -1,16 +1,16 @@
 # Korythos Runtime Environment
 
-The Korythos Runtime Environment, or HRE, is the object QRL Korythos creates for
+The Korythos Runtime Environment, or KRE, is the object QRL Korythos creates for
 every task, test, and script. It contains the resolved config, selected network,
 provider, task runner, and QRL-specific runtime helpers.
 
-In this fork, the HRE is QRL-only. It does not expose Ethereum convenience
+In this fork, the KRE is QRL-only. It does not expose Ethereum convenience
 libraries such as Ethers.js, Web3.js, Waffle, or Truffle by default. Contract
-interaction goes through `hre.qrl` and direct `qrl_*` JSON-RPC calls. The optional
-`@theqrl/korythos-web3` plugin extends the HRE with `Web3` and a connected
-`web3` instance; these are not core HRE fields.
+interaction goes through `kre.qrl` and direct `qrl_*` JSON-RPC calls. The optional
+`@theqrl/korythos-web3` plugin extends the KRE with `Web3` and a connected
+`web3` instance; these are not core KRE fields.
 
-## What the HRE contains
+## What the KRE contains
 
 The runtime object has these core fields:
 
@@ -31,20 +31,20 @@ The `network` object contains:
 - `network.config`: the resolved network config.
 - `network.provider`: the QRL provider used to send `qrl_*` JSON-RPC requests.
 
-## Accessing the HRE
+## Accessing the KRE
 
-When a task runs, the HRE is passed as the second argument to the task action:
+When a task runs, the KRE is passed as the second argument to the task action:
 
 ~~~js
-task("accounts", "Prints QRL accounts").setAction(async (_, hre) => {
-  const accounts = await hre.network.provider.send("qrl_accounts");
+task("accounts", "Prints QRL accounts").setAction(async (_, kre) => {
+  const accounts = await kre.network.provider.send("qrl_accounts");
   for (const account of accounts) {
     console.log(account);
   }
 });
 ~~~
 
-QRL Korythos also injects the HRE fields into the global scope while tasks,
+QRL Korythos also injects the KRE fields into the global scope while tasks,
 tests, and scripts are running. This is why tests and scripts can use `network`
 or `qrl` directly:
 
@@ -56,23 +56,23 @@ const Sample = await qrl.getContractFactory("Sample");
 If you prefer explicit imports, require the package:
 
 ~~~js
-const hre = require("@theqrl/korythos");
+const kre = require("@theqrl/korythos");
 
 async function main() {
-  const [from] = await hre.network.provider.send("qrl_accounts");
+  const [from] = await kre.network.provider.send("qrl_accounts");
   console.log(from);
 }
 ~~~
 
 ## Provider access
 
-Use `hre.network.provider.send(method, params?)` for direct RPC access. QRL
+Use `kre.network.provider.send(method, params?)` for direct RPC access. QRL
 Korythos speaks QRL JSON-RPC methods, for example:
 
 ~~~js
-const chainId = await hre.network.provider.send("qrl_chainId");
-const accounts = await hre.network.provider.send("qrl_accounts");
-const balance = await hre.network.provider.send("qrl_getBalance", [
+const chainId = await kre.network.provider.send("qrl_chainId");
+const accounts = await kre.network.provider.send("qrl_accounts");
+const balance = await kre.network.provider.send("qrl_getBalance", [
   accounts[0],
   "latest",
 ]);
@@ -88,19 +88,19 @@ when the development override is set.
 
 Contract console logging is wired through the `korythosqrvm` provider. When a
 Hyperion contract imports `@theqrl/korythos/console.hyp`, local executions can
-print decoded `console.log` lines to stdout. The HRE does not expose a separate
+print decoded `console.log` lines to stdout. The KRE does not expose a separate
 log collection API; logs are streamed by the provider. See
 [Contract console logging](../guides/console-log.md).
 
 ## QRL helpers
 
-`hre.qrl` is the main high-level runtime API for contracts and QRL
+`kre.qrl` is the main high-level runtime API for contracts and QRL
 transactions.
 
 ### Artifacts
 
 ~~~js
-const artifact = await hre.qrl.readArtifact("Sample");
+const artifact = await kre.qrl.readArtifact("Sample");
 console.log(artifact.contractName);
 console.log(artifact.abi);
 ~~~
@@ -115,7 +115,7 @@ waits for a receipt, checks that deployment did not fail, and returns a
 ready-to-use contract wrapper:
 
 ~~~js
-const Sample = await hre.qrl.getContractFactory("Sample");
+const Sample = await kre.qrl.getContractFactory("Sample");
 const sample = await Sample.deploy({ from }, [42], {
   timeoutMs: 300000,
 });
@@ -144,7 +144,7 @@ lower-level helper, which is unchanged and returns
 `{ hash, receipt, address }`:
 
 ~~~js
-const deployment = await hre.qrl.deployContract(
+const deployment = await kre.qrl.deployContract(
   "Sample",
   { from, gas: 15000000 },
   [42],
@@ -155,7 +155,7 @@ const deployment = await hre.qrl.deployContract(
 ### Attaching to contracts
 
 ~~~js
-const sample = await hre.qrl.getContractAt("Sample", address);
+const sample = await kre.qrl.getContractAt("Sample", address);
 ~~~
 
 Factories also support `attach`:
@@ -172,13 +172,13 @@ Contracts returned by `factory.deploy()` are already wrappers, so no follow-up
 `qrl.sendTransaction` sends a transaction object with `qrl_sendTransaction`:
 
 ~~~js
-const txHash = await hre.qrl.sendTransaction({
+const txHash = await kre.qrl.sendTransaction({
   from,
   to: sample.address,
   data: sample.encodeFunctionData("store", [42]),
 });
 
-await hre.qrl.waitForTransaction(txHash, 300000);
+await kre.qrl.waitForTransaction(txHash, 300000);
 ~~~
 
 Transaction quantity fields such as `gas`, `gasLimit`, `gasPrice`, `value`,
@@ -191,7 +191,7 @@ requests.
 `qrl.call` sends a `qrl_call`. The default block tag is `latest`:
 
 ~~~js
-const result = await hre.qrl.call({
+const result = await kre.qrl.call({
   from,
   to: sample.address,
   data: sample.encodeFunctionData("retrieve"),
@@ -285,7 +285,7 @@ original behavior and do not resolve a default sender.
 await sample.functions.store(42, { from, gas: 15000000 });
 const [stored] = await sample.callStatic.retrieve({ from });
 const txHash = await sample.send.store(43, { from });
-await hre.qrl.waitForTransaction(txHash);
+await kre.qrl.waitForTransaction(txHash);
 ~~~
 
 The low-level methods are also available:
@@ -332,7 +332,7 @@ function maps, and no direct alias is created on the wrapper either. Use
 `qrl_getTransactionReceipt` until a receipt is available or the timeout expires:
 
 ~~~js
-const receipt = await hre.qrl.waitForTransaction(txHash, 300000, 1000);
+const receipt = await kre.qrl.waitForTransaction(txHash, 300000, 1000);
 ~~~
 
 The default timeout is `120000` ms and the default poll interval is `1000` ms.
@@ -340,10 +340,10 @@ Private networks can be slow, so integration tests often pass a larger timeout.
 
 ## Running other tasks
 
-Use `hre.run` to invoke another task from a task, script, or test:
+Use `kre.run` to invoke another task from a task, script, or test:
 
 ~~~js
-await hre.run("compile");
+await kre.run("compile");
 ~~~
 
 This is useful in standalone scripts that import `@theqrl/korythos` directly and
@@ -363,5 +363,5 @@ Use these QRL-specific surfaces instead:
 - `korythosqrvm` for in-process QRL contract execution.
 - QRL addresses and QRL extended seeds instead of Ethereum addresses and private
   keys.
-- `hre.qrl` and `qrl_*` JSON-RPC methods for the core runtime; use the optional
+- `kre.qrl` and `qrl_*` JSON-RPC methods for the core runtime; use the optional
   `@theqrl/korythos-web3` plugin when a QRL Web3 API is preferred.

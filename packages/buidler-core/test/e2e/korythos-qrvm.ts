@@ -606,16 +606,16 @@ contract Storage {
 
 function getScriptSource(): string {
   return `
-const hre = require("@theqrl/korythos");
+const kre = require("@theqrl/korythos");
 
 async function main() {
-  const [from] = await hre.network.provider.send("qrl_accounts");
-  const Storage = await hre.qrl.getContractFactory("Storage");
+  const [from] = await kre.network.provider.send("qrl_accounts");
+  const Storage = await kre.qrl.getContractFactory("Storage");
   const deployment = await Storage.deploy({ from });
-  const storage = await hre.qrl.getContractAt("Storage", deployment.address);
+  const storage = await kre.qrl.getContractAt("Storage", deployment.address);
 
   const txHash = await storage.functions.store(42, { from });
-  await hre.qrl.waitForTransaction(txHash);
+  await kre.qrl.waitForTransaction(txHash);
   const [stored] = await storage.callStatic.retrieve();
 
   console.log("Stored value:", stored.toString(10));
@@ -631,44 +631,44 @@ main().catch((error) => {
 function getTestSource(): string {
   return `
 const assert = require("assert");
-const hre = require("@theqrl/korythos");
+const kre = require("@theqrl/korythos");
 
 const RECEIVER = "Q" + "02".repeat(64);
 
 describe("Korythos QRVM", function () {
   it("deploys and calls a contract", async function () {
-    const [from] = await hre.network.provider.send("qrl_accounts");
-    const Storage = await hre.qrl.getContractFactory("Storage");
-    assert.strictEqual(await hre.network.provider.send("qrl_chainId"), "0x1");
-    assert.strictEqual(await hre.network.provider.send("qrl_blockNumber"), "0x0");
+    const [from] = await kre.network.provider.send("qrl_accounts");
+    const Storage = await kre.qrl.getContractFactory("Storage");
+    assert.strictEqual(await kre.network.provider.send("qrl_chainId"), "0x1");
+    assert.strictEqual(await kre.network.provider.send("qrl_blockNumber"), "0x0");
     assert.strictEqual(
-      await hre.network.provider.send("qrl_getBalance", [RECEIVER, "latest"]),
+      await kre.network.provider.send("qrl_getBalance", [RECEIVER, "latest"]),
       "0x0"
     );
 
     const deployment = await Storage.deploy({ from });
-    const storage = await hre.qrl.getContractAt("Storage", deployment.address);
-    const deploymentReceipt = await hre.network.provider.send(
+    const storage = await kre.qrl.getContractAt("Storage", deployment.address);
+    const deploymentReceipt = await kre.network.provider.send(
       "qrl_getTransactionReceipt",
       [deployment.hash]
     );
     assert.strictEqual(deploymentReceipt.status, "0x1");
     assert.strictEqual(deploymentReceipt.transactionHash, deployment.hash);
     assert.strictEqual(deploymentReceipt.contractAddress, deployment.address);
-    assert.strictEqual(await hre.network.provider.send("qrl_blockNumber"), "0x1");
+    assert.strictEqual(await kre.network.provider.send("qrl_blockNumber"), "0x1");
 
     const txHash = await storage.functions.store(42, { from });
-    const receipt = await hre.qrl.waitForTransaction(txHash);
+    const receipt = await kre.qrl.waitForTransaction(txHash);
     const [stored] = await storage.callStatic.retrieve();
 
     assert.strictEqual(receipt.status, "0x1");
     assert.strictEqual(receipt.transactionHash, txHash);
     assert.strictEqual(receipt.blockNumber, "0x2");
     assert.ok(BigInt(receipt.gasUsed) > 0n);
-    assert.strictEqual(await hre.network.provider.send("qrl_blockNumber"), "0x2");
+    assert.strictEqual(await kre.network.provider.send("qrl_blockNumber"), "0x2");
     assert.strictEqual(stored.toString(10), "42");
 
-    const block = await hre.network.provider.send("qrl_getBlockByNumber", [
+    const block = await kre.network.provider.send("qrl_getBlockByNumber", [
       "latest",
       true,
     ]);
@@ -676,27 +676,27 @@ describe("Korythos QRVM", function () {
     assert.strictEqual(block.transactions.length, 1);
     assert.strictEqual(block.transactions[0].hash, txHash);
 
-    const transferHash = await hre.qrl.sendTransaction({
+    const transferHash = await kre.qrl.sendTransaction({
       from,
       to: RECEIVER,
       value: "0x2a",
       gas: "0x5208",
     });
-    const transferReceipt = await hre.qrl.waitForTransaction(transferHash);
+    const transferReceipt = await kre.qrl.waitForTransaction(transferHash);
     assert.strictEqual(transferReceipt.status, "0x1");
-    assert.strictEqual(await hre.network.provider.send("qrl_blockNumber"), "0x3");
+    assert.strictEqual(await kre.network.provider.send("qrl_blockNumber"), "0x3");
     assert.strictEqual(
-      await hre.network.provider.send("qrl_getBalance", [RECEIVER, "latest"]),
+      await kre.network.provider.send("qrl_getBalance", [RECEIVER, "latest"]),
       "0x2a"
     );
 
     await assert.rejects(
-      () => hre.network.provider.send("qrl_sendRawTransaction", ["0x00"]),
+      () => kre.network.provider.send("qrl_sendRawTransaction", ["0x00"]),
       /invalid raw (?:qrl )?transaction/i
     );
     await assert.rejects(
       () =>
-        hre.network.provider.send("qrl_sendTransaction", [
+        kre.network.provider.send("qrl_sendTransaction", [
           {
             from,
             to: RECEIVER,
@@ -714,7 +714,7 @@ describe("Korythos QRVM", function () {
 function getPendingTestSource(): string {
   return `
 const assert = require("assert");
-const hre = require("@theqrl/korythos");
+const kre = require("@theqrl/korythos");
 
 const RECEIVER = "Q" + "02".repeat(64);
 const LOG_TOPIC = "0x" + "00".repeat(63) + "7b";
@@ -723,19 +723,19 @@ const LOGGING_INIT_CODE = "0x602a5f52607b60405fc100";
 
 describe("Korythos QRVM pending", function () {
   it("exposes pending state, pending blocks, mining, gas estimation, and logs", async function () {
-    const [from] = await hre.network.provider.send("qrl_accounts");
+    const [from] = await kre.network.provider.send("qrl_accounts");
 
-    assert.strictEqual(await hre.network.provider.send("qrl_blockNumber"), "0x0");
+    assert.strictEqual(await kre.network.provider.send("qrl_blockNumber"), "0x0");
     assert.strictEqual(
-      await hre.network.provider.send("qrl_getTransactionCount", [from, "latest"]),
+      await kre.network.provider.send("qrl_getTransactionCount", [from, "latest"]),
       "0x0"
     );
     assert.strictEqual(
-      await hre.network.provider.send("qrl_getTransactionCount", [from, "pending"]),
+      await kre.network.provider.send("qrl_getTransactionCount", [from, "pending"]),
       "0x0"
     );
 
-    const estimatedGas = await hre.network.provider.send("qrl_estimateGas", [
+    const estimatedGas = await kre.network.provider.send("qrl_estimateGas", [
       {
         from,
         to: RECEIVER,
@@ -746,7 +746,7 @@ describe("Korythos QRVM pending", function () {
     ]);
     assert.strictEqual(estimatedGas, "0x5208");
 
-    const transferHash = await hre.network.provider.send("qrl_sendTransaction", [
+    const transferHash = await kre.network.provider.send("qrl_sendTransaction", [
       {
         from,
         to: RECEIVER,
@@ -757,29 +757,29 @@ describe("Korythos QRVM pending", function () {
       },
     ]);
 
-    assert.strictEqual(await hre.network.provider.send("qrl_blockNumber"), "0x0");
+    assert.strictEqual(await kre.network.provider.send("qrl_blockNumber"), "0x0");
     assert.strictEqual(
-      await hre.network.provider.send("qrl_getTransactionCount", [from, "latest"]),
+      await kre.network.provider.send("qrl_getTransactionCount", [from, "latest"]),
       "0x0"
     );
     assert.strictEqual(
-      await hre.network.provider.send("qrl_getTransactionCount", [from, "pending"]),
+      await kre.network.provider.send("qrl_getTransactionCount", [from, "pending"]),
       "0x1"
     );
     assert.strictEqual(
-      await hre.network.provider.send("qrl_getBalance", [RECEIVER, "latest"]),
+      await kre.network.provider.send("qrl_getBalance", [RECEIVER, "latest"]),
       "0x0"
     );
     assert.strictEqual(
-      await hre.network.provider.send("qrl_getBalance", [RECEIVER, "pending"]),
+      await kre.network.provider.send("qrl_getBalance", [RECEIVER, "pending"]),
       "0x2a"
     );
     assert.strictEqual(
-      await hre.network.provider.send("qrl_getTransactionReceipt", [transferHash]),
+      await kre.network.provider.send("qrl_getTransactionReceipt", [transferHash]),
       null
     );
 
-    const pendingBlock = await hre.network.provider.send("qrl_getBlockByNumber", [
+    const pendingBlock = await kre.network.provider.send("qrl_getBlockByNumber", [
       "pending",
       true,
     ]);
@@ -790,17 +790,17 @@ describe("Korythos QRVM pending", function () {
     assert.strictEqual(pendingBlock.transactions[0].to, RECEIVER);
     assert.strictEqual(pendingBlock.receipts[0].status, "0x1");
 
-    await hre.network.provider.send("qrl_mine");
-    const transferReceipt = await hre.network.provider.send("qrl_getTransactionReceipt", [
+    await kre.network.provider.send("qrl_mine");
+    const transferReceipt = await kre.network.provider.send("qrl_getTransactionReceipt", [
       transferHash,
     ]);
     assert.strictEqual(transferReceipt.status, "0x1");
     assert.strictEqual(
-      await hre.network.provider.send("qrl_getBalance", [RECEIVER, "latest"]),
+      await kre.network.provider.send("qrl_getBalance", [RECEIVER, "latest"]),
       "0x2a"
     );
 
-    const logTxHash = await hre.network.provider.send("qrl_sendTransaction", [
+    const logTxHash = await kre.network.provider.send("qrl_sendTransaction", [
       {
         from,
         data: LOGGING_INIT_CODE,
@@ -809,7 +809,7 @@ describe("Korythos QRVM pending", function () {
         maxPriorityFeePerGas: "0x0",
       },
     ]);
-    const logPendingBlock = await hre.network.provider.send("qrl_getBlockByNumber", [
+    const logPendingBlock = await kre.network.provider.send("qrl_getBlockByNumber", [
       "pending",
       false,
     ]);
@@ -819,12 +819,12 @@ describe("Korythos QRVM pending", function () {
     assert.strictEqual(logPendingBlock.receipts[0].logs[0].topics[0], LOG_TOPIC);
     assert.strictEqual(logPendingBlock.receipts[0].logs[0].data, LOG_DATA);
     assert.deepStrictEqual(
-      await hre.network.provider.send("qrl_getLogs", [{ fromBlock: "0x2", toBlock: "latest" }]),
+      await kre.network.provider.send("qrl_getLogs", [{ fromBlock: "0x2", toBlock: "latest" }]),
       []
     );
 
-    await hre.network.provider.send("qrl_mine");
-    const logs = await hre.network.provider.send("qrl_getLogs", [
+    await kre.network.provider.send("qrl_mine");
+    const logs = await kre.network.provider.send("qrl_getLogs", [
       { fromBlock: "0x2", toBlock: "latest", topics: [LOG_TOPIC] },
     ]);
     assert.strictEqual(logs.length, 1);

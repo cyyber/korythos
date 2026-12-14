@@ -106,11 +106,11 @@ For type-checked tests, import the runtime object explicitly:
 
 ~~~ts
 import { strict as assert } from "assert";
-import hre from "@theqrl/korythos";
+import kre from "@theqrl/korythos";
 
 describe("network", function () {
   it("returns QRL accounts", async function () {
-    const accounts = await hre.network.provider.send("qrl_accounts");
+    const accounts = await kre.network.provider.send("qrl_accounts");
     assert.ok(Array.isArray(accounts));
   });
 });
@@ -123,17 +123,17 @@ npx korythos test --network korythosqrvm
 ~~~
 
 Korythos also injects runtime globals such as `network` and `qrl` when tests
-run, but explicit `hre` imports are easier to type-check in strict projects.
+run, but explicit `kre` imports are easier to type-check in strict projects.
 
 ## TypeScript scripts
 
 TypeScript scripts can be run with `korythos run`:
 
 ~~~ts
-import hre from "@theqrl/korythos";
+import kre from "@theqrl/korythos";
 
 async function main() {
-  const Sample = await hre.qrl.getContractFactory("Sample");
+  const Sample = await kre.qrl.getContractFactory("Sample");
   const sample = await Sample.deploy();
 
   console.log("Contract:", sample.address);
@@ -164,5 +164,5 @@ npx korythos run scripts/deploy.ts --network qrl
 - The global Korythos execution mode does not enable TypeScript project support.
 - This fork does not provide Ethereum plugin type extensions such as Ethers or
   Waffle helpers.
-- QRL contract helpers live under `hre.qrl` and use QRL addresses and `qrl_*`
+- QRL contract helpers live under `kre.qrl` and use QRL addresses and `qrl_*`
   JSON-RPC methods.

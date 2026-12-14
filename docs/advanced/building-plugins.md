@@ -48,7 +48,7 @@ task("qrl-chain-id", "Prints the selected QRL chain id").setAction(
 );
 ~~~
 
-Task actions receive `(taskArgs, hre, runSuper)`. The `hre` object includes:
+Task actions receive `(taskArgs, kre, runSuper)`. The `kre` object includes:
 
 - `config`
 - `korythosArguments`
@@ -57,7 +57,7 @@ Task actions receive `(taskArgs, hre, runSuper)`. The `hre` object includes:
 - `tasks`
 - `qrl`
 
-Use `hre.network.provider.send()` for direct `qrl_*` RPC calls and `hre.qrl`
+Use `kre.network.provider.send()` for direct `qrl_*` RPC calls and `kre.qrl`
 for artifact, deployment, contract, call, and transaction helpers.
 
 ## Parameters
@@ -91,8 +91,8 @@ to preserve the original behavior:
 ~~~js
 const { task } = require("@theqrl/korythos/config");
 
-task("test").setAction(async (args, hre, runSuper) => {
-  const chainId = await hre.network.provider.send("qrl_chainId");
+task("test").setAction(async (args, kre, runSuper) => {
+  const chainId = await kre.network.provider.send("qrl_chainId");
   console.log("Running tests on QRL chain:", chainId);
 
   return runSuper(args);
@@ -130,19 +130,19 @@ without extra boilerplate.
 
 ## Extending the runtime environment
 
-Use `extendEnvironment()` to expose helpers on `hre`:
+Use `extendEnvironment()` to expose helpers on `kre`:
 
 ~~~js
 const { extendEnvironment } = require("@theqrl/korythos/config");
 
-extendEnvironment((hre) => {
-  hre.qrlExample = {
+extendEnvironment((kre) => {
+  kre.qrlExample = {
     async accounts() {
-      return hre.network.provider.send("qrl_accounts");
+      return kre.network.provider.send("qrl_accounts");
     },
     async deploy(contractName, tx = {}) {
-      const [from] = await hre.network.provider.send("qrl_accounts");
-      return hre.qrl.deployContract(contractName, { from, ...tx });
+      const [from] = await kre.network.provider.send("qrl_accounts");
+      return kre.qrl.deployContract(contractName, { from, ...tx });
     },
   };
 });
@@ -170,7 +170,7 @@ task("artifact-abi", "Prints a contract ABI")
 ~~~
 
 Artifacts are generated from Hyperion `.hyp` contracts and consumed by
-`hre.qrl`.
+`kre.qrl`.
 
 ## Lazy initialization
 
@@ -181,10 +181,10 @@ helper is expensive to initialize:
 const { lazyObject } = require("@theqrl/korythos/plugins");
 const { extendEnvironment } = require("@theqrl/korythos/config");
 
-extendEnvironment((hre) => {
-  hre.qrlExample = lazyObject(() => ({
+extendEnvironment((kre) => {
+  kre.qrlExample = lazyObject(() => ({
     async chainId() {
-      return hre.network.provider.send("qrl_chainId");
+      return kre.network.provider.send("qrl_chainId");
     },
   }));
 });
@@ -231,7 +231,7 @@ consider making that library a peer dependency so users control the version.
 QRL Korythos plugins should not assume Ethereum-only APIs. Prefer:
 
 - `qrl_*` JSON-RPC methods,
-- `hre.qrl` contract helpers,
+- `kre.qrl` contract helpers,
 - QRL addresses,
 - Hyperion artifacts,
 - korythosqrvm or HTTP go-qrl networks.

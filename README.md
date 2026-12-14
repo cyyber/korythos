@@ -11,7 +11,7 @@ on top as focused commits.
 
 Start with [docs/README.md](docs/README.md) for the documentation index, [docs/tutorial/README.md](docs/tutorial/README.md) for a step-by-step walkthrough, or [docs/getting-started.md](docs/getting-started.md) for the compact setup guide. The getting-started guide covers
 installation, `korythosqrvm`, HTTP go-qrl networks, Hyperion `.hyp` contracts, tests,
-scripts, and the `hre.qrl` runtime helpers. For the korythosqrvm guide, see
+scripts, and the `kre.qrl` runtime helpers. For the korythosqrvm guide, see
 [docs/korythos-qrvm/README.md](docs/korythos-qrvm/README.md). For the full configuration reference,
 see [docs/config/README.md](docs/config/README.md). For project setup, see
 [docs/guides/project-setup.md](docs/guides/project-setup.md). For compile details, see

@@ -167,14 +167,14 @@ contract Storage {
 
 function getScriptSource(): string {
   return `
-const hre = require("@theqrl/korythos");
+const kre = require("@theqrl/korythos");
 const { seedToAccount } = require("@theqrl/web3-qrl-accounts");
 
 const WAIT_TIMEOUT_MS = 300000;
 const TRANSFER_VALUE = 100000000000000000n;
 
 async function wait(hash) {
-  const receipt = await hre.qrl.waitForTransaction(hash, WAIT_TIMEOUT_MS);
+  const receipt = await kre.qrl.waitForTransaction(hash, WAIT_TIMEOUT_MS);
   if (receipt.status !== "0x1" && receipt.status !== 1 && receipt.status !== true) {
     throw new Error(\`Transaction \${hash} failed with status \${receipt.status}\`);
   }
@@ -182,7 +182,7 @@ async function wait(hash) {
 }
 
 async function rpc(method, params = []) {
-  return hre.network.provider.send(method, params);
+  return kre.network.provider.send(method, params);
 }
 
 function assertEqual(actual, expected, label) {
@@ -195,7 +195,7 @@ async function checkNativeTransfer(from, recipient) {
   const beforeRecipientBalance = BigInt(
     await rpc("qrl_getBalance", [recipient, "latest"])
   );
-  const txHash = await hre.qrl.sendTransaction({
+  const txHash = await kre.qrl.sendTransaction({
     from,
     to: recipient,
     value: "0x" + TRANSFER_VALUE.toString(16),
@@ -219,9 +219,9 @@ async function checkNativeTransfer(from, recipient) {
 }
 
 async function checkStorageContract(from) {
-  await hre.run("compile");
+  await kre.run("compile");
 
-  const Storage = await hre.qrl.getContractFactory("Storage");
+  const Storage = await kre.qrl.getContractFactory("Storage");
   const deployment = await Storage.deploy(
     {
       from,
@@ -232,7 +232,7 @@ async function checkStorageContract(from) {
     "0x",
     { timeoutMs: WAIT_TIMEOUT_MS }
   );
-  const storage = await hre.qrl.getContractAt("Storage", deployment.address);
+  const storage = await kre.qrl.getContractAt("Storage", deployment.address);
 
   const storeReceipt = await wait(
     await storage.functions.store(42, {

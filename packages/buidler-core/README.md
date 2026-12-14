@@ -34,7 +34,7 @@ The guide covers:
 - HTTP go-qrl network configuration,
 - Hyperion `.hyp` compilation,
 - tests and deployment scripts,
-- `hre.qrl` runtime helpers,
+- `kre.qrl` runtime helpers,
 - overloaded function signatures,
 - common troubleshooting.
 

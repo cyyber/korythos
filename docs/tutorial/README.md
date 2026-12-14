@@ -23,7 +23,7 @@ In this tutorial we will guide you through:
 - Setting up your Node.js environment for QRL development
 - Creating and configuring a QRL Korythos project
 - The basics of a Hyperion smart contract that implements a simple token
-- Writing automated tests for your contract using `hre.qrl` and Mocha
+- Writing automated tests for your contract using `kre.qrl` and Mocha
 - Debugging tests and scripts with korythosqrvm and verbose logging
 - Deploying your contract to korythosqrvm and an HTTP go-qrl network
 

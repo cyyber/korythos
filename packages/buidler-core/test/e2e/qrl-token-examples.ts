@@ -151,12 +151,12 @@ module.exports = {
 
 function getScriptSource(): string {
   return `
-const hre = require("@theqrl/korythos");
+const kre = require("@theqrl/korythos");
 
 const WAIT_OPTIONS = { timeoutMs: 300000 };
 
 async function wait(hash) {
-  const receipt = await hre.qrl.waitForTransaction(
+  const receipt = await kre.qrl.waitForTransaction(
     hash,
     WAIT_OPTIONS.timeoutMs
   );
@@ -173,7 +173,7 @@ function assertEqual(actual, expected, label) {
 }
 
 async function runQRL20(from) {
-  const QRL20 = await hre.qrl.getContractFactory("QRL20");
+  const QRL20 = await kre.qrl.getContractFactory("QRL20");
   const deployment = await QRL20.deploy({ from }, [
     "Korythos QRL20",
     "HQ20",
@@ -181,7 +181,7 @@ async function runQRL20(from) {
     1000,
     0,
   ], WAIT_OPTIONS);
-  const token = await hre.qrl.getContractAt("QRL20", deployment.address);
+  const token = await kre.qrl.getContractAt("QRL20", deployment.address);
 
   const [name] = await token.callStatic.name();
   const [symbol] = await token.callStatic.symbol();
@@ -209,7 +209,7 @@ async function runQRL20(from) {
 }
 
 async function runQrlNFT(from) {
-  const QrlNFT = await hre.qrl.getContractFactory("QrlNFT");
+  const QrlNFT = await kre.qrl.getContractFactory("QrlNFT");
   const deployment = await QrlNFT.deploy({ from }, [
     "Korythos NFT",
     "HNFT",
@@ -218,7 +218,7 @@ async function runQrlNFT(from) {
     from,
     500,
   ], WAIT_OPTIONS);
-  const nft = await hre.qrl.getContractAt("QrlNFT", deployment.address);
+  const nft = await kre.qrl.getContractAt("QrlNFT", deployment.address);
 
   const [name] = await nft.callStatic.name();
   const [symbol] = await nft.callStatic.symbol();
@@ -244,8 +244,8 @@ async function runQrlNFT(from) {
 }
 
 async function main() {
-  await hre.run("compile");
-  const [from] = await hre.network.provider.send("qrl_accounts");
+  await kre.run("compile");
+  const [from] = await kre.network.provider.send("qrl_accounts");
   await runQRL20(from);
   await runQrlNFT(from);
 }

@@ -51,10 +51,10 @@ When run through `korythos run`, these globals are available:
 For explicit style, import the runtime instead:
 
 ~~~js
-const hre = require("@theqrl/korythos");
+const kre = require("@theqrl/korythos");
 
 async function main() {
-  const [from] = await hre.network.provider.send("qrl_accounts");
+  const [from] = await kre.network.provider.send("qrl_accounts");
   console.log("Deploying from:", from);
 }
 ~~~
@@ -217,12 +217,12 @@ directly.
 You can execute a script with `node` if it imports QRL Korythos explicitly:
 
 ~~~js
-const hre = require("@theqrl/korythos");
+const kre = require("@theqrl/korythos");
 
 async function main() {
-  await hre.run("compile");
+  await kre.run("compile");
 
-  const Sample = await hre.qrl.getContractFactory("Sample");
+  const Sample = await kre.qrl.getContractFactory("Sample");
   const sample = await Sample.deploy();
 
   console.log(sample.address);
@@ -300,5 +300,5 @@ Old upstream Buidler examples often use Ethers.js, Web3.js, Waffle, Truffle,
 Ganache, Solidity contracts, Ethereum addresses, and `eth_*` JSON-RPC methods.
 Those examples are not the QRL Korythos scripting surface.
 
-Use Hyperion `.hyp` contracts, QRL addresses, QRL extended seeds, `hre.qrl`, and
+Use Hyperion `.hyp` contracts, QRL addresses, QRL extended seeds, `kre.qrl`, and
 `qrl_*` JSON-RPC methods instead.

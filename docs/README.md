@@ -20,7 +20,7 @@ in-process tests through `korythosqrvm`, and live go-qrl HTTP networks.
 - [Compiling contracts](guides/compile-contracts.md): Hyperion `.hyp`
   compilation, artifacts, cache files, and compiler options.
 - [Writing scripts](guides/scripts.md): deployment and maintenance scripts that
-  use `hre.qrl`.
+  use `kre.qrl`.
 - [Deploying contracts](guides/deploying.md): korythosqrvm and HTTP go-qrl
   deployment flows.
 - [Using the Korythos console](guides/buidler-console.md): interactive REPL
@@ -43,7 +43,7 @@ in-process tests through `korythosqrvm`, and live go-qrl HTTP networks.
 - [VS Code tests and scripts](guides/vscode-tests.md): debugging test and script
   runs from VS Code.
 - [Korythos Runtime Environment](advanced/korythos-runtime-environment.md):
-  runtime globals, `network.provider`, and `hre.qrl`.
+  runtime globals, `network.provider`, and `kre.qrl`.
 - [Building plugins](advanced/building-plugins.md): extending tasks, config, and runtime helpers.
 
 ## Troubleshooting

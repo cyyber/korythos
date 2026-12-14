@@ -79,10 +79,10 @@ The most common plugin features are:
 - add QRL-aware tasks,
 - wrap or extend existing tasks,
 - add optional config fields,
-- expose helper objects on `hre`,
+- expose helper objects on `kre`,
 - read generated Hyperion artifacts,
-- call `hre.network.provider.send("qrl_*", ...)`,
-- use `hre.qrl` for contract deployment, calls, and transactions.
+- call `kre.network.provider.send("qrl_*", ...)`,
+- use `kre.qrl` for contract deployment, calls, and transactions.
 
 ## QRL compatibility expectations
 
@@ -91,7 +91,7 @@ QRL plugins should use QRL-native surfaces:
 - Hyperion `.hyp` artifacts,
 - QRL addresses,
 - `qrl_*` JSON-RPC methods,
-- `hre.qrl` helpers,
+- `kre.qrl` helpers,
 - korythosqrvm or HTTP go-qrl networks.
 
 Avoid assuming Ethereum-only behavior such as `eth_*` RPC, Ethereum private

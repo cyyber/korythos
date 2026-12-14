@@ -478,7 +478,7 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
     }
 
     // Reload when the compile cache changes (or first appears), so a
-    // recompilation within the same HRE refreshes the source maps.
+    // recompilation within the same KRE refreshes the source maps.
     let mtime: number | undefined;
     try {
       mtime = fsExtra.statSync(

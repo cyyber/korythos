@@ -41,26 +41,26 @@ npx korythos accounts --network korythosqrvm
 A task action receives two useful arguments:
 
 - `taskArgs`: parsed task arguments,
-- `hre`: the Korythos Runtime Environment.
+- `kre`: the Korythos Runtime Environment.
 
-The example destructures `{ network }` from the HRE.
+The example destructures `{ network }` from the KRE.
 
-## Accessing the HRE
+## Accessing the KRE
 
-The second action argument is the full HRE:
+The second action argument is the full KRE:
 
 ~~~js
 task("network-info", "Prints selected QRL network info").setAction(
-  async (_, hre) => {
-    const chainId = await hre.network.provider.send("qrl_chainId");
+  async (_, kre) => {
+    const chainId = await kre.network.provider.send("qrl_chainId");
 
-    console.log("Network:", hre.network.name);
+    console.log("Network:", kre.network.name);
     console.log("Chain id:", chainId);
   }
 );
 ~~~
 
-The HRE exposes:
+The KRE exposes:
 
 - `config`
 - `korythosArguments`
@@ -69,7 +69,7 @@ The HRE exposes:
 - `tasks`
 - `qrl`
 
-Use `hre.qrl` for contract helpers and `hre.network.provider.send` for direct
+Use `kre.qrl` for contract helpers and `kre.network.provider.send` for direct
 `qrl_*` JSON-RPC calls.
 
 ## Parameters
@@ -170,7 +170,7 @@ npx korythos receipt 0xabc123 --network qrl
 
 ## Deploying from a task
 
-Tasks can use `hre.qrl` just like scripts and tests:
+Tasks can use `kre.qrl` just like scripts and tests:
 
 ~~~js
 task("deploy-sample", "Deploys the Sample contract")
@@ -202,13 +202,13 @@ For HTTP networks, set `QRL_RPC_URL` and either `QRL_ACCOUNT_SEED` or
 
 ## Calling other tasks
 
-Use `hre.run` to call another task:
+Use `kre.run` to call another task:
 
 ~~~js
 task("compile-and-deploy", "Compiles and deploys Sample").setAction(
-  async (_, hre) => {
-    await hre.run("compile");
-    await hre.run("deploy-sample", { value: 42 });
+  async (_, kre) => {
+    await kre.run("compile");
+    await kre.run("deploy-sample", { value: 42 });
   }
 );
 ~~~
@@ -222,7 +222,7 @@ action argument, `runSuper`, calls the previous implementation:
 
 ~~~js
 task("compile", "Compiles and prints a project message").setAction(
-  async (args, hre, runSuper) => {
+  async (args, kre, runSuper) => {
     console.log("Starting Hyperion compilation");
 
     if (runSuper.isDefined) {
@@ -265,13 +265,13 @@ testable steps.
 
 ## Environment extenders
 
-Advanced projects and plugins can extend the HRE with `extendEnvironment`:
+Advanced projects and plugins can extend the KRE with `extendEnvironment`:
 
 ~~~js
 const { extendEnvironment } = require("@theqrl/korythos/config");
 
-extendEnvironment((hre) => {
-  hre.projectName = "example";
+extendEnvironment((kre) => {
+  kre.projectName = "example";
 });
 ~~~
 
@@ -307,5 +307,5 @@ Old upstream task examples often use Web3.js, Ethers.js, Waffle, Truffle,
 Ganache, Ethereum addresses, Solidity contracts, and `eth_*` JSON-RPC methods.
 Those examples are not the QRL Korythos task surface.
 
-Use QRL addresses, Hyperion `.hyp` artifacts, `hre.qrl`, and `qrl_*` JSON-RPC
+Use QRL addresses, Hyperion `.hyp` artifacts, `kre.qrl`, and `qrl_*` JSON-RPC
 methods instead.

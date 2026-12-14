@@ -8,7 +8,7 @@ configuration.
 ## What's included
 
 - The Hyperion `Token` contract used in this tutorial
-- A test suite using `hre.qrl` and Mocha
+- A test suite using `kre.qrl` and Mocha
 - A deployment script that works with korythosqrvm and HTTP go-qrl networks
 - A `korythos.config.js` file with korythosqrvm and HTTP network examples
 

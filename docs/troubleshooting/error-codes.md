@@ -209,7 +209,7 @@ Fix:
 
 - use the equivalent `qrl_*` method,
 - update scripts, plugins, and tests that still call `eth_*`,
-- use `hre.qrl` contract helpers where possible.
+- use `kre.qrl` contract helpers where possible.
 
 ### BDLR122: Transaction receipt hash mismatch
 

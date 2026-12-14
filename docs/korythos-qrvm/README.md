@@ -115,7 +115,7 @@ const chainId = await network.provider.send("qrl_chainId");
 const balance = await network.provider.send("qrl_getBalance", [from, "latest"]);
 ~~~
 
-Contract helpers use `hre.qrl`:
+Contract helpers use `kre.qrl`:
 
 ~~~js
 const Sample = await qrl.getContractFactory("Sample");
