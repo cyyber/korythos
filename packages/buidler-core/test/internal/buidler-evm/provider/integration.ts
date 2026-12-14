@@ -60,6 +60,22 @@ function createLocalProviderWithReverter(
 // payload ending in 0x2a.
 const REVERTER_RUNTIME = [0x60, 0x2a, 0x5f, 0x52, 0x60, 0x40, 0x5f, 0xfd];
 
+// Runtime: SSTORE(0, PREVRANDAO); MSTORE(0, PREVRANDAO); RETURN([0..64)).
+const PREVRANDAO_RUNTIME = [
+  0x44,
+  0x5f,
+  0x55,
+  0x44,
+  0x5f,
+  0x52,
+  0x60,
+  0x40,
+  0x5f,
+  0xf3,
+];
+
+const ZERO_WORD = `0x${"00".repeat(64)}`;
+
 // Runtime: MSTORE(0, 42); STATICCALL(gas, CONSOLE, args=[0..64), ret=[]); STOP.
 const CONSOLE_PROBE_RUNTIME = [
   0x60,
@@ -687,6 +703,37 @@ describe("Hardhat QRLVM provider", function () {
     assert.isDefined(caught);
     assert.include(caught.message, "panic code: 0x11");
     assert.include(caught.message, "arithmetic underflow or overflow");
+  });
+
+  it("answers PREVRANDAO with the prevRandao of the block", async () => {
+    const provider = createLocalProviderWithReverter();
+    const contractAddress = await deployRuntime(provider, PREVRANDAO_RUNTIME);
+    const call = { from: SENDER, to: contractAddress, gas: "0x186a0" };
+
+    // A call runs in the latest block.
+    const latestBlock = await provider.send("qrl_getBlockByNumber", [
+      "latest",
+      false,
+    ]);
+    assert.notEqual(latestBlock.prevRandao, ZERO_WORD);
+    assert.equal(
+      await provider.send("qrl_call", [call]),
+      latestBlock.prevRandao
+    );
+
+    // A transaction runs in the block that mines it.
+    const txHash = await provider.send("qrl_sendTransaction", [call]);
+    const receipt = await provider.send("qrl_getTransactionReceipt", [txHash]);
+    assert.equal(receipt.status, "0x1");
+    const minedBlock = await provider.send("qrl_getBlockByNumber", [
+      receipt.blockNumber,
+      false,
+    ]);
+    assert.notEqual(minedBlock.prevRandao, latestBlock.prevRandao);
+    assert.equal(
+      await provider.send("qrl_getStorageAt", [contractAddress, ZERO_WORD]),
+      minedBlock.prevRandao
+    );
   });
 
   it("serves the RPC compatibility surface with go-qrl shapes", async () => {

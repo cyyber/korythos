@@ -131,6 +131,7 @@ function createRuntime(): QrlNodeRuntime {
         gasLimit: bigint(0),
         baseFee: bigint(0),
         coinbase: "zero",
+        random: new Uint8Array(64),
         ...data.header,
       };
       this.transactions = data.transactions ?? [];

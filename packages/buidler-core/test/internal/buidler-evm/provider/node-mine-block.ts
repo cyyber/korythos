@@ -1,4 +1,5 @@
 import { assert } from "chai";
+import { keccak_512 } from "js-sha3";
 
 import {
   HardhatNode,
@@ -7,6 +8,8 @@ import {
 
 const bigint = (value: string | number): bigint =>
   (global as any).BigInt(value);
+const keccak512 = (bytes: Uint8Array): Uint8Array =>
+  new Uint8Array(keccak_512.arrayBuffer(bytes));
 
 describe("Hardhat QRL node empty block mining", function () {
   it("Mines an empty child block without changing the state root", async function () {
@@ -77,6 +80,19 @@ describe("Hardhat QRL node empty block mining", function () {
     assert.deepEqual(second.header.parentHash, first.hash());
   });
 
+  it("Derives the random of each block from the block before it", async function () {
+    const node = await HardhatNode.create(createRuntime());
+    const genesis = await node.getLatestBlock();
+
+    const first = await node.mineEmptyBlock();
+    const second = await node.mineEmptyBlock();
+
+    assert.deepEqual(genesis.header.random, new Uint8Array(64));
+    assert.deepEqual(first.header.random, keccak512(genesis.header.random));
+    assert.deepEqual(second.header.random, keccak512(first.header.random));
+    assert.notDeepEqual(second.header.random, first.header.random);
+  });
+
   it("Rejects a timestamp that is not newer than the latest block", async function () {
     const node = await HardhatNode.create(createRuntime(), {
       genesisHeader: { timestamp: bigint(10) },
@@ -125,6 +141,7 @@ function createRuntime(generatedRoots: any[][] = []): QrlNodeRuntime {
         gasLimit: bigint(0),
         baseFee: bigint(0),
         coinbase: "zero",
+        random: new Uint8Array(64),
         ...data.header,
       };
       this.transactions = data.transactions ?? [];

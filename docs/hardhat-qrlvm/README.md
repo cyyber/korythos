@@ -296,6 +296,10 @@ id and current account nonce before execution.
 Chain id validation is applied to HTTP networks with configured `chainId`.
 `hardhatqrlvm` exposes its configured chain id directly from the in-process provider.
 
+go-qrl takes the `prevRandao` of a block from the beacon chain. `hardhatqrlvm`
+has none, so every block derives its own from the block before it:
+`block.prevrandao` differs from block to block, and is the same in every run.
+
 ## Common errors
 
 If the QRL runtime cannot be loaded, Hardhat throws `BDLR123`. With installed

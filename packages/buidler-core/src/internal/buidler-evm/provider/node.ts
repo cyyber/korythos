@@ -1,4 +1,5 @@
 import EventEmitter from "events";
+import { keccak_512 } from "js-sha3";
 import { promisify } from "util";
 
 import { createQrlConsoleLogTraceListener } from "../stack-traces/consoleLogger";
@@ -168,6 +169,10 @@ export interface QrlTraceFrame {
   lastPc?: number;
   steps: Array<{ pc: number } | QrlTraceFrame>;
   children: QrlTraceFrame[];
+}
+
+interface QrlBlockEnvironment {
+  prevRandao: bigint;
 }
 
 interface GasEstimationExecutionContext {
@@ -390,6 +395,7 @@ export class HardhatNode extends EventEmitter {
     }
 
     const stateManager = stateBefore.shallowCopy();
+    const blockEnvironment = this._getBlockEnvironment(block.header.random);
     for (const transaction of block.transactions) {
       const indexed = await this.getIndexedTransactionByHash(
         transaction.hash()
@@ -415,6 +421,7 @@ export class HardhatNode extends EventEmitter {
           timestamp: block.header.timestamp,
           gasLimit: block.header.gasLimit,
           noBaseFee: this._context.noBaseFee ?? true,
+          ...blockEnvironment,
         },
       });
       if (isTarget) {
@@ -555,6 +562,7 @@ export class HardhatNode extends EventEmitter {
           this._calculateNextBlockTimestamp(latestBlock),
         gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
         noBaseFee: this._context.noBaseFee ?? true,
+        ...this._getNextBlockEnvironment(latestBlock),
       },
     });
     if (execution.runTxResult !== undefined) {
@@ -940,6 +948,7 @@ export class HardhatNode extends EventEmitter {
           this._calculateNextBlockTimestamp(latestBlock),
         gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
         noBaseFee: this._context.noBaseFee ?? true,
+        ...this._getNextBlockEnvironment(latestBlock),
       },
     };
     const upperTransaction = this._copyTransactionWithGasLimit(
@@ -1195,6 +1204,7 @@ export class HardhatNode extends EventEmitter {
           options.coinbase ??
           this._context.coinbase ??
           latestBlock.header.coinbase,
+        random: this._calculateNextBlockRandom(latestBlock),
         transactionsRoot,
         receiptsRoot,
         stateRoot,
@@ -1259,6 +1269,9 @@ export class HardhatNode extends EventEmitter {
           chainId: this._context.chainId ?? (global as any).BigInt(1),
           baseFee: this._context.baseFee ?? latestBlock.header.baseFee,
           gasPrice: call.gasPrice,
+          ...(usePendingState
+            ? this._getNextBlockEnvironment(latestBlock)
+            : this._getBlockEnvironment(latestBlock.header.random)),
         },
       });
     } finally {
@@ -1443,6 +1456,7 @@ export class HardhatNode extends EventEmitter {
         gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
         baseFee: this._context.baseFee ?? latestBlock.header.baseFee,
         coinbase: this._context.coinbase ?? latestBlock.header.coinbase,
+        random: this._calculateNextBlockRandom(latestBlock),
         transactionsRoot,
         receiptsRoot,
         stateRoot,
@@ -1575,6 +1589,7 @@ export class HardhatNode extends EventEmitter {
           timestamp,
           gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
           noBaseFee: this._context.noBaseFee ?? true,
+          ...this._getNextBlockEnvironment(latestBlock),
         },
       });
     } catch (error) {
@@ -1634,6 +1649,7 @@ export class HardhatNode extends EventEmitter {
           timestamp,
           gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
           noBaseFee: this._context.noBaseFee ?? true,
+          ...this._getNextBlockEnvironment(latestBlock),
         },
       });
       const receipt = this._runtime.vmQrl.createReceiptFromRunTxResult({
@@ -1659,6 +1675,7 @@ export class HardhatNode extends EventEmitter {
           gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
           baseFee: this._context.baseFee ?? latestBlock.header.baseFee,
           coinbase: this._context.coinbase ?? latestBlock.header.coinbase,
+          random: this._calculateNextBlockRandom(latestBlock),
           transactionsRoot,
           receiptsRoot,
           stateRoot,
@@ -1773,6 +1790,28 @@ export class HardhatNode extends EventEmitter {
     }
 
     return timestamp;
+  }
+
+  /**
+   * The `random` of the header of the block after `parent`, which is what
+   * PREVRANDAO pushes in that block. go-qrl takes it from the beacon chain.
+   * The local network has none, so every block derives its own from the block
+   * before it: it differs from block to block, and is the same in every run.
+   */
+  private _calculateNextBlockRandom(parent: Block): Uint8Array {
+    return new Uint8Array(keccak_512.arrayBuffer(parent.header.random));
+  }
+
+  /** What PREVRANDAO answers with in a block: the `random` of its header. */
+  private _getBlockEnvironment(random: Uint8Array): QrlBlockEnvironment {
+    return { prevRandao: (global as any).BigInt(bufferToRpcData(random)) };
+  }
+
+  /** The block environment of the block that is mined next. */
+  private _getNextBlockEnvironment(latestBlock: Block): QrlBlockEnvironment {
+    return this._getBlockEnvironment(
+      this._calculateNextBlockRandom(latestBlock)
+    );
   }
 
   private _consumeTimeControls(explicitTimestamp?: bigint): void {

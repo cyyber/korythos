@@ -1,4 +1,5 @@
 import { assert } from "chai";
+import { keccak_512 } from "js-sha3";
 
 import {
   CallParams,
@@ -8,6 +9,10 @@ import {
 
 const bigint = (value: string | number): bigint =>
   (global as any).BigInt(value);
+const keccak512 = (bytes: Uint8Array): Uint8Array =>
+  new Uint8Array(keccak_512.arrayBuffer(bytes));
+const bytesToBigInt = (bytes: Uint8Array): bigint =>
+  bigint(`0x${Buffer.from(bytes).toString("hex")}`);
 
 describe("Hardhat QRL node calls", function () {
   it("Runs a call in the latest block context and reverts its state changes", async function () {
@@ -69,6 +74,26 @@ describe("Hardhat QRL node calls", function () {
     assert.strictEqual(usedStateManager, pendingStateManager);
     assert.equal(receivedCall.context.blockNumber, bigint(1));
     assert.equal(receivedCall.context.timestamp, bigint(100));
+  });
+
+  it("Runs a call with the random of the block it runs in", async function () {
+    const contexts: any[] = [];
+    const runtime = createRuntime(async (call) => {
+      contexts.push(call.context);
+      return executionResult(1);
+    });
+    const node = await HardhatNode.create(runtime);
+    const genesis = await node.getLatestBlock();
+
+    await node.runCall(callParams());
+    await node.runCall(callParams(), { usePendingState: true });
+
+    // The latest block is the genesis block, the pending one comes after it.
+    assert.equal(contexts[0].prevRandao, bigint(0));
+    assert.equal(
+      contexts[1].prevRandao,
+      bytesToBigInt(keccak512(genesis.header.random))
+    );
   });
 
   it("Returns call failures without preserving their state changes", async function () {
@@ -198,6 +223,7 @@ function createRuntime(
         timestamp: bigint(0),
         gasLimit: bigint(0),
         baseFee: bigint(0),
+        random: new Uint8Array(64),
         ...data.header,
       };
     }

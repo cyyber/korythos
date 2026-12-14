@@ -1,4 +1,5 @@
 import { assert } from "chai";
+import { keccak_512 } from "js-sha3";
 import sinon from "sinon";
 
 import { QRL_FILTER_DEADLINE_MS } from "../../../../src/internal/buidler-evm/provider/filter";
@@ -10,6 +11,10 @@ import {
 
 const bigint = (value: string | number): bigint =>
   (global as any).BigInt(value);
+const keccak512 = (bytes: Uint8Array): Uint8Array =>
+  new Uint8Array(keccak_512.arrayBuffer(bytes));
+const bytesToBigInt = (bytes: Uint8Array): bigint =>
+  bigint(`0x${Buffer.from(bytes).toString("hex")}`);
 
 describe("Hardhat QRL node transactions", function () {
   it("Executes a transaction and stores its state, receipt, and block", async function () {
@@ -105,6 +110,58 @@ describe("Hardhat QRL node transactions", function () {
 
     assert.equal(overridden.block.header.timestamp, bigint(500));
     assert.equal(following.block.header.timestamp, bigint(501));
+  });
+
+  it("Runs a transaction with the random of the block that mines it", async function () {
+    const contexts: any[] = [];
+    const runtime = createRuntime(async (options) => {
+      contexts.push(options.context);
+      return runTxResult();
+    });
+    const node = await HardhatNode.create(runtime, {
+      accounts: [{ address: "sender" }],
+    });
+    const genesis = await node.getLatestBlock();
+
+    const first = await node.runTransactionInNewBlock(pendingTx(30), "sender");
+    const second = await node.runTransactionInNewBlock(pendingTx(31), "sender");
+
+    assert.deepEqual(
+      first.block.header.random,
+      keccak512(genesis.header.random)
+    );
+    assert.deepEqual(
+      second.block.header.random,
+      keccak512(first.block.header.random)
+    );
+    assert.equal(
+      contexts[0].prevRandao,
+      bytesToBigInt(first.block.header.random)
+    );
+    assert.equal(
+      contexts[1].prevRandao,
+      bytesToBigInt(second.block.header.random)
+    );
+  });
+
+  it("Runs pending transactions with the random of the block that mines them", async function () {
+    const contexts: any[] = [];
+    const runtime = createRuntime(async (options) => {
+      contexts.push(options.context);
+      return { ...runTxResult(), gasUsed: options.tx.gasUsed };
+    });
+    const node = await HardhatNode.create(runtime, {
+      automine: false,
+      accounts: [{ address: "sender" }],
+    });
+
+    await node.runTransaction(pendingTx(30), "sender");
+    await node.runTransaction(pendingTx(31), "sender");
+    const block = await node.mineBlock();
+
+    assert.lengthOf(contexts, 2);
+    assert.equal(contexts[0].prevRandao, bytesToBigInt(block.header.random));
+    assert.equal(contexts[1].prevRandao, bytesToBigInt(block.header.random));
   });
 
   it("Removes the block and reverts state when final commit fails", async function () {
@@ -715,6 +772,29 @@ describe("Hardhat QRL node transactions", function () {
     assert.equal(await node.getAccountBalance("flag"), bigint(112));
   });
 
+  it("Replays a mined transaction with the random of its block", async function () {
+    const contexts: any[] = [];
+    const runtime = createRuntime(async (options) => {
+      contexts.push(options.context);
+      return { ...runTxResult(), txHash: options.tx.hash() };
+    });
+    const node = await HardhatNode.create(runtime, {
+      accounts: [{ address: "sender" }],
+    });
+    const target = pendingTx(30);
+    const mined = await node.runTransactionInNewBlock(target, "sender");
+    await node.runTransactionInNewBlock(pendingTx(31), "sender");
+    contexts.splice(0);
+
+    await node.replayTransaction(target.hash(), {});
+
+    assert.lengthOf(contexts, 1);
+    assert.equal(
+      contexts[0].prevRandao,
+      bytesToBigInt(mined.block.header.random)
+    );
+  });
+
   it("Builds failed transaction frames and counts collector failures", async function () {
     const runtime = createRuntime(async (options, stateManager) => {
       await stateManager.setBalance("flag", bigint(1));
@@ -1078,6 +1158,7 @@ function createRuntime(
         timestamp: bigint(0),
         gasLimit: bigint(0),
         baseFee: bigint(0),
+        random: new Uint8Array(64),
         ...data.header,
       };
       this.transactions = data.transactions ?? [];
