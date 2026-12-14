@@ -73,7 +73,7 @@ describe("qrljs runtime resolver", function () {
     const checkout = path.join(this.tmpDir, "corrupted-checkout");
     for (const [name, exportExpr] of [
       ["block", "undefined"],
-      ["evm", "{}"],
+      ["qrvm", "{}"],
       ["statemanager", "{}"],
       ["tx", "{}"],
       ["util", "{}"],
@@ -90,7 +90,7 @@ describe("qrljs runtime resolver", function () {
     expectHardhatError(
       () => loadQrlJsRuntime("hardhatqrlvm", checkout),
       ERRORS.NETWORK.QRLJS_MONOREPO_UNAVAILABLE,
-      /does not export qrl\.QRLBlock/
+      /does not export qrl\.Block/
     );
   });
 
@@ -101,12 +101,12 @@ describe("qrljs runtime resolver", function () {
 
     const runtime = loadQrlJsRuntime("hardhatqrlvm");
     assert.equal(runtime.source.kind, "override");
-    assert.isDefined(runtime.blockQrl.QRLBlock);
-    assert.isDefined(runtime.evmQrl.QRLEVM);
-    assert.isDefined(runtime.stateQrl.QRLStateManager);
-    assert.isDefined(runtime.txQrl.QRLDynamicFeeTransaction);
-    assert.isDefined(runtime.utilQrl.QRLAddress);
-    assert.isDefined(runtime.vmQrl.QRLVM);
+    assert.isDefined(runtime.blockQrl.Block);
+    assert.isDefined(runtime.qrvmQrl.QRVM);
+    assert.isDefined(runtime.stateQrl.StateManager);
+    assert.isDefined(runtime.txQrl.DynamicFeeTransaction);
+    assert.isDefined(runtime.utilQrl.Address);
+    assert.isDefined(runtime.vmQrl.VM);
   });
 
   it("serves tx from the same source as a config-path resolution", function () {
@@ -135,14 +135,14 @@ describe("qrljs runtime resolver", function () {
     delete process.env[envVar];
     const runtime = loadQrlJsRuntime("hardhatqrlvm");
     assert.equal(runtime.source.kind, "bundled");
-    assert.isDefined(runtime.blockQrl.QRLBlock);
-    assert.isDefined(runtime.evmQrl.QRLEVM);
-    assert.isDefined(runtime.stateQrl.QRLStateManager);
-    assert.isDefined(runtime.utilQrl.QRLAddress);
-    assert.isDefined(runtime.vmQrl.QRLVM);
+    assert.isDefined(runtime.blockQrl.Block);
+    assert.isDefined(runtime.qrvmQrl.QRVM);
+    assert.isDefined(runtime.stateQrl.StateManager);
+    assert.isDefined(runtime.utilQrl.Address);
+    assert.isDefined(runtime.vmQrl.VM);
 
     const txQrl = loadQrlJsTxRuntime();
-    assert.isDefined(txQrl.QRLDynamicFeeTransaction);
+    assert.isDefined(txQrl.DynamicFeeTransaction);
 
     const manifest = readBundledRuntimeManifest();
     assert.isDefined(manifest);

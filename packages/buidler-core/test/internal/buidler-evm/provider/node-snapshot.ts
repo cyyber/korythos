@@ -44,7 +44,7 @@ describe("Hardhat QRL node snapshots", function () {
       internalNode._stateManager
     );
     assert.strictEqual(
-      internalNode._vm.evm.stateManager,
+      internalNode._vm.qrvm.stateManager,
       internalNode._stateManager
     );
   });
@@ -129,7 +129,7 @@ function runTxResult(): any {
 function createRuntime(
   runTx: (options: any, stateManager: StateManager) => Promise<any>
 ): QrlNodeRuntime {
-  class EVM {
+  class QRVM {
     public constructor(public readonly options: any) {}
 
     public get stateManager(): StateManager {
@@ -139,11 +139,11 @@ function createRuntime(
 
   class VM {
     public readonly stateManager: StateManager;
-    public readonly evm: EVM;
+    public readonly qrvm: QRVM;
 
     public constructor(public readonly options: any) {
       this.stateManager = options.stateManager;
-      this.evm = options.evm;
+      this.qrvm = options.qrvm;
     }
 
     public async runTx(options: any): Promise<any> {
@@ -187,16 +187,16 @@ function createRuntime(
   }
 
   return {
-    stateQrl: { QRLStateManager: StateManager },
-    evmQrl: { QRLEVM: EVM },
+    stateQrl: { StateManager },
+    qrvmQrl: { QRVM },
     vmQrl: {
-      QRLVM: VM,
-      createQRLReceiptFromRunTxResult: (options: any) => new Receipt(options),
+      VM,
+      createReceiptFromRunTxResult: (options: any) => new Receipt(options),
     },
     blockQrl: {
-      QRLBlock: Block,
-      genQRLTransactionsRoot: async () => new Uint8Array(64).fill(20),
-      genQRLReceiptsRoot: async () => new Uint8Array(64).fill(21),
+      Block,
+      genTransactionsRoot: async () => new Uint8Array(64).fill(20),
+      genReceiptsRoot: async () => new Uint8Array(64).fill(21),
     },
   };
 }

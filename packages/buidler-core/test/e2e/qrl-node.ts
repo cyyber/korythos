@@ -69,7 +69,7 @@ function signedRawTransfer(qrlJsMonorepoPath: string): string {
     Uint8Array.from(Buffer.from(NODE_ACCOUNT_SEED.slice(2), "hex"))
   );
   const descriptor = wallet.descriptor.toBytes();
-  const unsigned = new txQrl.QRLDynamicFeeTransaction({
+  const unsigned = new txQrl.DynamicFeeTransaction({
     chainId: (global as any).BigInt(1337),
     nonce: (global as any).BigInt(0),
     gasTipCap: (global as any).BigInt(0),
@@ -81,7 +81,7 @@ function signedRawTransfer(qrlJsMonorepoPath: string): string {
     descriptor,
     extraParams: new Uint8Array(),
   });
-  const signed = new txQrl.QRLDynamicFeeTransaction({
+  const signed = new txQrl.DynamicFeeTransaction({
     chainId: unsigned.chainId,
     nonce: unsigned.nonce,
     gasTipCap: unsigned.gasTipCap,

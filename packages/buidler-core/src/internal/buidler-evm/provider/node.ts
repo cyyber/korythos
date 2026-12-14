@@ -28,24 +28,22 @@ import {
 
 export interface QrlNodeRuntime {
   blockQrl: {
-    QRLBlock: new (data?: any) => Block;
-    genQRLTransactionsRoot: (
-      transactions: readonly any[]
-    ) => Promise<Uint8Array>;
-    genQRLReceiptsRoot: (receipts: readonly any[]) => Promise<Uint8Array>;
+    Block: new (data?: any) => Block;
+    genTransactionsRoot: (transactions: readonly any[]) => Promise<Uint8Array>;
+    genReceiptsRoot: (receipts: readonly any[]) => Promise<Uint8Array>;
   };
-  evmQrl: {
-    QRLEVM: new (options?: any) => any;
+  qrvmQrl: {
+    QRVM: new (options?: any) => any;
   };
   stateQrl: {
-    QRLStateManager: new (options?: any) => any;
+    StateManager: new (options?: any) => any;
   };
   txQrl?: {
-    QRLDynamicFeeTransaction: new (data?: any) => any;
+    DynamicFeeTransaction: new (data?: any) => any;
   };
   vmQrl: {
-    QRLVM: new (options?: any) => any;
-    createQRLReceiptFromRunTxResult: (options: any) => any;
+    VM: new (options?: any) => any;
+    createReceiptFromRunTxResult: (options: any) => any;
     createFrameCollector?: (
       root: QrlTraceFrame
     ) => {
@@ -58,7 +56,7 @@ export interface QrlNodeRuntime {
       listener: any;
       finish: (rootExecutionGas?: any) => any[];
     };
-    qrlOpcodeName?: (opcode: number) => string;
+    opcodeName?: (opcode: number) => string;
   };
 }
 
@@ -218,23 +216,23 @@ export class HardhatNode extends EventEmitter {
       };
     }
 
-    const stateManager = new runtime.stateQrl.QRLStateManager({
+    const stateManager = new runtime.stateQrl.StateManager({
       genesis,
     });
-    const evm = new runtime.evmQrl.QRLEVM({
+    const qrvm = new runtime.qrvmQrl.QRVM({
       stateManager,
       allowUnlimitedContractSize: options.allowUnlimitedContractSize,
       traceListener: createQrlConsoleLogTraceListener(
         options.consoleLogListener
       ),
     });
-    const vm = new runtime.vmQrl.QRLVM({
+    const vm = new runtime.vmQrl.VM({
       stateManager,
-      evm,
+      qrvm,
       context: options.context,
     });
     const blockchain = new Blockchain();
-    const genesisBlock = new runtime.blockQrl.QRLBlock({
+    const genesisBlock = new runtime.blockQrl.Block({
       header: {
         ...options.genesisHeader,
         number: (global as any).BigInt(0),
@@ -583,7 +581,7 @@ export class HardhatNode extends EventEmitter {
   ): Promise<any> {
     const createRawStructLogCollector = this._runtime.vmQrl
       .createRawStructLogCollector;
-    const opcodeName = this._runtime.vmQrl.qrlOpcodeName;
+    const opcodeName = this._runtime.vmQrl.opcodeName;
     if (createRawStructLogCollector === undefined || opcodeName === undefined) {
       throw new InvalidInputError("QRL struct log collector is unavailable");
     }
@@ -613,7 +611,7 @@ export class HardhatNode extends EventEmitter {
   ): Promise<any> {
     const createRawStructLogCollector = this._runtime.vmQrl
       .createRawStructLogCollector;
-    const opcodeName = this._runtime.vmQrl.qrlOpcodeName;
+    const opcodeName = this._runtime.vmQrl.opcodeName;
     if (createRawStructLogCollector === undefined || opcodeName === undefined) {
       throw new InvalidInputError("QRL struct log collector is unavailable");
     }
@@ -1175,14 +1173,12 @@ export class HardhatNode extends EventEmitter {
 
     const transactions: any[] = [];
     const receipts: any[] = [];
-    const transactionsRoot = await this._runtime.blockQrl.genQRLTransactionsRoot(
+    const transactionsRoot = await this._runtime.blockQrl.genTransactionsRoot(
       transactions
     );
-    const receiptsRoot = await this._runtime.blockQrl.genQRLReceiptsRoot(
-      receipts
-    );
+    const receiptsRoot = await this._runtime.blockQrl.genReceiptsRoot(receipts);
     const stateRoot = await this._stateManager.getStateRoot();
-    const block = new this._runtime.blockQrl.QRLBlock({
+    const block = new this._runtime.blockQrl.Block({
       header: {
         parentHash: latestBlock.hash(),
         number: latestBlockNumber + one,
@@ -1241,7 +1237,7 @@ export class HardhatNode extends EventEmitter {
         await stateManager.addBalance(call.to, call.value);
       }
 
-      return await vm.evm.runCall({
+      return await vm.qrvm.runCall({
         to: call.to,
         caller: call.from,
         origin: call.from,
@@ -1389,7 +1385,7 @@ export class HardhatNode extends EventEmitter {
     transaction: any,
     gasLimit: bigint
   ): any {
-    const Transaction = this._runtime.txQrl?.QRLDynamicFeeTransaction;
+    const Transaction = this._runtime.txQrl?.DynamicFeeTransaction;
     if (Transaction === undefined) {
       throw new InvalidInputError(
         "QRL transaction constructor is unavailable for gas estimation"
@@ -1427,21 +1423,19 @@ export class HardhatNode extends EventEmitter {
     );
     const receipts = this._pendingTransactions.map((entry, index) => {
       cumulativeGasUsed += entry.runTxResult.gasUsed;
-      return this._runtime.vmQrl.createQRLReceiptFromRunTxResult({
+      return this._runtime.vmQrl.createReceiptFromRunTxResult({
         result: entry.runTxResult,
         blockNumber,
         transactionIndex: index,
         cumulativeGasUsed,
       });
     });
-    const transactionsRoot = await this._runtime.blockQrl.genQRLTransactionsRoot(
+    const transactionsRoot = await this._runtime.blockQrl.genTransactionsRoot(
       transactions
     );
-    const receiptsRoot = await this._runtime.blockQrl.genQRLReceiptsRoot(
-      receipts
-    );
+    const receiptsRoot = await this._runtime.blockQrl.genReceiptsRoot(receipts);
     const stateRoot = await stateManager.getStateRoot();
-    const draftBlock = new this._runtime.blockQrl.QRLBlock({
+    const draftBlock = new this._runtime.blockQrl.Block({
       header: {
         parentHash: latestBlock.hash(),
         number: blockNumber,
@@ -1470,7 +1464,7 @@ export class HardhatNode extends EventEmitter {
       return includedReceipt;
     });
 
-    return new this._runtime.blockQrl.QRLBlock({
+    return new this._runtime.blockQrl.Block({
       header: draftBlock.header,
       transactions,
       receipts: includedReceipts,
@@ -1642,7 +1636,7 @@ export class HardhatNode extends EventEmitter {
           noBaseFee: this._context.noBaseFee ?? true,
         },
       });
-      const receipt = this._runtime.vmQrl.createQRLReceiptFromRunTxResult({
+      const receipt = this._runtime.vmQrl.createReceiptFromRunTxResult({
         result: runTxResult,
         blockNumber,
         transactionIndex: 0,
@@ -1650,14 +1644,14 @@ export class HardhatNode extends EventEmitter {
       });
       const transactions = [transaction];
       const receipts = [receipt];
-      const transactionsRoot = await this._runtime.blockQrl.genQRLTransactionsRoot(
+      const transactionsRoot = await this._runtime.blockQrl.genTransactionsRoot(
         transactions
       );
-      const receiptsRoot = await this._runtime.blockQrl.genQRLReceiptsRoot(
+      const receiptsRoot = await this._runtime.blockQrl.genReceiptsRoot(
         receipts
       );
       const stateRoot = await this._stateManager.getStateRoot();
-      const draftBlock = new this._runtime.blockQrl.QRLBlock({
+      const draftBlock = new this._runtime.blockQrl.Block({
         header: {
           parentHash: latestBlock.hash(),
           number: blockNumber,
@@ -1679,7 +1673,7 @@ export class HardhatNode extends EventEmitter {
         cumulativeGasUsed: receipt.cumulativeGasUsed,
         logIndexStart: 0,
       });
-      const block = new this._runtime.blockQrl.QRLBlock({
+      const block = new this._runtime.blockQrl.Block({
         header: draftBlock.header,
         transactions,
         receipts: [includedReceipt],
@@ -1723,7 +1717,7 @@ export class HardhatNode extends EventEmitter {
     const consoleTraceListener = emitConsoleLogs
       ? createQrlConsoleLogTraceListener(this._consoleLogListener)
       : undefined;
-    const evm = new this._runtime.evmQrl.QRLEVM({
+    const qrvm = new this._runtime.qrvmQrl.QRVM({
       stateManager,
       allowUnlimitedContractSize: this._allowUnlimitedContractSize,
       traceListener: combineQrlTraceListeners(
@@ -1731,9 +1725,9 @@ export class HardhatNode extends EventEmitter {
         traceListener
       ),
     });
-    return new this._runtime.vmQrl.QRLVM({
+    return new this._runtime.vmQrl.VM({
       stateManager,
-      evm,
+      qrvm,
       context: this._context,
     });
   }

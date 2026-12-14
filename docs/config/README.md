@@ -161,7 +161,7 @@ reverting transactions/calls throw with the decoded reason; see the
 [hardhatqrlvm guide](../hardhat-qrlvm/README.md) for details.
 
 `allowUnlimitedContractSize` skips the deployed-code size limit
-(`QRL_MAX_CODE_SIZE`), e.g. for coverage-instrumented contracts. Local testing
+(`MAX_CODE_SIZE`), e.g. for coverage-instrumented contracts. Local testing
 only — real networks always enforce the limit.
 
 `stackTraces` (default `true`) appends Hyperion stack traces to failed

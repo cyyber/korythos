@@ -279,7 +279,7 @@ export class HardhatQrlvmProvider extends EventEmitter implements IQrlProvider {
     const config = this._config;
     const {
       blockQrl,
-      evmQrl,
+      qrvmQrl,
       stateQrl,
       txQrl,
       utilQrl,
@@ -301,7 +301,7 @@ export class HardhatQrlvmProvider extends EventEmitter implements IQrlProvider {
         ? undefined
         : parseInitialDate(config.initialDate);
     const accounts = this._accountConfigs.map((account) => ({
-      address: utilQrl.QRLAddress.fromString(account.address),
+      address: utilQrl.Address.fromString(account.address),
       balance: parseLocalAccountBalance(account.balance),
       nonce:
         account.nonce === undefined
@@ -330,7 +330,7 @@ export class HardhatQrlvmProvider extends EventEmitter implements IQrlProvider {
               : printQrlConsoleLog(data);
 
     const node = await HardhatNode.create(
-      { blockQrl, evmQrl, stateQrl, txQrl, vmQrl },
+      { blockQrl, qrvmQrl, stateQrl, txQrl, vmQrl },
       {
         accounts,
         automine: config.automine ?? true,
@@ -347,16 +347,15 @@ export class HardhatQrlvmProvider extends EventEmitter implements IQrlProvider {
 
     const qrlModuleConfig = {
       chainId: toRuntimeBigInt(this._chainId),
-      addressFromBytes: (value: Uint8Array) =>
-        utilQrl.QRLAddress.fromBytes(value),
+      addressFromBytes: (value: Uint8Array) => utilQrl.Address.fromBytes(value),
       defaultGasLimit: toRuntimeBigInt(this._blockGasLimit),
       noBaseFee: true,
       createTransaction: (data: Record<string, any>) =>
-        new txQrl.QRLDynamicFeeTransaction(data),
+        new txQrl.DynamicFeeTransaction(data),
       transactionFromSerialized: (data: Uint8Array) =>
-        txQrl.QRLDynamicFeeTransaction.fromSerialized(data),
+        txQrl.DynamicFeeTransaction.fromSerialized(data),
       effectiveGasPrice: (transaction: any, executionContext: any) =>
-        vmQrl.effectiveQrlGasPrice(transaction, executionContext),
+        vmQrl.effectiveGasPrice(transaction, executionContext),
     };
     this._qrlModule = new QrlModule(
       qrlModuleConfig,
@@ -370,8 +369,7 @@ export class HardhatQrlvmProvider extends EventEmitter implements IQrlProvider {
     this._netModule = new NetModule(toRuntimeBigInt(this._chainId));
     this._web3Module = new Web3Module();
     this._evmModule = new EvmModule(node, {
-      addressFromBytes: (value: Uint8Array) =>
-        utilQrl.QRLAddress.fromBytes(value),
+      addressFromBytes: (value: Uint8Array) => utilQrl.Address.fromBytes(value),
     });
     this._buidlerModule = new BuidlerModule(node);
 
@@ -584,7 +582,7 @@ function createRawTransactionSigner(utilQrl: any, chainId: number): any {
         descriptorFromBytes(tx.descriptor)
       ),
     sender: (tx: any) =>
-      utilQrl.QRLAddress.fromBytes(
+      utilQrl.Address.fromBytes(
         Uint8Array.from(
           addressFromPublicKeyAndDescriptor(
             tx.publicKey,
@@ -698,7 +696,7 @@ function normalizeLocalAccountAddress(
   utilQrl: any,
   account: HardhatQrlvmAccountConfig
 ): string {
-  return utilQrl.QRLAddress.fromString(account.address).toString();
+  return utilQrl.Address.fromString(account.address).toString();
 }
 
 function parseLocalAccountBalance(balance: string | number | undefined): any {

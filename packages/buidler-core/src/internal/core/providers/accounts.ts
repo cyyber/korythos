@@ -255,7 +255,7 @@ function createQrlJsDynamicFeeTransaction(
     return undefined;
   }
 
-  return new txQrl.QRLDynamicFeeTransaction({
+  return new txQrl.DynamicFeeTransaction({
     chainId: toBigInt(tx.chainId ?? chainId),
     nonce: toBigInt(tx.nonce),
     gasLimit: toBigInt(tx.gasLimit ?? tx.gas),

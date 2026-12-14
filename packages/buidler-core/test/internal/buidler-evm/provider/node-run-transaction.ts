@@ -398,10 +398,10 @@ describe("Hardhat QRL node transactions", function () {
   it("Estimates gas without changing state or consuming time controls", async function () {
     const executionOptions: any[] = [];
     let consoleLogs = 0;
-    const runtime = createRuntime(async (options, stateManager, evm) => {
+    const runtime = createRuntime(async (options, stateManager, qrvm) => {
       executionOptions.push(options);
       await stateManager.setBalance("receiver", options.tx.gasLimit);
-      evm.options.traceListener?.enterFrame({
+      qrvm.options.traceListener?.enterFrame({
         kind: "staticcall",
         target: { toString: () => `Q${"0".repeat(128)}` },
         input: new Uint8Array([1]),
@@ -667,16 +667,16 @@ describe("Hardhat QRL node transactions", function () {
       traced: boolean;
     }> = [];
     const traceListener = { step: sinon.spy() };
-    const runtime = createRuntime(async (options, stateManager, evm) => {
+    const runtime = createRuntime(async (options, stateManager, qrvm) => {
       const balanceBefore = await stateManager.getBalance("flag");
-      const traced = evm.options.traceListener === traceListener;
+      const traced = qrvm.options.traceListener === traceListener;
       const transactionValue: bigint = options.tx.value;
       executions.push({
         hashByte: options.tx.hash()[0],
         balanceBefore,
         traced,
       });
-      evm.options.traceListener?.step({ hash: options.tx.hash() });
+      qrvm.options.traceListener?.step({ hash: options.tx.hash() });
       await stateManager.setBalance("flag", balanceBefore + transactionValue);
       return {
         ...runTxResult(),
@@ -1014,7 +1014,7 @@ function runTxResult(): any {
 }
 
 function createRuntime(
-  runTx: (options: any, stateManager: StateManager, evm: any) => Promise<any>,
+  runTx: (options: any, stateManager: StateManager, qrvm: any) => Promise<any>,
   failCommit = false
 ): QrlNodeRuntime {
   class TestStateManager extends StateManager {
@@ -1023,21 +1023,21 @@ function createRuntime(
     }
   }
 
-  class EVM {
+  class QRVM {
     public constructor(public readonly options: any) {}
   }
 
   class VM {
     public readonly stateManager: any;
-    public readonly evm: any;
+    public readonly qrvm: any;
 
     public constructor(public readonly options: any) {
       this.stateManager = options.stateManager;
-      this.evm = options.evm;
+      this.qrvm = options.qrvm;
     }
 
     public async runTx(options: any): Promise<any> {
-      return runTx(options, this.stateManager, this.evm);
+      return runTx(options, this.stateManager, this.qrvm);
     }
   }
 
@@ -1090,17 +1090,17 @@ function createRuntime(
   }
 
   return {
-    stateQrl: { QRLStateManager: TestStateManager },
-    txQrl: { QRLDynamicFeeTransaction: TestTransaction },
-    evmQrl: { QRLEVM: EVM },
+    stateQrl: { StateManager: TestStateManager },
+    txQrl: { DynamicFeeTransaction: TestTransaction },
+    qrvmQrl: { QRVM },
     vmQrl: {
-      QRLVM: VM,
-      createQRLReceiptFromRunTxResult: (options: any) => new Receipt(options),
+      VM,
+      createReceiptFromRunTxResult: (options: any) => new Receipt(options),
     },
     blockQrl: {
-      QRLBlock: Block,
-      genQRLTransactionsRoot: async () => new Uint8Array(64).fill(20),
-      genQRLReceiptsRoot: async () => new Uint8Array(64).fill(21),
+      Block,
+      genTransactionsRoot: async () => new Uint8Array(64).fill(20),
+      genReceiptsRoot: async () => new Uint8Array(64).fill(21),
     },
   };
 }

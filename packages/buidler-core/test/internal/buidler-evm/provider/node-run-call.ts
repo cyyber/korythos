@@ -171,7 +171,7 @@ function createRuntime(
 ): QrlNodeRuntime {
   class TestStateManager extends StateManager {}
 
-  class EVM {
+  class QRVM {
     public constructor(public readonly options: any) {}
 
     public async runCall(call: any): Promise<any> {
@@ -181,11 +181,11 @@ function createRuntime(
 
   class VM {
     public readonly stateManager: any;
-    public readonly evm: any;
+    public readonly qrvm: any;
 
     public constructor(public readonly options: any) {
       this.stateManager = options.stateManager;
-      this.evm = options.evm;
+      this.qrvm = options.qrvm;
     }
   }
 
@@ -208,11 +208,11 @@ function createRuntime(
   }
 
   return {
-    stateQrl: { QRLStateManager: TestStateManager },
-    evmQrl: { QRLEVM: EVM },
+    stateQrl: { StateManager: TestStateManager },
+    qrvmQrl: { QRVM },
     vmQrl: {
-      QRLVM: VM,
-      createQRLReceiptFromRunTxResult: (options: any) => options,
+      VM,
+      createReceiptFromRunTxResult: (options: any) => options,
       createFrameCollector: (root: any) => ({
         root,
         listener: { type: "frame" },
@@ -221,12 +221,12 @@ function createRuntime(
         listener: { type: "struct" },
         finish: () => [],
       }),
-      qrlOpcodeName: (opcode: number) => `OP_${opcode}`,
+      opcodeName: (opcode: number) => `OP_${opcode}`,
     },
     blockQrl: {
-      QRLBlock: Block,
-      genQRLTransactionsRoot: async () => new Uint8Array(64),
-      genQRLReceiptsRoot: async () => new Uint8Array(64),
+      Block,
+      genTransactionsRoot: async () => new Uint8Array(64),
+      genReceiptsRoot: async () => new Uint8Array(64),
     },
   };
 }

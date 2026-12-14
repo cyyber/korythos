@@ -11,7 +11,7 @@ const bigint = (value: string | number): bigint =>
   (global as any).BigInt(value);
 
 describe("Hardhat QRL node", function () {
-  it("Owns one shared state manager, EVM, and VM", async function () {
+  it("Owns one shared state manager, QRVM, and VM", async function () {
     const runtime = createRuntime();
     const context = { chainId: bigint(1), coinbase: "configured-coinbase" };
     let consoleLogCount = 0;
@@ -25,25 +25,25 @@ describe("Hardhat QRL node", function () {
     assert.instanceOf(node, EventEmitter);
     const internalNode = node as any;
     assert.strictEqual(
-      internalNode._vm.evm.options.stateManager,
+      internalNode._vm.qrvm.options.stateManager,
       internalNode._stateManager
     );
     assert.strictEqual(
       internalNode._vm.options.stateManager,
       internalNode._stateManager
     );
-    assert.strictEqual(internalNode._vm.options.evm, internalNode._vm.evm);
+    assert.strictEqual(internalNode._vm.options.qrvm, internalNode._vm.qrvm);
     assert.strictEqual(internalNode._vm.options.context, context);
-    assert.isUndefined(internalNode._vm.evm.options.consoleLogListener);
-    assert.isDefined(internalNode._vm.evm.options.traceListener);
-    internalNode._vm.evm.options.traceListener.enterFrame({
+    assert.isUndefined(internalNode._vm.qrvm.options.consoleLogListener);
+    assert.isDefined(internalNode._vm.qrvm.options.traceListener);
+    internalNode._vm.qrvm.options.traceListener.enterFrame({
       kind: "staticcall",
       target: { toString: () => QRL_CONSOLE_LOG_ADDRESS },
       input: new Uint8Array([1]),
       value: bigint(0),
     });
     assert.equal(consoleLogCount, 1);
-    assert.isTrue(internalNode._vm.evm.options.allowUnlimitedContractSize);
+    assert.isTrue(internalNode._vm.qrvm.options.allowUnlimitedContractSize);
     assert.equal(await node.getCoinbaseAddress(), "configured-coinbase");
     assert.equal(await node.getGasPrice(), bigint(0));
     assert.deepEqual(await node.getCode("contract"), new Uint8Array([1]));
@@ -135,17 +135,17 @@ function createRuntime(): QrlNodeRuntime {
     }
   }
 
-  class EVM {
+  class QRVM {
     public constructor(public readonly options: any) {}
   }
 
   class VM {
     public readonly stateManager: any;
-    public readonly evm: any;
+    public readonly qrvm: any;
 
     public constructor(public readonly options: any) {
       this.stateManager = options.stateManager;
-      this.evm = options.evm;
+      this.qrvm = options.qrvm;
     }
   }
 
@@ -162,16 +162,16 @@ function createRuntime(): QrlNodeRuntime {
   }
 
   return {
-    stateQrl: { QRLStateManager: StateManager },
-    evmQrl: { QRLEVM: EVM },
+    stateQrl: { StateManager },
+    qrvmQrl: { QRVM },
     vmQrl: {
-      QRLVM: VM,
-      createQRLReceiptFromRunTxResult: (options: any) => options,
+      VM,
+      createReceiptFromRunTxResult: (options: any) => options,
     },
     blockQrl: {
-      QRLBlock: Block,
-      genQRLTransactionsRoot: async () => new Uint8Array(64),
-      genQRLReceiptsRoot: async () => new Uint8Array(64),
+      Block,
+      genTransactionsRoot: async () => new Uint8Array(64),
+      genReceiptsRoot: async () => new Uint8Array(64),
     },
   };
 }

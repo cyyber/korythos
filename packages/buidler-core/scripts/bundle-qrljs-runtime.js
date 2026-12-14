@@ -15,7 +15,7 @@ const semver = require("semver");
 
 const ENTRIES = {
   block: "packages/block/dist/cjs/index.js",
-  evm: "packages/evm/dist/cjs/index.js",
+  qrvm: "packages/qrvm/dist/cjs/index.js",
   statemanager: "packages/statemanager/dist/cjs/index.js",
   tx: "packages/tx/dist/cjs/index.js",
   util: "packages/util/dist/cjs/index.js",
@@ -320,20 +320,20 @@ function smokeTest(outDir) {
   const bundlePath = path.join(outDir, "runtime.cjs");
   // In-process callers (tests) may bundle repeatedly into the same path.
   delete require.cache[require.resolve(bundlePath)];
-  const { block, evm, statemanager, tx, util, vm } = require(bundlePath);
+  const { block, qrvm, statemanager, tx, util, vm } = require(bundlePath);
 
   // Full optional chains: a broken bundle may lack a whole module export —
   // that must fail with the message below, never a raw TypeError.
   const requiredExports = [
-    [block, "block", "QRLBlock"],
-    [evm, "evm", "QRLEVM"],
-    [statemanager, "statemanager", "QRLStateManager"],
-    [tx, "tx", "QRLDynamicFeeTransaction"],
-    [util, "util", "QRLAddress"],
-    [vm, "vm", "QRLVM"],
+    [block, "block", "Block"],
+    [qrvm, "qrvm", "QRVM"],
+    [statemanager, "statemanager", "StateManager"],
+    [tx, "tx", "DynamicFeeTransaction"],
+    [util, "util", "Address"],
+    [vm, "vm", "VM"],
     [vm, "vm", "createFrameCollector"],
     [vm, "vm", "createRawStructLogCollector"],
-    [vm, "vm", "qrlOpcodeName"],
+    [vm, "vm", "opcodeName"],
   ];
   for (const [runtimeModule, moduleName, exportName] of requiredExports) {
     if (runtimeModule?.qrl?.[exportName] === undefined) {

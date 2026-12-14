@@ -27,7 +27,7 @@ import { ERRORS } from "../../core/errors-list";
 
 export interface QrlJsRuntimeModules {
   blockQrl: any;
-  evmQrl: any;
+  qrvmQrl: any;
   stateQrl: any;
   txQrl: any;
   utilQrl: any;
@@ -129,9 +129,9 @@ function loadOverrideRuntime(
     "packages/block/dist/cjs/index.js",
     networkName
   );
-  const evm = requireOverrideModule(
+  const qrvm = requireOverrideModule(
     monorepoPath,
-    "packages/evm/dist/cjs/index.js",
+    "packages/qrvm/dist/cjs/index.js",
     networkName
   );
   const statemanager = requireOverrideModule(
@@ -157,7 +157,7 @@ function loadOverrideRuntime(
 
   assertRuntimeExports(
     block,
-    evm,
+    qrvm,
     statemanager,
     tx,
     util,
@@ -168,7 +168,7 @@ function loadOverrideRuntime(
 
   return {
     blockQrl: block.qrl,
-    evmQrl: evm.qrl,
+    qrvmQrl: qrvm.qrl,
     stateQrl: statemanager.qrl,
     txQrl: tx.qrl,
     utilQrl: util.qrl,
@@ -205,7 +205,7 @@ function loadBundledRuntime(networkName: string): ResolvedQrlJsRuntime {
 
   assertRuntimeExports(
     bundle.block,
-    bundle.evm,
+    bundle.qrvm,
     bundle.statemanager,
     bundle.tx,
     bundle.util,
@@ -222,7 +222,7 @@ function loadBundledRuntime(networkName: string): ResolvedQrlJsRuntime {
 
   return {
     blockQrl: bundle.block.qrl,
-    evmQrl: bundle.evm.qrl,
+    qrvmQrl: bundle.qrvm.qrl,
     stateQrl: bundle.statemanager.qrl,
     txQrl: bundle.tx.qrl,
     utilQrl: bundle.util.qrl,
@@ -251,7 +251,7 @@ function requireOverrideModule(
 
 function assertRuntimeExports(
   block: any,
-  evm: any,
+  qrvm: any,
   statemanager: any,
   tx: any,
   util: any,
@@ -260,12 +260,12 @@ function assertRuntimeExports(
   networkName: string
 ): void {
   const requiredExports: Array<[any, string, string]> = [
-    [block, "block", "QRLBlock"],
-    [evm, "evm", "QRLEVM"],
-    [statemanager, "statemanager", "QRLStateManager"],
-    [tx, "tx", "QRLDynamicFeeTransaction"],
-    [util, "util", "QRLAddress"],
-    [vm, "vm", "QRLVM"],
+    [block, "block", "Block"],
+    [qrvm, "qrvm", "QRVM"],
+    [statemanager, "statemanager", "StateManager"],
+    [tx, "tx", "DynamicFeeTransaction"],
+    [util, "util", "Address"],
+    [vm, "vm", "VM"],
   ];
 
   for (const [runtimeModule, moduleName, exportName] of requiredExports) {

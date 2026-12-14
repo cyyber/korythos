@@ -100,17 +100,17 @@ function createRuntime(generatedRoots: any[][] = []): QrlNodeRuntime {
     }
   }
 
-  class EVM {
+  class QRVM {
     public constructor(_options: any) {}
   }
 
   class VM {
     public readonly stateManager: any;
-    public readonly evm: any;
+    public readonly qrvm: any;
 
     public constructor(options: any) {
       this.stateManager = options.stateManager;
-      this.evm = options.evm;
+      this.qrvm = options.qrvm;
     }
   }
 
@@ -137,19 +137,19 @@ function createRuntime(generatedRoots: any[][] = []): QrlNodeRuntime {
   }
 
   return {
-    stateQrl: { QRLStateManager: StateManager },
-    evmQrl: { QRLEVM: EVM },
+    stateQrl: { StateManager },
+    qrvmQrl: { QRVM },
     vmQrl: {
-      QRLVM: VM,
-      createQRLReceiptFromRunTxResult: (options: any) => options,
+      VM,
+      createReceiptFromRunTxResult: (options: any) => options,
     },
     blockQrl: {
-      QRLBlock: Block,
-      genQRLTransactionsRoot: async (items: readonly any[]) => {
+      Block,
+      genTransactionsRoot: async (items: readonly any[]) => {
         generatedRoots.push([...items]);
         return root(20);
       },
-      genQRLReceiptsRoot: async (items: readonly any[]) => {
+      genReceiptsRoot: async (items: readonly any[]) => {
         generatedRoots.push([...items]);
         return root(21);
       },

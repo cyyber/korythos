@@ -112,7 +112,7 @@ describe("bundle-qrljs-runtime guard rails", function () {
 
     const result = await runBundler(checkout, outDir);
     assert.notEqual(result.code, 0);
-    assert.include(result.stderr, "bundled vm does not export qrl.QRLVM");
+    assert.include(result.stderr, "bundled vm does not export qrl.VM");
   });
 
   it("aborts when a bundled package carries no license text", async function () {
@@ -224,12 +224,12 @@ async function createFixtureCheckout(
   const checkout = path.join(tmpDir, "fixture-checkout");
 
   const modules: Array<[string, string, string]> = [
-    ["block", "QRLBlock", "10.1.2"],
-    ["evm", "QRLEVM", "10.1.2"],
-    ["statemanager", "QRLStateManager", "10.1.2"],
-    ["tx", "QRLDynamicFeeTransaction", "10.1.2"],
-    ["util", "QRLAddress", "10.1.2"],
-    ["vm", "QRLVM", vmVersion],
+    ["block", "Block", "10.1.2"],
+    ["qrvm", "QRVM", "10.1.2"],
+    ["statemanager", "StateManager", "10.1.2"],
+    ["tx", "DynamicFeeTransaction", "10.1.2"],
+    ["util", "Address", "10.1.2"],
+    ["vm", "VM", vmVersion],
   ];
 
   for (const [name, exportedClass, version] of modules) {
@@ -255,7 +255,7 @@ async function createFixtureCheckout(
       exportExpr =
         options.corruptVmExport === true
           ? "undefined"
-          : `{ qrl: { ${exportedClass}: class ${exportedClass} {}, createFrameCollector: () => {}, createRawStructLogCollector: () => {}, qrlOpcodeName: () => "STOP" } }`;
+          : `{ qrl: { ${exportedClass}: class ${exportedClass} {}, createFrameCollector: () => {}, createRawStructLogCollector: () => {}, opcodeName: () => "STOP" } }`;
     }
     fs.writeFileSync(
       path.join(packageDir, "dist", "cjs", "index.js"),
