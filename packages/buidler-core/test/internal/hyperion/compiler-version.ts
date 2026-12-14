@@ -71,19 +71,22 @@ describe("hypc version detection", function () {
     it("resolves a relative compilerPath against the project root", function () {
       // The compiler executes with cwd = project root, so the version probe
       // must resolve relative paths the same way.
+      // path.resolve, not path.join: on Windows an absolute path names a
+      // drive, so "/project" resolves to the current drive's \project.
       assert.equal(
         resolveHypcPath("tools/hypc", "/project"),
-        path.join("/project", "tools", "hypc")
+        path.resolve("/project", "tools", "hypc")
       );
     });
 
     it("keeps absolute paths and resolves env fallbacks", function () {
-      assert.equal(resolveHypcPath("/opt/hypc", "/project"), "/opt/hypc");
+      const absolutePath = path.resolve("/opt/hypc");
+      assert.equal(resolveHypcPath(absolutePath, "/project"), absolutePath);
 
       process.env.HYPC_PATH = "bin/hypc";
       assert.equal(
         resolveHypcPath(undefined, "/project"),
-        path.join("/project", "bin", "hypc")
+        path.resolve("/project", "bin", "hypc")
       );
     });
   });
