@@ -230,7 +230,7 @@ korythosqrvm: {
 },
 ~~~
 
-Note that unlike the original Korythos, `qrl_increaseTime` is not coupled to
+Note that unlike the original Hardhat, `qrl_increaseTime` is not coupled to
 the wall clock: the shift is applied to the next mined block on top of the
 deterministic `parent + 1` sequence, which keeps test runs reproducible.
 `qrl_snapshot`/`qrl_revert` also restore pending time state.
@@ -245,7 +245,7 @@ are pending.
 ## Transaction failures
 
 By default `korythosqrvm` throws when a transaction or call reverts, matching the
-original Korythos in-memory network:
+original Hardhat in-memory network:
 
 - `qrl_call` throws a provider error with the raw revert payload in
   `error.data`.

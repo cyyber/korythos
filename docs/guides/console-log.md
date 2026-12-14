@@ -5,7 +5,7 @@ those contracts run on `korythosqrvm`. It is a development tool: use it in tests
 local scripts, then remove it from production contract code when you are done
 debugging.
 
-The feature mirrors the familiar Korythos `console.sol` workflow, but it is QRL
+The feature mirrors the familiar Hardhat `console.sol` workflow, but it is QRL
 native. Contracts import `console.hyp`, call `console.log(...)`, and the local
 QRL VM streams decoded log lines to the terminal.
 
