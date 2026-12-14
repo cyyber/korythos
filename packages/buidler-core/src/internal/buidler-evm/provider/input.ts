@@ -356,7 +356,7 @@ export function validateParams(
   optionalFilterRequest: typeof optionalRpcFilterRequest
 ): [RpcSubscribeRequest, OptionalRpcFilterRequest];
 
-// tslint:disable only-hardhat-error
+// tslint:disable only-korythos-error
 
 export function validateParams(params: any[], ...types: Array<t.Type<any>>) {
   if (types === undefined && params.length > 0) {

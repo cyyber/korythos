@@ -4,19 +4,19 @@ import * as path from "path";
 import * as semver from "semver";
 
 import { task } from "../internal/core/config/config-env";
-import { runScriptWithHardhat } from "../internal/util/scripts-runner";
+import { runScriptWithKorythos } from "../internal/util/scripts-runner";
 
 import { TASK_CONSOLE } from "./task-names";
 
 export default function () {
-  const log = debug("hardhat:core:tasks:console");
+  const log = debug("korythos:core:tasks:console");
 
-  task(TASK_CONSOLE, "Opens a Hardhat console")
+  task(TASK_CONSOLE, "Opens a Korythos console")
     .addFlag("noCompile", "Don't compile before running this task")
     .setAction(
       async (
         { noCompile }: { noCompile: boolean },
-        { config, run, hardhatArguments }
+        { config, run, korythosArguments }
       ) => {
         if (!noCompile) {
           await run("compile");
@@ -34,11 +34,11 @@ export default function () {
         }
 
         log(
-          `Creating a Node REPL subprocess with Hardhat's register so we can set some Node's flags`
+          `Creating a Node REPL subprocess with Korythos's register so we can set some Node's flags`
         );
 
         // Running the script "" is like running `node`, so this starts the repl
-        await runScriptWithHardhat(hardhatArguments, "", [], nodeArgs, {
+        await runScriptWithKorythos(korythosArguments, "", [], nodeArgs, {
           NODE_REPL_HISTORY: historyFile,
         });
       }

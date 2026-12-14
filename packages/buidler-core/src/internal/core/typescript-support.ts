@@ -6,7 +6,7 @@ import { ExecutionMode, getExecutionMode } from "./execution-mode";
 
 const NODE_MODULES_DIR = "node_modules";
 
-function getHardhatNodeModules() {
+function getKorythosNodeModules() {
   return __dirname.substring(
     0,
     __dirname.lastIndexOf(NODE_MODULES_DIR) + NODE_MODULES_DIR.length
@@ -23,16 +23,16 @@ export function isTypescriptSupported() {
     } else if (
       executionMode === ExecutionMode.EXECUTION_MODE_LOCAL_INSTALLATION
     ) {
-      const nodeModules = getHardhatNodeModules();
+      const nodeModules = getKorythosNodeModules();
       cachedIsTypescriptSupported =
         fs.existsSync(path.join(nodeModules, "typescript")) &&
         fs.existsSync(path.join(nodeModules, "ts-node"));
     } else {
-      // We are inside this project (e.g. running tests), or Hardhat is
-      // linked and we can't get the Hardhat project's node_modules, so we
+      // We are inside this project (e.g. running tests), or Korythos is
+      // linked and we can't get the Korythos project's node_modules, so we
       // return true.
       //
-      // This is safe because Hardhat will use this project's installation of
+      // This is safe because Korythos will use this project's installation of
       // TypeScript and ts-node. We need them for compilation and testing, so
       // they'll always be installed.
       cachedIsTypescriptSupported = true;
@@ -63,7 +63,7 @@ export function loadTsNodeIfPresent() {
         return;
       }
 
-      // tslint:disable-next-line only-hardhat-error
+      // tslint:disable-next-line only-korythos-error
       throw error;
     }
   }

@@ -5,7 +5,7 @@ import nodeFetch = require("node-fetch");
 import path from "path";
 import { URL } from "url";
 
-import { HardhatError } from "../core/errors";
+import { KorythosError } from "../core/errors";
 import { ERRORS } from "../core/errors-list";
 
 import {
@@ -59,7 +59,7 @@ export class HyperionCompilerDownloader {
       version
     );
     if (!hasRelease) {
-      throw new HardhatError(
+      throw new KorythosError(
         ERRORS.BUILTIN_TASKS.HYPERION_COMPILER_VERSION_NOT_FOUND,
         { version, url: this._repositoryUrl }
       );
@@ -110,7 +110,7 @@ export class HyperionCompilerDownloader {
     await this._downloadCompiler(build, validatedBuild.url, destination);
     if (!(await this._verifyCompiler(destination, validatedBuild.checksum))) {
       await fsExtra.remove(destination);
-      throw new HardhatError(
+      throw new KorythosError(
         ERRORS.BUILTIN_TASKS.HYPERION_COMPILER_INVALID_CHECKSUM,
         {
           version: build.version,
@@ -176,7 +176,7 @@ export class HyperionCompilerDownloader {
         new URL("list.json", this._repositoryUrl).href
       );
       if (!response.ok) {
-        throw new HardhatError(
+        throw new KorythosError(
           ERRORS.BUILTIN_TASKS.HYPERION_COMPILER_REPOSITORY_ERROR,
           {
             url: this._repositoryUrl,
@@ -194,10 +194,10 @@ export class HyperionCompilerDownloader {
       return manifest;
     } catch (error) {
       await fsExtra.remove(temporary);
-      if (HardhatError.isHardhatError(error)) {
+      if (KorythosError.isKorythosError(error)) {
         throw error;
       }
-      throw new HardhatError(
+      throw new KorythosError(
         ERRORS.BUILTIN_TASKS.HYPERION_COMPILER_REPOSITORY_ERROR,
         { url: this._repositoryUrl, error: getErrorMessage(error) },
         error
@@ -214,7 +214,7 @@ export class HyperionCompilerDownloader {
     try {
       const response = await nodeFetch(buildUrl.href);
       if (!response.ok) {
-        throw new HardhatError(
+        throw new KorythosError(
           ERRORS.BUILTIN_TASKS.HYPERION_COMPILER_DOWNLOAD_FAILED,
           {
             version: build.version,
@@ -228,10 +228,10 @@ export class HyperionCompilerDownloader {
       await fsExtra.move(temporary, destination, { overwrite: true });
     } catch (error) {
       await fsExtra.remove(temporary);
-      if (HardhatError.isHardhatError(error)) {
+      if (KorythosError.isKorythosError(error)) {
         throw error;
       }
-      throw new HardhatError(
+      throw new KorythosError(
         ERRORS.BUILTIN_TASKS.HYPERION_COMPILER_DOWNLOAD_FAILED,
         { version: build.version, error: getErrorMessage(error) },
         error
@@ -421,8 +421,8 @@ function repositoryError(
   repositoryUrl: string,
   message: string,
   parent?: Error
-): HardhatError {
-  return new HardhatError(
+): KorythosError {
+  return new KorythosError(
     ERRORS.BUILTIN_TASKS.HYPERION_COMPILER_REPOSITORY_ERROR,
     { url: repositoryUrl, error: message },
     parent

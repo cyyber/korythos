@@ -2,11 +2,11 @@ import debug from "debug";
 
 import {
   EnvironmentExtender,
-  HardhatArguments,
-  HardhatRuntimeEnvironment,
+  KorythosArguments,
+  KorythosRuntimeEnvironment,
   Network,
   ParamDefinition,
-  ResolvedHardhatConfig,
+  ResolvedKorythosConfig,
   RunSuperFunction,
   RunTaskFunction,
   TaskArguments,
@@ -15,54 +15,54 @@ import {
 } from "../../types";
 import { lazyObject } from "../util/lazy";
 
-import { HardhatError } from "./errors";
+import { KorythosError } from "./errors";
 import { ERRORS } from "./errors-list";
 import { createProvider } from "./providers/construction";
 import { OverriddenTaskDefinition } from "./tasks/task-definitions";
 
-const log = debug("hardhat:core:bre");
+const log = debug("korythos:core:bre");
 
-export class Environment implements HardhatRuntimeEnvironment {
+export class Environment implements KorythosRuntimeEnvironment {
   private static readonly _BLACKLISTED_PROPERTIES: string[] = [
     "injectToGlobal",
     "_runTaskDefinition",
   ];
 
-  public qrl!: HardhatRuntimeEnvironment["qrl"];
+  public qrl!: KorythosRuntimeEnvironment["qrl"];
 
   public network: Network;
 
   private readonly _extenders: EnvironmentExtender[];
 
   /**
-   * Initializes the Hardhat Runtime Environment and the given
+   * Initializes the Korythos Runtime Environment and the given
    * extender functions.
    *
    * @remarks The extenders' execution order is given by the order
-   * of the requires in Hardhat config file and its plugins.
+   * of the requires in Korythos config file and its plugins.
    *
-   * @param config The Hardhat config object.
-   * @param hardhatArguments The parsed Hardhat arguments.
+   * @param config The Korythos config object.
+   * @param korythosArguments The parsed Korythos arguments.
    * @param tasks A map of tasks.
    * @param extenders A list of extenders.
    */
   constructor(
-    public readonly config: ResolvedHardhatConfig,
-    public readonly hardhatArguments: HardhatArguments,
+    public readonly config: ResolvedKorythosConfig,
+    public readonly korythosArguments: KorythosArguments,
     public readonly tasks: TasksMap,
     extenders: EnvironmentExtender[] = []
   ) {
-    log("Creating HardhatRuntimeEnvironment");
+    log("Creating KorythosRuntimeEnvironment");
 
     const networkName =
-      hardhatArguments.network !== undefined
-        ? hardhatArguments.network
+      korythosArguments.network !== undefined
+        ? korythosArguments.network
         : config.defaultNetwork;
 
     const networkConfig = config.networks[networkName];
 
     if (networkConfig === undefined) {
-      throw new HardhatError(ERRORS.NETWORK.CONFIG_NOT_FOUND, {
+      throw new KorythosError(ERRORS.NETWORK.CONFIG_NOT_FOUND, {
         network: networkName,
       });
     }
@@ -98,7 +98,7 @@ export class Environment implements HardhatRuntimeEnvironment {
     log("Running task %s", name);
 
     if (taskDefinition === undefined) {
-      throw new HardhatError(ERRORS.ARGUMENTS.UNRECOGNIZED_TASK, {
+      throw new KorythosError(ERRORS.ARGUMENTS.UNRECOGNIZED_TASK, {
         task: name,
       });
     }
@@ -112,7 +112,7 @@ export class Environment implements HardhatRuntimeEnvironment {
   };
 
   /**
-   * Injects the properties of `this` (the Hardhat Runtime Environment) into the global scope.
+   * Injects the properties of `this` (the Korythos Runtime Environment) into the global scope.
    *
    * @param blacklist a list of property names that won't be injected.
    *
@@ -166,9 +166,12 @@ export class Environment implements HardhatRuntimeEnvironment {
       runSuperFunction.isDefined = true;
     } else {
       runSuperFunction = async () => {
-        throw new HardhatError(ERRORS.TASK_DEFINITIONS.RUNSUPER_NOT_AVAILABLE, {
-          taskName: taskDefinition.name,
-        });
+        throw new KorythosError(
+          ERRORS.TASK_DEFINITIONS.RUNSUPER_NOT_AVAILABLE,
+          {
+            taskName: taskDefinition.name,
+          }
+        );
       };
 
       runSuperFunction.isDefined = false;
@@ -195,7 +198,7 @@ export class Environment implements HardhatRuntimeEnvironment {
    * Also, populate missing, non-mandatory arguments with default param values (if any).
    *
    * @private
-   * @throws HardhatError if any of the following are true:
+   * @throws KorythosError if any of the following are true:
    *  > a required argument is missing
    *  > an argument's value's type doesn't match the defined param type
    *
@@ -218,7 +221,7 @@ export class Environment implements HardhatRuntimeEnvironment {
     ];
 
     const initResolvedArguments: {
-      errors: HardhatError[];
+      errors: KorythosError[];
       values: TaskArguments;
     } = { errors: [], values: {} };
 
@@ -275,7 +278,7 @@ export class Environment implements HardhatRuntimeEnvironment {
       }
 
       // undefined & mandatory argument -> error
-      throw new HardhatError(ERRORS.ARGUMENTS.MISSING_TASK_ARGUMENT, {
+      throw new KorythosError(ERRORS.ARGUMENTS.MISSING_TASK_ARGUMENT, {
         param: name,
       });
     }

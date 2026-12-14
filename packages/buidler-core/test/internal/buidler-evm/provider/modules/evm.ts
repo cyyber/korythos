@@ -6,7 +6,7 @@ import {
   MethodNotFoundError,
 } from "../../../../../src/internal/buidler-evm/provider/errors";
 import { EvmModule } from "../../../../../src/internal/buidler-evm/provider/modules/evm";
-import { HardhatNode } from "../../../../../src/internal/buidler-evm/provider/node";
+import { KorythosNode } from "../../../../../src/internal/buidler-evm/provider/node";
 
 const bigint = (value: string | number): bigint =>
   (global as any).BigInt(value);
@@ -97,8 +97,8 @@ describe("Evm module", function () {
 function createModule(operations: any[]): EvmModule {
   let totalTime = bigint(0);
   let nextSnapshot = bigint(1);
-  const node: HardhatNode = Object.assign(
-    Object.create(HardhatNode.prototype),
+  const node: KorythosNode = Object.assign(
+    Object.create(KorythosNode.prototype),
     {
       increaseTime: async (increment: bigint) => {
         totalTime += increment;

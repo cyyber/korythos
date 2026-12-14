@@ -1,19 +1,19 @@
 # Creating a plugin
 
-Plugins are reusable QRL Hardhat configuration. They are useful when a task,
+Plugins are reusable QRL Korythos configuration. They are useful when a task,
 runtime helper, or config extension should be shared across multiple projects.
 
 This guide creates a small QRL-compatible plugin that:
 
 - adds a task,
 - reads QRL accounts through `qrl_accounts`,
-- adds a helper to the Hardhat Runtime Environment.
+- adds a helper to the Korythos Runtime Environment.
 
 For a deeper reference, see [Building plugins](../advanced/building-plugins.md).
 
 ## Start in your config
 
-Before publishing a plugin, prototype the behavior in `hardhat.config.js`:
+Before publishing a plugin, prototype the behavior in `korythos.config.js`:
 
 ~~~js
 task("qrl-accounts", "Prints QRL accounts").setAction(async (_, { network }) => {
@@ -25,14 +25,14 @@ task("qrl-accounts", "Prints QRL accounts").setAction(async (_, { network }) => 
 });
 
 module.exports = {
-  defaultNetwork: "hardhatqrvm",
+  defaultNetwork: "korythosqrvm",
 };
 ~~~
 
 Run it with:
 
 ~~~sh
-npx hardhat qrl-accounts --network hardhatqrvm
+npx korythos qrl-accounts --network korythosqrvm
 ~~~
 
 If the behavior is useful in more than one project, move it into a plugin.
@@ -42,16 +42,16 @@ If the behavior is useful in more than one project, move it into a plugin.
 Create a new package:
 
 ~~~sh
-mkdir qrl-hardhat-example-plugin
-cd qrl-hardhat-example-plugin
+mkdir qrl-korythos-example-plugin
+cd qrl-korythos-example-plugin
 npm init --yes
 ~~~
 
-Add QRL Hardhat as a peer dependency and development dependency:
+Add QRL Korythos as a peer dependency and development dependency:
 
 ~~~json
 {
-  "name": "qrl-hardhat-example-plugin",
+  "name": "qrl-korythos-example-plugin",
   "version": "0.1.0",
   "main": "index.js",
   "peerDependencies": {
@@ -95,16 +95,16 @@ The exported function is called when the plugin is loaded with `usePlugin()`.
 
 ## Load the plugin
 
-Install the plugin in a QRL Hardhat project and load it from
-`hardhat.config.js`:
+Install the plugin in a QRL Korythos project and load it from
+`korythos.config.js`:
 
 ~~~js
-usePlugin("qrl-hardhat-example-plugin");
+usePlugin("qrl-korythos-example-plugin");
 
 module.exports = {
-  defaultNetwork: "hardhatqrvm",
+  defaultNetwork: "korythosqrvm",
   networks: {
-    hardhatqrvm: {
+    korythosqrvm: {
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       accounts: [{ address: "Q" + "01".repeat(64), balance: "1000000000000" }],
     },
@@ -115,7 +115,7 @@ module.exports = {
 Run the plugin task:
 
 ~~~sh
-npx hardhat qrl-accounts --network hardhatqrvm
+npx korythos qrl-accounts --network korythosqrvm
 ~~~
 
 Use the runtime helper from a task, script, test, or console:
@@ -147,7 +147,7 @@ task("qrl-balance", "Prints a QRL account balance")
 Run it with:
 
 ~~~sh
-npx hardhat qrl-balance --account Q... --network qrl
+npx korythos qrl-balance --account Q... --network qrl
 ~~~
 
 ## Official environment extension example
@@ -172,7 +172,7 @@ QRL-compatible plugins should prefer:
 - `hre.qrl` helpers,
 - Hyperion `.hyp` artifacts,
 - QRL addresses,
-- hardhatqrvm and HTTP go-qrl networks.
+- korythosqrvm and HTTP go-qrl networks.
 
 Avoid assuming Ethereum private keys, Ethers.js signers, or Ethereum Web3
 providers, Ganache, Truffle, Waffle, Buidler EVM, or Solidity-only compiler behavior unless

@@ -10,8 +10,8 @@ import { HttpProvider } from "../../../../src/internal/core/providers/http";
 import { numberToRpcQuantity } from "../../../../src/internal/core/providers/provider-utils";
 import { qrlAddressFromSeed } from "../../../../src/internal/qrl/address";
 import {
-  expectHardhatError,
-  expectHardhatErrorAsync,
+  expectKorythosError,
+  expectKorythosErrorAsync,
 } from "../../../helpers/errors";
 
 import { MockedProvider } from "./mocks";
@@ -248,7 +248,7 @@ describe("Base providers wrapping", () => {
         chainId: 2,
       });
 
-      await expectHardhatErrorAsync(
+      await expectKorythosErrorAsync(
         () => provider.send("qrl_getAccounts", []),
         ERRORS.NETWORK.INVALID_GLOBAL_CHAIN_ID
       );

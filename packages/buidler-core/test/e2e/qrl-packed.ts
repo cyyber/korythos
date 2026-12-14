@@ -10,21 +10,21 @@ import { useTmpDir } from "../helpers/fs";
 const execFileAsync = promisify(execFile);
 
 const PACKAGE_ROOT = path.join(__dirname, "..", "..");
-const HARDHAT_ROOT = path.join(PACKAGE_ROOT, "..", "..");
-const ZOND_ROOT = path.dirname(HARDHAT_ROOT);
+const KORYTHOS_ROOT = path.join(PACKAGE_ROOT, "..", "..");
+const ZOND_ROOT = path.dirname(KORYTHOS_ROOT);
 const LOCAL_QRLJS_MONOREPO_PATH = path.join(
   path.dirname(ZOND_ROOT),
   "qrljs-monorepo"
 );
 
 // Proves the packed @theqrl/korythos artifact is self-contained for
-// `hardhatqrvm`: npm pack (prepack bundles the qrljs runtime), install the
+// `korythosqrvm`: npm pack (prepack bundles the qrljs runtime), install the
 // tarball into a clean project, and run a transfer WITHOUT
 // QRLJS_MONOREPO_PATH or any qrljs checkout on a resolvable path.
 describe("QRL packed artifact e2e", function () {
   useTmpDir("qrl-packed-e2e");
 
-  it("starts hardhatqrvm from the packed artifact without a qrljs checkout", async function () {
+  it("starts korythosqrvm from the packed artifact without a qrljs checkout", async function () {
     this.timeout(420000);
 
     const qrlJsMonorepoPath = resolveQrlJsMonorepoPath();
@@ -78,7 +78,7 @@ describe("QRL packed artifact e2e", function () {
       // NODE_PATH: the installed package must stand on its own manifest.
       const env = { ...process.env };
       delete env.QRLJS_MONOREPO_PATH;
-      delete env.HARDHAT_NETWORK;
+      delete env.KORYTHOS_NETWORK;
       delete env.NODE_PATH;
 
       const result = await execFileAsync(
@@ -156,11 +156,11 @@ async function prepareProject(projectDir: string) {
   });
 
   await fsExtra.writeFile(
-    path.join(projectDir, "hardhat.config.js"),
+    path.join(projectDir, "korythos.config.js"),
     `module.exports = {
-  defaultNetwork: "hardhatqrvm",
+  defaultNetwork: "korythosqrvm",
   networks: {
-    hardhatqrvm: {
+    korythosqrvm: {
       chainId: 1,
       accounts: [
         { address: "Q${"01".repeat(64)}", balance: "1000000000000" },

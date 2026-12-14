@@ -1,7 +1,7 @@
 import path from "path";
 
-import { HardhatArguments, ResolvedHardhatConfig } from "../../../types";
-import { HardhatContext } from "../../context";
+import { KorythosArguments, ResolvedKorythosConfig } from "../../../types";
+import { KorythosContext } from "../../context";
 import { loadPluginFile } from "../plugins";
 import { getUserConfigPath } from "../project-structure";
 
@@ -14,10 +14,10 @@ function importCsjOrEsModule(filePath: string): any {
 }
 
 export function loadConfigAndTasks(
-  hardhatArguments?: Partial<HardhatArguments>
-): ResolvedHardhatConfig {
+  korythosArguments?: Partial<KorythosArguments>
+): ResolvedKorythosConfig {
   let configPath =
-    hardhatArguments !== undefined ? hardhatArguments.config : undefined;
+    korythosArguments !== undefined ? korythosArguments.config : undefined;
 
   if (configPath === undefined) {
     configPath = getUserConfigPath();
@@ -51,7 +51,7 @@ export function loadConfigAndTasks(
     configPath,
     defaultConfig,
     userConfig,
-    HardhatContext.getHardhatContext().configExtenders
+    KorythosContext.getKorythosContext().configExtenders
   );
 
   return resolved;

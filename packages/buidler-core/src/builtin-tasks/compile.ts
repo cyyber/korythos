@@ -12,7 +12,7 @@ import {
   COMPILER_OUTPUT_FILENAME,
 } from "../internal/constants";
 import { internalTask, task, types } from "../internal/core/config/config-env";
-import { HardhatError } from "../internal/core/errors";
+import { KorythosError } from "../internal/core/errors";
 import { ERRORS } from "../internal/core/errors-list";
 import { Compiler } from "../internal/hyperion/compiler";
 import {
@@ -24,7 +24,7 @@ import { DependencyGraph } from "../internal/hyperion/dependencyGraph";
 import { Resolver } from "../internal/hyperion/resolver";
 import { glob } from "../internal/util/glob";
 import { pluralize } from "../internal/util/strings";
-import { ResolvedHardhatConfig } from "../types";
+import { ResolvedKorythosConfig } from "../types";
 
 import {
   TASK_BUILD_ARTIFACTS,
@@ -37,16 +37,16 @@ import {
   TASK_COMPILE_GET_SOURCE_PATHS,
   TASK_COMPILE_RUN_COMPILER,
 } from "./task-names";
-import { areArtifactsCached, cacheHardhatConfig } from "./utils/cache";
+import { areArtifactsCached, cacheKorythosConfig } from "./utils/cache";
 
 const log = debug("buidler:core:tasks:compile");
 
-function createCompiler(config: ResolvedHardhatConfig): Compiler {
+function createCompiler(config: ResolvedKorythosConfig): Compiler {
   return new Compiler(config.hyperion, config.paths.root, config.paths.cache);
 }
 
 async function cacheCompilerJsonFiles(
-  config: ResolvedHardhatConfig,
+  config: ResolvedKorythosConfig,
   input: any,
   output: any
 ) {
@@ -167,19 +167,19 @@ export default function () {
       if (hasConsoleLogErrors) {
         console.error(
           chalk.red(
-            `The console.log call you made isn’t supported. See the QRL Hardhat documentation for the list of supported methods.`
+            `The console.log call you made isn’t supported. See the QRL Korythos documentation for the list of supported methods.`
           )
         );
         console.log();
       }
 
       if (hasErrors || !output.contracts) {
-        throw new HardhatError(ERRORS.BUILTIN_TASKS.COMPILE_FAILURE);
+        throw new KorythosError(ERRORS.BUILTIN_TASKS.COMPILE_FAILURE);
       }
 
       await cacheCompilerJsonFiles(config, input, output);
 
-      await cacheHardhatConfig(
+      await cacheKorythosConfig(
         config.paths,
         config.hyperion,
         (await selectedCompiler.getCompiler()).identity

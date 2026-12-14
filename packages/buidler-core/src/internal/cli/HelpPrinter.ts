@@ -1,10 +1,10 @@
 import {
-  HardhatParamDefinitions,
+  KorythosParamDefinitions,
   ParamDefinition,
   ParamDefinitionsMap,
   TasksMap,
 } from "../../types";
-import { HardhatError } from "../core/errors";
+import { KorythosError } from "../core/errors";
 import { ERRORS } from "../core/errors-list";
 
 import { ArgumentsParser } from "./ArgumentsParser";
@@ -14,7 +14,7 @@ export class HelpPrinter {
     private readonly _programName: string,
     private readonly _executableName: string,
     private readonly _version: string,
-    private readonly _hardhatParamDefinitions: HardhatParamDefinitions,
+    private readonly _korythosParamDefinitions: KorythosParamDefinitions,
     private readonly _tasks: TasksMap
   ) {}
 
@@ -27,7 +27,7 @@ export class HelpPrinter {
 
     console.log("GLOBAL OPTIONS:\n");
 
-    this._printParamDetails(this._hardhatParamDefinitions);
+    this._printParamDetails(this._korythosParamDefinitions);
 
     console.log("\n\nAVAILABLE TASKS:\n");
 
@@ -59,7 +59,7 @@ export class HelpPrinter {
     const taskDefinition = this._tasks[taskName];
 
     if (taskDefinition === undefined) {
-      throw new HardhatError(ERRORS.ARGUMENTS.UNRECOGNIZED_TASK, {
+      throw new KorythosError(ERRORS.ARGUMENTS.UNRECOGNIZED_TASK, {
         task: taskName,
       });
     }

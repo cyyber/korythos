@@ -13,8 +13,8 @@ const LOCAL_ACCOUNT_SEED =
   "0x0100002fa45cae7e96414b644715d0e29de4ca12864fe7d52f3260545ad7c280bd7ceee79627d99d3bf9a1bbb2bcd73d5be401";
 
 const PACKAGE_ROOT = path.join(__dirname, "..", "..");
-const HARDHAT_ROOT = path.join(PACKAGE_ROOT, "..", "..");
-const ZOND_ROOT = path.dirname(HARDHAT_ROOT);
+const KORYTHOS_ROOT = path.join(PACKAGE_ROOT, "..", "..");
+const ZOND_ROOT = path.dirname(KORYTHOS_ROOT);
 const QRL_TOKEN_EXAMPLES_ROOT = path.join(ZOND_ROOT, "qrl-token-examples");
 const QRL_CONTRACTS_ROOT = path.join(ZOND_ROOT, "qrl-contracts");
 const LOCAL_HYPC_PATH = path.join(
@@ -29,7 +29,7 @@ describe("QRL token examples e2e", function () {
   useTmpDir("qrl-token-examples-e2e");
 
   before(function () {
-    if (process.env.QRL_HARDHAT_E2E !== "1") {
+    if (process.env.QRL_KORYTHOS_E2E !== "1") {
       this.skip();
       return;
     }
@@ -52,10 +52,10 @@ describe("QRL token examples e2e", function () {
       env: {
         ...process.env,
         HYPERION_HYPC_PATH: hypcPath!,
-        QRL_HARDHAT_E2E_ACCOUNT_SEED:
-          process.env.QRL_HARDHAT_E2E_ACCOUNT_SEED ?? LOCAL_ACCOUNT_SEED,
-        QRL_HARDHAT_E2E_RPC_URL:
-          process.env.QRL_HARDHAT_E2E_RPC_URL ?? DEFAULT_RPC_URL,
+        QRL_KORYTHOS_E2E_ACCOUNT_SEED:
+          process.env.QRL_KORYTHOS_E2E_ACCOUNT_SEED ?? LOCAL_ACCOUNT_SEED,
+        QRL_KORYTHOS_E2E_RPC_URL:
+          process.env.QRL_KORYTHOS_E2E_RPC_URL ?? DEFAULT_RPC_URL,
       },
       maxBuffer: 1024 * 1024 * 20,
     });
@@ -91,7 +91,7 @@ async function prepareProject(projectRoot: string) {
   );
 
   await fsExtra.writeFile(
-    path.join(projectRoot, "hardhat.config.js"),
+    path.join(projectRoot, "korythos.config.js"),
     getConfigSource()
   );
   await fsExtra.writeFile(
@@ -141,8 +141,8 @@ module.exports = {
   defaultNetwork: "qrlE2E",
   networks: {
     qrlE2E: {
-      url: process.env.QRL_HARDHAT_E2E_RPC_URL,
-      accounts: [process.env.QRL_HARDHAT_E2E_ACCOUNT_SEED],
+      url: process.env.QRL_KORYTHOS_E2E_RPC_URL,
+      accounts: [process.env.QRL_KORYTHOS_E2E_ACCOUNT_SEED],
     },
   },
 };
@@ -175,7 +175,7 @@ function assertEqual(actual, expected, label) {
 async function runQRL20(from) {
   const QRL20 = await hre.qrl.getContractFactory("QRL20");
   const deployment = await QRL20.deploy({ from }, [
-    "Hardhat QRL20",
+    "Korythos QRL20",
     "HQ20",
     8,
     1000,
@@ -187,7 +187,7 @@ async function runQRL20(from) {
   const [symbol] = await token.callStatic.symbol();
   const [decimals] = await token.callStatic.decimals();
   const [initialBalance] = await token.callStatic.balanceOf(from);
-  assertEqual(name, "Hardhat QRL20", "QRL20 name");
+  assertEqual(name, "Korythos QRL20", "QRL20 name");
   assertEqual(symbol, "HQ20", "QRL20 symbol");
   assertEqual(decimals.toString(10), "8", "QRL20 decimals");
   assertEqual(initialBalance.toString(10), "1000", "QRL20 initial balance");
@@ -211,7 +211,7 @@ async function runQRL20(from) {
 async function runQrlNFT(from) {
   const QrlNFT = await hre.qrl.getContractFactory("QrlNFT");
   const deployment = await QrlNFT.deploy({ from }, [
-    "Hardhat NFT",
+    "Korythos NFT",
     "HNFT",
     "ipfs://base/",
     10,
@@ -222,7 +222,7 @@ async function runQrlNFT(from) {
 
   const [name] = await nft.callStatic.name();
   const [symbol] = await nft.callStatic.symbol();
-  assertEqual(name, "Hardhat NFT", "NFT name");
+  assertEqual(name, "Korythos NFT", "NFT name");
   assertEqual(symbol, "HNFT", "NFT symbol");
 
   const mintReceipt = await wait(await nft.functions.mint(from, "token-0", { from }));

@@ -7,7 +7,7 @@ import {
   decodeQrlFunctionResult,
   encodeQrlFunctionData,
 } from "../../../src/internal/qrl/abi";
-import { expectHardhatError } from "../../helpers/errors";
+import { expectKorythosError } from "../../helpers/errors";
 
 const WORD_HEX = 128;
 
@@ -205,7 +205,7 @@ describe("QRL ABI tuple codec", () => {
     // string[2]
     const stringPair = makeAbi([{ name: "pair", type: "string[2]" }]);
     for (const wrong of [[], ["a"], ["a", "b", "c"]]) {
-      expectHardhatError(
+      expectKorythosError(
         () => encodeQrlFunctionData(stringPair, "probe", [wrong]),
         ERRORS.NETWORK.INVALID_QRL_ABI,
         /must be an array with 2 elements/
@@ -226,7 +226,7 @@ describe("QRL ABI tuple codec", () => {
       },
     ]);
     for (const wrong of [[], [{ id: 1, label: "x" }]]) {
-      expectHardhatError(
+      expectKorythosError(
         () => encodeQrlFunctionData(tuplePair, "probe", [wrong]),
         ERRORS.NETWORK.INVALID_QRL_ABI,
         /must be an array with 2 elements/
@@ -280,13 +280,13 @@ describe("QRL ABI tuple codec", () => {
       { name: "config", type: "tuple", components: CONFIG_COMPONENTS },
     ]);
 
-    expectHardhatError(
+    expectKorythosError(
       () => encodeQrlFunctionData(abi, "probe", [{ threshold: 5 }]),
       ERRORS.NETWORK.INVALID_QRL_ABI,
       /missing the "active" component/
     );
 
-    expectHardhatError(
+    expectKorythosError(
       () => encodeQrlFunctionData(abi, "probe", [[5]]),
       ERRORS.NETWORK.INVALID_QRL_ABI,
       /must have 2 elements/
@@ -345,7 +345,7 @@ describe("QRL ABI anonymous events", () => {
   });
 
   it("rejects anonymous logs with a wrong topic count", () => {
-    expectHardhatError(
+    expectKorythosError(
       () =>
         decodeQrlEventLog(ANONYMOUS_ABI, "Ping", {
           topics: [`0x${word(1)}`, `0x${word(2)}`],
@@ -357,7 +357,7 @@ describe("QRL ABI anonymous events", () => {
   });
 
   it("still validates the signature topic of named events", () => {
-    expectHardhatError(
+    expectKorythosError(
       () =>
         decodeQrlEventLog(ANONYMOUS_ABI, "Pong", {
           topics: [`0x${word(123)}`],

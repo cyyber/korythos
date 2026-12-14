@@ -11,8 +11,8 @@ import { wrapSend } from "../../../../src/internal/core/providers/wrapper";
 import { qrlAddressFromSeed } from "../../../../src/internal/qrl/address";
 import { IQrlProvider } from "../../../../src/types";
 import {
-  expectHardhatError,
-  expectHardhatErrorAsync,
+  expectKorythosError,
+  expectKorythosErrorAsync,
 } from "../../../helpers/errors";
 
 import { MockedProvider } from "./mocks";
@@ -70,7 +70,7 @@ describe("Local accounts provider", () => {
       },
     ];
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => wrapper.send("qrl_sendTransaction", params),
       ERRORS.NETWORK.MISSING_TX_PARAM_TO_SIGN_LOCALLY,
       "gas"
@@ -88,7 +88,7 @@ describe("Local accounts provider", () => {
       },
     ];
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => wrapper.send("qrl_sendTransaction", params),
       ERRORS.NETWORK.MISSING_TX_PARAM_TO_SIGN_LOCALLY,
       "maxFeePerGas"
@@ -96,7 +96,7 @@ describe("Local accounts provider", () => {
   });
 
   it("Should throw when locally signing without from", async () => {
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () =>
         wrapper.send("qrl_sendTransaction", [
           {
@@ -114,7 +114,7 @@ describe("Local accounts provider", () => {
   });
 
   it("Should reject invalid local transaction data", async () => {
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () =>
         wrapper.send("qrl_sendTransaction", [
           {
@@ -155,7 +155,7 @@ describe("Local accounts provider", () => {
   });
 
   it("Should throw if trying to send from an account that isnt local", async () => {
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () =>
         wrapper.send("qrl_sendTransaction", [
           {
@@ -174,7 +174,7 @@ describe("Local accounts provider", () => {
   });
 
   it("Should reject invalid mixed-case QRL recipient addresses", async () => {
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () =>
         wrapper.send("qrl_sendTransaction", [
           {
@@ -225,14 +225,14 @@ describe("Local accounts provider", () => {
     });
 
     it("Should throw if no data is given", async () => {
-      await expectHardhatErrorAsync(
+      await expectKorythosErrorAsync(
         () => wrapper.send("qrl_sign", [qrlAddresses[0]]),
         ERRORS.NETWORK.QRLSIGN_MISSING_DATA_PARAM
       );
     });
 
     it("Should reject invalid qrl_sign data", async () => {
-      await expectHardhatErrorAsync(
+      await expectKorythosErrorAsync(
         () => wrapper.send("qrl_sign", [qrlAddresses[0], "0xz"]),
         ERRORS.NETWORK.INVALID_HEX_DATA,
         "0xz"
@@ -240,7 +240,7 @@ describe("Local accounts provider", () => {
     });
 
     it("Should reject odd-length qrl_sign data", async () => {
-      await expectHardhatErrorAsync(
+      await expectKorythosErrorAsync(
         () => wrapper.send("qrl_sign", [qrlAddresses[0], "0x1"]),
         ERRORS.NETWORK.INVALID_HEX_DATA,
         "0x1"
@@ -248,7 +248,7 @@ describe("Local accounts provider", () => {
     });
 
     it("Should throw if the address isnt one of the local ones", async () => {
-      await expectHardhatErrorAsync(
+      await expectKorythosErrorAsync(
         () => wrapper.send("qrl_sign", [nonLocalAddress(), "0x00"]),
         ERRORS.NETWORK.NOT_LOCAL_ACCOUNT
       );
@@ -320,7 +320,7 @@ describe("Account provider", () => {
   it("Should reject invalid transaction from addresses", async () => {
     tx.from = "0x0001";
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => wrapper.send("qrl_sendTransaction", [tx]),
       ERRORS.NETWORK.INVALID_QRL_ADDRESS,
       "0x0001"
@@ -330,7 +330,7 @@ describe("Account provider", () => {
   it("Should reject invalid transaction to addresses", async () => {
     tx.to = "0x0001";
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => wrapper.send("qrl_call", [tx]),
       ERRORS.NETWORK.INVALID_QRL_ADDRESS,
       "0x0001"

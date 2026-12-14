@@ -1,12 +1,12 @@
-# QRL Hardhat Web3
+# QRL Korythos Web3
 
-This plugin integrates [`@theqrl/web3`](https://www.npmjs.com/package/@theqrl/web3) with QRL Hardhat.
+This plugin integrates [`@theqrl/web3`](https://www.npmjs.com/package/@theqrl/web3) with QRL Korythos.
 
 ## What
 
 This plugin adds the `@theqrl/web3` constructor and an initialized Web3
-instance to the Hardhat Runtime Environment. The instance uses the provider of
-the selected QRL Hardhat network.
+instance to the Korythos Runtime Environment. The instance uses the provider of
+the selected QRL Korythos network.
 
 ## Installation
 
@@ -14,7 +14,7 @@ the selected QRL Hardhat network.
 npm install --save-dev @theqrl/korythos-web3 @theqrl/web3
 ~~~
 
-Add the plugin to `hardhat.config.js`:
+Add the plugin to `korythos.config.js`:
 
 ~~~js
 usePlugin("@theqrl/korythos-web3");
@@ -26,24 +26,24 @@ This plugin creates no additional tasks.
 
 ## Environment extensions
 
-The plugin adds these fields to the `HardhatRuntimeEnvironment`:
+The plugin adds these fields to the `KorythosRuntimeEnvironment`:
 
 - `Web3`: the constructor exported as `Web3` by `@theqrl/web3`.
-- `web3`: a singleton `Web3` instance connected to the selected Hardhat
+- `web3`: a singleton `Web3` instance connected to the selected Korythos
   network.
 
 QRL network APIs are available under `web3.qrl`. The plugin does not add an
 Ethereum `web3.eth` alias.
 
 Subscriptions are available when the selected provider supports them.
-`hardhatqrvm` forwards subscription notifications, including `newHeads`. HTTP
+`korythosqrvm` forwards subscription notifications, including `newHeads`. HTTP
 networks do not advertise subscription support; use a subscription-capable
 transport when push events are required.
 
 ## Usage
 
-Access Web3 through the Hardhat Runtime Environment in tasks, scripts, tests,
-or the console. For example, in `hardhat.config.js`:
+Access Web3 through the Korythos Runtime Environment in tasks, scripts, tests,
+or the console. For example, in `korythos.config.js`:
 
 ~~~js
 usePlugin("@theqrl/korythos-web3");
@@ -58,7 +58,7 @@ module.exports = {};
 Run the task with:
 
 ~~~bash
-npx hardhat accounts
+npx korythos accounts
 ~~~
 
 ## TypeScript support

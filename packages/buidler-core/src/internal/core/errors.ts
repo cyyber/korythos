@@ -6,10 +6,10 @@ import { ErrorDescriptor, ERRORS, getErrorCode } from "./errors-list";
 // For an explanation about these classes constructors go to:
 // https://github.com/Microsoft/TypeScript/wiki/Breaking-Changes#extending-built-ins-like-error-array-and-map-may-no-longer-work
 
-export class HardhatError extends Error {
-  public static isHardhatError(other: any): other is HardhatError {
+export class KorythosError extends Error {
+  public static isKorythosError(other: any): other is KorythosError {
     return (
-      other !== undefined && other !== null && other._isHardhatError === true
+      other !== undefined && other !== null && other._isKorythosError === true
     );
   }
 
@@ -17,7 +17,7 @@ export class HardhatError extends Error {
   public readonly number: number;
   public readonly parent?: Error;
 
-  private readonly _isHardhatError: boolean;
+  private readonly _isKorythosError: boolean;
 
   constructor(
     errorDescriptor: ErrorDescriptor,
@@ -39,30 +39,32 @@ export class HardhatError extends Error {
       this.parent = parentError;
     }
 
-    this._isHardhatError = true;
-    Object.setPrototypeOf(this, HardhatError.prototype);
+    this._isKorythosError = true;
+    Object.setPrototypeOf(this, KorythosError.prototype);
   }
 }
 
 /**
- * This class is used to throw errors from Hardhat plugins.
+ * This class is used to throw errors from Korythos plugins.
  */
-export class HardhatPluginError extends Error {
-  public static isHardhatPluginError(other: any): other is HardhatPluginError {
+export class KorythosPluginError extends Error {
+  public static isKorythosPluginError(
+    other: any
+  ): other is KorythosPluginError {
     return (
       other !== undefined &&
       other !== null &&
-      other._isHardhatPluginError === true
+      other._isKorythosPluginError === true
     );
   }
 
   public readonly parent?: Error;
   public readonly pluginName: string;
 
-  private readonly _isHardhatPluginError: boolean;
+  private readonly _isKorythosPluginError: boolean;
 
   /**
-   * Creates a HardhatPluginError.
+   * Creates a KorythosPluginError.
    *
    * @param pluginName The name of the plugin.
    * @param message An error message that will be shown to the user.
@@ -96,8 +98,8 @@ export class HardhatPluginError extends Error {
       this.parent = messageOrParent;
     }
 
-    this._isHardhatPluginError = true;
-    Object.setPrototypeOf(this, HardhatPluginError.prototype);
+    this._isKorythosPluginError = true;
+    Object.setPrototypeOf(this, KorythosPluginError.prototype);
   }
 }
 
@@ -131,15 +133,18 @@ function _applyErrorMessageTemplate(
   if (!isRecursiveCall) {
     for (const variableName of Object.keys(values)) {
       if (variableName.match(/^[a-zA-Z][a-zA-Z0-9]*$/) === null) {
-        throw new HardhatError(ERRORS.INTERNAL.TEMPLATE_INVALID_VARIABLE_NAME, {
-          variable: variableName,
-        });
+        throw new KorythosError(
+          ERRORS.INTERNAL.TEMPLATE_INVALID_VARIABLE_NAME,
+          {
+            variable: variableName,
+          }
+        );
       }
 
       const variableTag = `%${variableName}%`;
 
       if (!template.includes(variableTag)) {
-        throw new HardhatError(ERRORS.INTERNAL.TEMPLATE_VARIABLE_TAG_MISSING, {
+        throw new KorythosError(ERRORS.INTERNAL.TEMPLATE_VARIABLE_TAG_MISSING, {
           variable: variableName,
         });
       }
@@ -171,7 +176,7 @@ function _applyErrorMessageTemplate(
     const variableTag = `%${variableName}%`;
 
     if (value.match(/%([a-zA-Z][a-zA-Z0-9]*)?%/) !== null) {
-      throw new HardhatError(
+      throw new KorythosError(
         ERRORS.INTERNAL.TEMPLATE_VALUE_CONTAINS_VARIABLE_TAG,
         { variable: variableName }
       );

@@ -161,7 +161,7 @@ export interface RpcDebugTraceOutput {
   structLogs: RpcStructLogOutput[];
 }
 
-// tslint:disable only-hardhat-error
+// tslint:disable only-korythos-error
 
 export function numberToRpcQuantity(n: number | bigint): string {
   const normalized = typeof n === "number" ? (global as any).BigInt(n) : n;

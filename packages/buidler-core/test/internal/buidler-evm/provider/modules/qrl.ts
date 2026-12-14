@@ -10,7 +10,7 @@ import {
   QrlModule,
   QrlModuleConfig,
 } from "../../../../../src/internal/buidler-evm/provider/modules/qrl";
-import { HardhatNode } from "../../../../../src/internal/buidler-evm/provider/node";
+import { KorythosNode } from "../../../../../src/internal/buidler-evm/provider/node";
 
 const bigint = (value: string | number): bigint =>
   (global as any).BigInt(value);
@@ -609,8 +609,8 @@ interface ModuleTestOptions {
 
 function createModule(options: ModuleTestOptions = {}): QrlModule {
   const { block, pendingBlock, receipt, transaction } = fixture();
-  const node: HardhatNode = Object.assign(
-    Object.create(HardhatNode.prototype),
+  const node: KorythosNode = Object.assign(
+    Object.create(KorythosNode.prototype),
     {
       getLocalAccountAddresses: async () => [ADDRESS],
       getLatestBlockNumber: async () => bigint(7),

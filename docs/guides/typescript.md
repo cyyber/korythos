@@ -1,13 +1,13 @@
 # TypeScript projects
 
-QRL Hardhat can load TypeScript config files, discover TypeScript tests, and run
+QRL Korythos can load TypeScript config files, discover TypeScript tests, and run
 TypeScript scripts when `typescript` and `ts-node` are installed in the project.
 This support is for QRL and Hyperion workflows; it does not add Ethers, Waffle,
 Truffle, Solidity, or Ethereum-specific plugins.
 
 ## Install TypeScript support
 
-Install QRL Hardhat together with TypeScript and ts-node:
+Install QRL Korythos together with TypeScript and ts-node:
 
 ~~~sh
 npm install --save-dev @theqrl/korythos typescript ts-node
@@ -21,11 +21,11 @@ npm install --save-dev @types/node @types/mocha
 ~~~
 
 TypeScript support is detected from the local project installation. Do not rely
-on a global Hardhat installation for TypeScript projects.
+on a global Korythos installation for TypeScript projects.
 
 ## tsconfig.json
 
-A small project config is enough for Hardhat config files, tests, and scripts:
+A small project config is enough for Korythos config files, tests, and scripts:
 
 ~~~json
 {
@@ -38,17 +38,17 @@ A small project config is enough for Hardhat config files, tests, and scripts:
     "strict": true,
     "types": ["node", "mocha"]
   },
-  "include": ["hardhat.config.ts", "scripts", "test"]
+  "include": ["korythos.config.ts", "scripts", "test"]
 }
 ~~~
 
-QRL Hardhat sets `TS_NODE_FILES=true` when it loads TypeScript support, so
+QRL Korythos sets `TS_NODE_FILES=true` when it loads TypeScript support, so
 `ts-node` reads files from `tsconfig.json` during config, task, and script
 execution.
 
-## hardhat.config.ts
+## korythos.config.ts
 
-Use `hardhat.config.ts` instead of `hardhat.config.js`:
+Use `korythos.config.ts` instead of `korythos.config.js`:
 
 ~~~ts
 import { task } from "@theqrl/korythos/config";
@@ -67,9 +67,9 @@ task("accounts", "Prints QRL accounts", async (_, { network }) => {
 });
 
 export default {
-  defaultNetwork: process.env.HARDHAT_DEFAULT_NETWORK || "hardhatqrvm",
+  defaultNetwork: process.env.KORYTHOS_DEFAULT_NETWORK || "korythosqrvm",
   networks: {
-    hardhatqrvm: {
+    korythosqrvm: {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
@@ -89,7 +89,7 @@ export default {
 };
 ~~~
 
-QRL Hardhat looks for `hardhat.config.ts` before `hardhat.config.js` when
+QRL Korythos looks for `korythos.config.ts` before `korythos.config.js` when
 TypeScript support is available.
 
 ## TypeScript tests
@@ -116,18 +116,18 @@ describe("network", function () {
 });
 ~~~
 
-Run it like any other QRL Hardhat test:
+Run it like any other QRL Korythos test:
 
 ~~~sh
-npx hardhat test --network hardhatqrvm
+npx korythos test --network korythosqrvm
 ~~~
 
-Hardhat also injects runtime globals such as `network` and `qrl` when tests
+Korythos also injects runtime globals such as `network` and `qrl` when tests
 run, but explicit `hre` imports are easier to type-check in strict projects.
 
 ## TypeScript scripts
 
-TypeScript scripts can be run with `hardhat run`:
+TypeScript scripts can be run with `korythos run`:
 
 ~~~ts
 import hre from "@theqrl/korythos";
@@ -151,17 +151,17 @@ main()
 Run the script with the selected QRL network:
 
 ~~~sh
-npx hardhat run scripts/deploy.ts --network hardhatqrvm
+npx korythos run scripts/deploy.ts --network korythosqrvm
 
 QRL_RPC_URL=http://127.0.0.1:33462 \
 QRL_ACCOUNT_SEED=<qrl-extended-seed> \
-npx hardhat run scripts/deploy.ts --network qrl
+npx korythos run scripts/deploy.ts --network qrl
 ~~~
 
 ## Limitations
 
 - TypeScript support depends on local `typescript` and `ts-node` packages.
-- The global Hardhat execution mode does not enable TypeScript project support.
+- The global Korythos execution mode does not enable TypeScript project support.
 - This fork does not provide Ethereum plugin type extensions such as Ethers or
   Waffle helpers.
 - QRL contract helpers live under `hre.qrl` and use QRL addresses and `qrl_*`

@@ -2,7 +2,7 @@
 
 Writing automated tests when building smart contracts is important because
 contract bugs are hard to fix after deployment. For this tutorial we are going
-to use **hardhatqrvm**, a local in-process QRL VM network, and [Mocha](https://mochajs.org/)
+to use **korythosqrvm**, a local in-process QRL VM network, and [Mocha](https://mochajs.org/)
 as our test runner.
 
 ## Writing tests
@@ -36,13 +36,13 @@ describe("Token contract", function () {
 On your terminal run:
 
 ```sh
-npx hardhat test --network hardhatqrvm
+npx korythos test --network korythosqrvm
 ```
 
 You should see output like this:
 
 ```text
-$ npx hardhat test --network hardhatqrvm
+$ npx korythos test --network korythosqrvm
 All contracts have already been compiled, skipping compilation.
 
 
@@ -59,8 +59,8 @@ This means the test passed. Let's now explain the important lines:
 const [owner] = await network.provider.send("qrl_accounts");
 ```
 
-This asks the configured QRL provider for available accounts. With `hardhatqrvm`,
-the accounts come from `networks.hardhatqrvm.accounts` in `hardhat.config.js`.
+This asks the configured QRL provider for available accounts. With `korythosqrvm`,
+the accounts come from `networks.korythosqrvm.accounts` in `korythos.config.js`.
 
 ```js
 const Token = await qrl.getContractFactory("Token");
@@ -220,6 +220,6 @@ describe("Token contract", function () {
 });
 ```
 
-Keep in mind that when you run `npx hardhat test`, your contracts will be
+Keep in mind that when you run `npx korythos test`, your contracts will be
 compiled if they have changed since the last time you ran your tests.
 

@@ -2,28 +2,28 @@ import debug from "debug";
 import fsExtra from "fs-extra";
 
 import { task } from "../internal/core/config/config-env";
-import { HardhatError } from "../internal/core/errors";
+import { KorythosError } from "../internal/core/errors";
 import { ERRORS } from "../internal/core/errors-list";
-import { runScriptWithHardhat } from "../internal/util/scripts-runner";
+import { runScriptWithKorythos } from "../internal/util/scripts-runner";
 
 import { TASK_COMPILE, TASK_RUN } from "./task-names";
 
 export default function () {
-  const log = debug("hardhat:core:tasks:run");
+  const log = debug("korythos:core:tasks:run");
 
   task(TASK_RUN, "Runs a user-defined script after compiling the project")
     .addPositionalParam(
       "script",
-      "A js file to be run within Hardhat's environment"
+      "A js file to be run within Korythos's environment"
     )
     .addFlag("noCompile", "Don't compile before running this task")
     .setAction(
       async (
         { script, noCompile }: { script: string; noCompile: boolean },
-        { run, hardhatArguments }
+        { run, korythosArguments }
       ) => {
         if (!(await fsExtra.pathExists(script))) {
-          throw new HardhatError(ERRORS.BUILTIN_TASKS.RUN_FILE_NOT_FOUND, {
+          throw new KorythosError(ERRORS.BUILTIN_TASKS.RUN_FILE_NOT_FOUND, {
             script,
           });
         }
@@ -37,12 +37,12 @@ export default function () {
         );
 
         try {
-          process.exitCode = await runScriptWithHardhat(
-            hardhatArguments,
+          process.exitCode = await runScriptWithKorythos(
+            korythosArguments,
             script
           );
         } catch (error) {
-          throw new HardhatError(
+          throw new KorythosError(
             ERRORS.BUILTIN_TASKS.RUN_SCRIPT_ERROR,
             {
               script,

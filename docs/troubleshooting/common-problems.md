@@ -1,14 +1,14 @@
 # Common problems
 
-This page collects the QRL Hardhat issues most likely to appear while compiling,
-testing, deploying, or running scripts against `hardhatqrvm` and HTTP go-qrl
+This page collects the QRL Korythos issues most likely to appear while compiling,
+testing, deploying, or running scripts against `korythosqrvm` and HTTP go-qrl
 networks.
 
 For debug output and stack traces, see
 [verbose-logging.md](verbose-logging.md). For a code-by-code reference, see
 [error-codes.md](error-codes.md).
 
-## hardhatqrvm cannot load the QRL runtime
+## korythosqrvm cannot load the QRL runtime
 
 Typical error:
 
@@ -21,7 +21,7 @@ and is never silently ignored.
 
 Installed packages ship the runtime bundled, so this error normally appears
 only when the development override is set but points at a missing or unbuilt
-checkout (a set override never falls back to the bundle), or when Hardhat
+checkout (a set override never falls back to the bundle), or when Korythos
 runs from its source tree where no bundle exists.
 
 Fix — either unset `QRLJS_MONOREPO_PATH`/`qrlJsMonorepoPath` to use the
@@ -32,27 +32,27 @@ cd /path/to/qrljs-monorepo
 npm install
 npm run build
 
-cd /path/to/qrl-hardhat-project
+cd /path/to/qrl-korythos-project
 QRLJS_MONOREPO_PATH=/path/to/qrljs-monorepo \
-npx hardhat test --network hardhatqrvm
+npx korythos test --network korythosqrvm
 ~~~
 
-You can also set the path in `hardhat.config.js`:
+You can also set the path in `korythos.config.js`:
 
 ~~~js
 module.exports = {
   networks: {
-    hardhatqrvm: {
+    korythosqrvm: {
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
     },
   },
 };
 ~~~
 
-If you do not need `hardhatqrvm`, use an HTTP go-qrl network instead:
+If you do not need `korythosqrvm`, use an HTTP go-qrl network instead:
 
 ~~~sh
-HARDHAT_DEFAULT_NETWORK=qrl npx hardhat test
+KORYTHOS_DEFAULT_NETWORK=qrl npx korythos test
 ~~~
 
 ## BDLR109: Cannot connect to the network
@@ -88,11 +88,11 @@ A successful response looks like:
 Run with the current endpoint:
 
 ~~~sh
-QRL_RPC_URL=http://localhost:<current-port> npx hardhat test --network qrl
+QRL_RPC_URL=http://localhost:<current-port> npx korythos test --network qrl
 ~~~
 
 For private devnets, prefer passing `QRL_RPC_URL` at runtime instead of
-committing a machine-specific port to `hardhat.config.js`.
+committing a machine-specific port to `korythos.config.js`.
 
 ## Private network port changed
 
@@ -114,14 +114,14 @@ el-1-... 0.0.0.0:32842->8545/tcp
 Then run:
 
 ~~~sh
-QRL_RPC_URL=http://localhost:32842 npx hardhat test --network qrl
+QRL_RPC_URL=http://localhost:32842 npx korythos test --network qrl
 ~~~
 
 Use the actual port shown by your environment.
 
 ## No accounts are returned
 
-If `qrl_accounts` returns an empty list, Hardhat cannot deploy or send
+If `qrl_accounts` returns an empty list, Korythos cannot deploy or send
 transactions on that network.
 
 For HTTP networks, use one of these account modes:
@@ -136,7 +136,7 @@ accounts: [process.env.QRL_ACCOUNT_SEED]
 accounts: "remote"
 ~~~
 
-For `hardhatqrvm`, configure local accounts:
+For `korythosqrvm`, configure local accounts:
 
 ~~~js
 accounts: [
@@ -150,7 +150,7 @@ accounts: [
 Check accounts with:
 
 ~~~sh
-npx hardhat accounts --network hardhatqrvm
+npx korythos accounts --network korythosqrvm
 ~~~
 
 or with direct RPC:
@@ -169,7 +169,7 @@ For local signing:
 ~~~sh
 QRL_RPC_URL=http://localhost:<port> \
 QRL_ACCOUNT_SEED=<qrl-extended-seed> \
-npx hardhat run scripts/deploy.js --network qrl
+npx korythos run scripts/deploy.js --network qrl
 ~~~
 
 The seed must be a `0x`-prefixed 51-byte QRL extended seed hex string. Do not
@@ -192,22 +192,22 @@ Fix one of these:
 - use an account returned by `qrl_accounts`,
 - set `QRL_ACCOUNT_SEED` for the account you want to sign with,
 - configure `accounts: "remote"` and unlock/manage the account in the node,
-- add the account to `hardhatqrvm.accounts` for local tests.
+- add the account to `korythosqrvm.accounts` for local tests.
 
 Recipient addresses do not need to be managed. Sender addresses do.
 
 ## Contract console.log prints nothing
 
-Contract-side `console.log` output is printed only by `hardhatqrvm`. If the same
+Contract-side `console.log` output is printed only by `korythosqrvm`. If the same
 contract runs on an HTTP go-qrl network, the console call succeeds silently and
 no logs are printed.
 
 Check these items:
 
-- run the script or test with `--network hardhatqrvm`,
+- run the script or test with `--network korythosqrvm`,
 - make sure the contract imports `@theqrl/korythos/console.hyp`,
-- check that `networks.hardhatqrvm.consoleLog` is not set to `false`,
-- if Hardhat warns that the loaded QRL runtime does not support contract
+- check that `networks.korythosqrvm.consoleLog` is not set to `false`,
+- if Korythos warns that the loaded QRL runtime does not support contract
   console logging: update the installed package (bundled runtime) or rebuild
   the `qrljs-monorepo` checkout when a development override is active.
 
@@ -229,7 +229,7 @@ This avoids private-network errors such as missing a required RPC argument.
 
 ## Chain id mismatch
 
-If a network config sets `chainId`, QRL Hardhat validates it against
+If a network config sets `chainId`, QRL Korythos validates it against
 `qrl_chainId`. A mismatch fails early so transactions are not sent to the wrong
 network.
 
@@ -242,11 +242,11 @@ curl -s -X POST "$QRL_RPC_URL" \
 ~~~
 
 Then either connect to the intended network or update the `chainId` in
-`hardhat.config.js`.
+`korythos.config.js`.
 
 ## Gas or block gas limit failures
 
-Private networks may use a lower block gas limit than `hardhatqrvm`. If a deploy or
+Private networks may use a lower block gas limit than `korythosqrvm`. If a deploy or
 state-changing test fails only on a private network, check the latest block:
 
 ~~~sh
@@ -265,7 +265,7 @@ const tx = await contract.method(arg1, arg2, {
 await tx.wait();
 ~~~
 
-QRL Hardhat normalizes numeric transaction quantity fields before sending RPC
+QRL Korythos normalizes numeric transaction quantity fields before sending RPC
 requests, including `gas`, `gasLimit`, `gasPrice`, `value`, `nonce`, `chainId`,
 `maxFeePerGas`, and `maxPriorityFeePerGas`.
 
@@ -310,7 +310,7 @@ Artifact for contract "Sample" not found.
 Fix:
 
 ~~~sh
-npx hardhat compile
+npx korythos compile
 ~~~
 
 Also check:
@@ -322,8 +322,8 @@ Also check:
 If artifacts look stale, rebuild from scratch:
 
 ~~~sh
-npx hardhat clean
-npx hardhat compile
+npx korythos clean
+npx korythos compile
 ~~~
 
 ## Function is overloaded
@@ -352,7 +352,7 @@ Unambiguous function names are still available by short name.
 
 ## Invalid QRL ABI operation
 
-`BDLR117` means QRL Hardhat could not encode or decode the requested ABI
+`BDLR117` means QRL Korythos could not encode or decode the requested ABI
 operation. Common causes are:
 
 - wrong function or event name,
@@ -396,7 +396,7 @@ This warning can appear on newer Node.js versions:
 ~~~
 
 It comes from a dependency using Node's deprecated `punycode` module. It is not a
-Hardhat test failure by itself. Treat the actual failing error below it as the
+Korythos test failure by itself. Treat the actual failing error below it as the
 root cause.
 
 ## Legacy eth_* RPC methods

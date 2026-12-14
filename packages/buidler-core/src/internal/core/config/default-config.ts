@@ -1,6 +1,6 @@
-import { HardhatConfig } from "../../../types";
+import { KorythosConfig } from "../../../types";
 
-const defaultConfig: HardhatConfig = {
+const defaultConfig: KorythosConfig = {
   defaultNetwork: "qrl",
   hyperion: {
     version: "local",
@@ -13,7 +13,7 @@ const defaultConfig: HardhatConfig = {
     qrl: {
       url: "http://127.0.0.1:33462",
     },
-    hardhatqrvm: {
+    korythosqrvm: {
       chainId: 1,
       accounts: [],
       automine: true,

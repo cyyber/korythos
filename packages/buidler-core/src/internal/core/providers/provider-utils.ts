@@ -1,10 +1,10 @@
 import { IQrlProvider } from "../../../types";
-import { HardhatError } from "../errors";
+import { KorythosError } from "../errors";
 import { ERRORS } from "../errors-list";
 
 export function rpcQuantityToNumber(quantity?: string) {
   if (quantity === undefined) {
-    throw new HardhatError(ERRORS.NETWORK.INVALID_RPC_QUANTITY_VALUE, {
+    throw new KorythosError(ERRORS.NETWORK.INVALID_RPC_QUANTITY_VALUE, {
       value: quantity,
     });
   }
@@ -13,7 +13,7 @@ export function rpcQuantityToNumber(quantity?: string) {
     typeof quantity !== "string" ||
     quantity.match(/^0x(?:0|(?:[1-9a-fA-F][0-9a-fA-F]*))$/) === null
   ) {
-    throw new HardhatError(ERRORS.NETWORK.INVALID_RPC_QUANTITY_VALUE, {
+    throw new KorythosError(ERRORS.NETWORK.INVALID_RPC_QUANTITY_VALUE, {
       value: quantity,
     });
   }

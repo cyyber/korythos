@@ -11,7 +11,7 @@ import {
   rpcHash,
   validateParams,
 } from "../input";
-import { CallParams, HardhatNode, QrlTraceConfig } from "../node";
+import { CallParams, KorythosNode, QrlTraceConfig } from "../node";
 
 export interface DebugModuleConfig {
   chainId: bigint;
@@ -22,12 +22,12 @@ export interface DebugModuleConfig {
   effectiveGasPrice: (transaction: any, context: Record<string, any>) => bigint;
 }
 
-// tslint:disable only-hardhat-error
+// tslint:disable only-korythos-error
 
 export class DebugModule {
   constructor(
     private readonly _config: DebugModuleConfig,
-    private readonly _node: HardhatNode
+    private readonly _node: KorythosNode
   ) {}
 
   public async processRequest(

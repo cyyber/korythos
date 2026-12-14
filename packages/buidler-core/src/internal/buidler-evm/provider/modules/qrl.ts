@@ -25,7 +25,7 @@ import {
   RpcTransactionRequest,
   validateParams,
 } from "../input";
-import { CallParams, HardhatNode } from "../node";
+import { CallParams, KorythosNode } from "../node";
 import {
   bufferToRpcData,
   getRpcBlock,
@@ -63,12 +63,12 @@ interface QrlExecutionRequest {
   nonce?: bigint;
 }
 
-// tslint:disable only-hardhat-error
+// tslint:disable only-korythos-error
 
 export class QrlModule {
   constructor(
     private readonly _config: QrlModuleConfig,
-    private readonly _node: HardhatNode,
+    private readonly _node: KorythosNode,
     private readonly _throwOnTransactionFailures: boolean = true,
     private readonly _throwOnCallFailures: boolean = true,
     private readonly _logger?: ModulesLogger,

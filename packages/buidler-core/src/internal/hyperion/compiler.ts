@@ -6,7 +6,7 @@ import * as path from "path";
 import { promisify } from "util";
 
 import { HyperionConfig } from "../../types";
-import { HardhatError } from "../core/errors";
+import { KorythosError } from "../core/errors";
 import { ERRORS } from "../core/errors-list";
 
 import { HyperionCompilerDownloader } from "./compiler-downloader";
@@ -77,9 +77,12 @@ export class Compiler {
       this._projectRoot
     );
     if (fingerprint === undefined) {
-      throw new HardhatError(ERRORS.BUILTIN_TASKS.HYPERION_COMPILER_NOT_FOUND, {
-        path: selectedPath,
-      });
+      throw new KorythosError(
+        ERRORS.BUILTIN_TASKS.HYPERION_COMPILER_NOT_FOUND,
+        {
+          path: selectedPath,
+        }
+      );
     }
 
     const identity: LocalCompilerIdentity = fingerprint;
@@ -105,7 +108,7 @@ export async function compileHyperion(
 
   // The input is passed through a temporary file instead of stdin so the
   // exec call stays a simple argv invocation on every platform.
-  const inputDir = fs.mkdtempSync(path.join(os.tmpdir(), "hardhat-hypc-in-"));
+  const inputDir = fs.mkdtempSync(path.join(os.tmpdir(), "korythos-hypc-in-"));
   const inputFile = path.join(inputDir, "input.json");
   fs.writeFileSync(inputFile, JSON.stringify(standardJsonInput));
 
@@ -298,7 +301,7 @@ function prepareNodeModulesIncludePath(
   }
 
   const tempRoot = fs.mkdtempSync(
-    path.join(os.tmpdir(), "hardhat-hypc-includes-")
+    path.join(os.tmpdir(), "korythos-hypc-includes-")
   );
   const allowPaths: string[] = [];
   let linkedPackages = 0;

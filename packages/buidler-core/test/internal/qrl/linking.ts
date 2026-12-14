@@ -8,7 +8,7 @@ import {
   linkQrlBytecode,
 } from "../../../src/internal/qrl/linking";
 import { Artifact } from "../../../src/types";
-import { expectHardhatError } from "../../helpers/errors";
+import { expectKorythosError } from "../../helpers/errors";
 
 const LIBRARY_ADDRESS = `Q${"ab".repeat(64)}`;
 const OTHER_LIBRARY_ADDRESS = `Q${"cd".repeat(64)}`;
@@ -189,7 +189,7 @@ describe("QRL library linking", function () {
       ],
     });
 
-    expectHardhatError(
+    expectKorythosError(
       () => linkQrlBytecode(artifact, { WrongLib: LIBRARY_ADDRESS }),
       ERRORS.NETWORK.LINKING_UNKNOWN_LIBRARY
     );
@@ -203,7 +203,7 @@ describe("QRL library linking", function () {
       ],
     });
 
-    expectHardhatError(
+    expectKorythosError(
       () => linkQrlBytecode(artifact, { MathLib: LIBRARY_ADDRESS }),
       ERRORS.NETWORK.LINKING_AMBIGUOUS_LIBRARY
     );
@@ -220,7 +220,7 @@ describe("QRL library linking", function () {
       ],
     });
 
-    expectHardhatError(
+    expectKorythosError(
       () =>
         linkQrlBytecode(artifact, {
           MathLib: LIBRARY_ADDRESS,
@@ -248,7 +248,7 @@ describe("QRL library linking", function () {
       ],
     });
 
-    expectHardhatError(
+    expectKorythosError(
       () => linkQrlBytecode(artifact, { MathLib: "0x1234" }),
       ERRORS.NETWORK.LINKING_INVALID_ADDRESS
     );
@@ -270,7 +270,7 @@ describe("QRL library linking", function () {
       bytecode: artifact.bytecode.replace("__$", "000"),
     };
 
-    expectHardhatError(
+    expectKorythosError(
       () => linkQrlBytecode(corrupted, { MathLib: LIBRARY_ADDRESS }),
       ERRORS.NETWORK.LINKING_PLACEHOLDER_MISMATCH
     );
@@ -287,7 +287,7 @@ describe("QRL library linking", function () {
       ],
     });
 
-    expectHardhatError(
+    expectKorythosError(
       () => assertDeployableBytecode(artifact, artifact.bytecode),
       ERRORS.NETWORK.UNLINKED_BYTECODE
     );

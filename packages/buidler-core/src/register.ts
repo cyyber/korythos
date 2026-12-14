@@ -1,9 +1,9 @@
 import debug from "debug";
 
-import { HardhatContext } from "./internal/context";
+import { KorythosContext } from "./internal/context";
 import { loadConfigAndTasks } from "./internal/core/config/config-loading";
-import { getEnvHardhatArguments } from "./internal/core/params/env-variables";
-import { HARDHAT_PARAM_DEFINITIONS } from "./internal/core/params/hardhat-params";
+import { getEnvKorythosArguments } from "./internal/core/params/env-variables";
+import { KORYTHOS_PARAM_DEFINITIONS } from "./internal/core/params/korythos-params";
 import { Environment } from "./internal/core/runtime-environment";
 import { loadTsNodeIfPresent } from "./internal/core/typescript-support";
 import {
@@ -11,11 +11,11 @@ import {
   isNodeCalledWithoutAScript,
 } from "./internal/util/console";
 
-if (!HardhatContext.isCreated()) {
+if (!KorythosContext.isCreated()) {
   // tslint:disable-next-line no-var-requires
   require("source-map-support/register");
 
-  const ctx = HardhatContext.createHardhatContext();
+  const ctx = KorythosContext.createKorythosContext();
 
   if (isNodeCalledWithoutAScript()) {
     disableReplWriterShowProxy();
@@ -23,31 +23,31 @@ if (!HardhatContext.isCreated()) {
 
   loadTsNodeIfPresent();
 
-  const hardhatArguments = getEnvHardhatArguments(
-    HARDHAT_PARAM_DEFINITIONS,
+  const korythosArguments = getEnvKorythosArguments(
+    KORYTHOS_PARAM_DEFINITIONS,
     process.env
   );
 
-  if (hardhatArguments.verbose) {
-    debug.enable("hardhat*");
+  if (korythosArguments.verbose) {
+    debug.enable("korythos*");
   }
 
-  const config = loadConfigAndTasks(hardhatArguments);
+  const config = loadConfigAndTasks(korythosArguments);
 
   // TODO: This is here for backwards compatibility.
   // There are very few projects using this.
-  if (hardhatArguments.network === undefined) {
-    hardhatArguments.network = config.defaultNetwork;
+  if (korythosArguments.network === undefined) {
+    korythosArguments.network = config.defaultNetwork;
   }
 
   const env = new Environment(
     config,
-    hardhatArguments,
+    korythosArguments,
     ctx.tasksDSL.getTaskDefinitions(),
     ctx.extendersManager.getExtenders()
   );
 
-  ctx.setHardhatRuntimeEnvironment(env);
+  ctx.setKorythosRuntimeEnvironment(env);
 
   env.injectToGlobal();
 }

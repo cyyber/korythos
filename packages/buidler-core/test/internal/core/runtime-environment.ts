@@ -3,26 +3,26 @@ import path from "path";
 import sinon from "sinon";
 
 import { types } from "../../../src/config";
-import { HardhatContext } from "../../../src/internal/context";
+import { KorythosContext } from "../../../src/internal/context";
 import { ERRORS } from "../../../src/internal/core/errors-list";
 import { Environment } from "../../../src/internal/core/runtime-environment";
 import { TasksDSL } from "../../../src/internal/core/tasks/dsl";
-import { resetHardhatContext } from "../../../src/internal/reset";
+import { resetKorythosContext } from "../../../src/internal/reset";
 import {
-  HardhatArguments,
-  HardhatRuntimeEnvironment,
+  KorythosArguments,
+  KorythosRuntimeEnvironment,
   ParamDefinition,
-  ResolvedHardhatConfig,
+  ResolvedKorythosConfig,
   TasksMap,
 } from "../../../src/types";
 import {
-  expectHardhatError,
-  expectHardhatErrorAsync,
+  expectKorythosError,
+  expectKorythosErrorAsync,
 } from "../../helpers/errors";
 import { useFixtureProject } from "../../helpers/project";
 
 describe("Environment", () => {
-  const config: ResolvedHardhatConfig = {
+  const config: ResolvedKorythosConfig = {
     defaultNetwork: "default",
     networks: {
       local: {
@@ -50,7 +50,7 @@ describe("Environment", () => {
     mocha: {},
   };
 
-  const args: HardhatArguments = {
+  const args: KorythosArguments = {
     network: "local",
     showStackTraces: false,
     version: false,
@@ -60,11 +60,11 @@ describe("Environment", () => {
   };
 
   let tasks: TasksMap;
-  let env: HardhatRuntimeEnvironment;
+  let env: KorythosRuntimeEnvironment;
   let dsl: TasksDSL;
 
   beforeEach(() => {
-    const ctx = HardhatContext.createHardhatContext();
+    const ctx = KorythosContext.createKorythosContext();
     dsl = ctx.tasksDSL;
     dsl.task("example", async (ret) => {
       return 27;
@@ -115,10 +115,10 @@ describe("Environment", () => {
     tasks = ctx.tasksDSL.getTaskDefinitions();
 
     env = new Environment(config, args, tasks);
-    ctx.setHardhatRuntimeEnvironment(env);
+    ctx.setKorythosRuntimeEnvironment(env);
   });
 
-  afterEach(() => resetHardhatContext());
+  afterEach(() => resetKorythosContext());
 
   describe("Environment", () => {
     it("should create an environment", () => {
@@ -150,7 +150,7 @@ describe("Environment", () => {
         assert.isDefined(taskResult);
 
         // same task throws with required param missing
-        await expectHardhatErrorAsync(async () => {
+        await expectKorythosErrorAsync(async () => {
           await env.run("complexExampleTask", {});
         }, ERRORS.ARGUMENTS.MISSING_TASK_ARGUMENT);
       });
@@ -241,7 +241,7 @@ describe("Environment", () => {
           taskNameToRun: string,
           taskArguments: any
         ) => {
-          await expectHardhatErrorAsync(async () => {
+          await expectKorythosErrorAsync(async () => {
             await env.run(taskNameToRun, taskArguments);
             console.error(
               `should have thrown task run: '${taskNameToRun}' with arguments: `,
@@ -316,8 +316,8 @@ describe("Environment", () => {
     });
 
     it("Should throw if the chosen network doesn't exist", () => {
-      expectHardhatError(() => {
-        const ctx = HardhatContext.getHardhatContext();
+      expectKorythosError(() => {
+        const ctx = KorythosContext.getKorythosContext();
         env = new Environment(
           config,
           { ...args, network: "NOPE" },
@@ -328,7 +328,7 @@ describe("Environment", () => {
     });
 
     it("Should choose the default network if none is selected", () => {
-      const ctx = HardhatContext.getHardhatContext();
+      const ctx = KorythosContext.getKorythosContext();
       env = new Environment(
         config,
         { ...args, network: undefined },
@@ -346,7 +346,7 @@ describe("Environment", () => {
 
     it("environment should contains plugin extensions", async () => {
       require(path.join(process.cwd(), "plugins", "example"));
-      const ctx = HardhatContext.getHardhatContext();
+      const ctx = KorythosContext.getKorythosContext();
       env = new Environment(
         config,
         args,

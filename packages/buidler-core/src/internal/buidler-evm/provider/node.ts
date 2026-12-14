@@ -61,7 +61,7 @@ export interface QrlNodeRuntime {
   };
 }
 
-export interface HardhatNodeOptions {
+export interface KorythosNodeOptions {
   genesis?: Record<string, any>;
   genesisHeader?: Record<string, any>;
   context?: Record<string, any>;
@@ -209,13 +209,13 @@ interface NodeSnapshot {
   stateBeforeByBlock: Map<string, any>;
 }
 
-// tslint:disable only-hardhat-error
+// tslint:disable only-korythos-error
 
-export class HardhatNode extends EventEmitter {
+export class KorythosNode extends EventEmitter {
   public static async create(
     runtime: QrlNodeRuntime,
-    options: HardhatNodeOptions = {}
-  ): Promise<HardhatNode> {
+    options: KorythosNodeOptions = {}
+  ): Promise<KorythosNode> {
     const localAccounts = options.accounts ?? [];
     const genesis: Record<string, any> = { ...options.genesis };
     for (const account of localAccounts) {
@@ -259,7 +259,7 @@ export class HardhatNode extends EventEmitter {
       });
     });
 
-    return new HardhatNode(
+    return new KorythosNode(
       runtime,
       vm,
       blockchain,

@@ -1,13 +1,13 @@
 # Writing scripts
 
-Scripts are regular JavaScript files that use the Hardhat Runtime Environment to
+Scripts are regular JavaScript files that use the Korythos Runtime Environment to
 compile, deploy, query, and maintain QRL contracts. They are useful for
 deployments, admin actions, migrations, smoke tests, and one-off network checks.
 
-The recommended way to run a script is through QRL Hardhat:
+The recommended way to run a script is through QRL Korythos:
 
 ~~~sh
-npx hardhat run scripts/deploy.js --network hardhatqrvm
+npx korythos run scripts/deploy.js --network korythosqrvm
 ~~~
 
 or against an HTTP go-qrl network:
@@ -15,10 +15,10 @@ or against an HTTP go-qrl network:
 ~~~sh
 QRL_RPC_URL=http://127.0.0.1:33462 \
 QRL_ACCOUNT_SEED=<qrl-extended-seed> \
-npx hardhat run scripts/deploy.js --network qrl
+npx korythos run scripts/deploy.js --network qrl
 ~~~
 
-`hardhat run` compiles the project first, creates the selected network provider,
+`korythos run` compiles the project first, creates the selected network provider,
 and injects the runtime fields into the script global scope.
 
 ## Script structure
@@ -39,10 +39,10 @@ main()
   });
 ~~~
 
-When run through `hardhat run`, these globals are available:
+When run through `korythos run`, these globals are available:
 
 - `config`
-- `hardhatArguments`
+- `korythosArguments`
 - `network`
 - `run`
 - `tasks`
@@ -84,10 +84,10 @@ main()
 contract wrapper. The sender defaults to the network's `from` config or the
 first `qrl_accounts` account.
 
-Run it on `hardhatqrvm`:
+Run it on `korythosqrvm`:
 
 ~~~sh
-npx hardhat run scripts/deploy.js --network hardhatqrvm
+npx korythos run scripts/deploy.js --network korythosqrvm
 ~~~
 
 Run it on an HTTP network:
@@ -95,7 +95,7 @@ Run it on an HTTP network:
 ~~~sh
 QRL_RPC_URL=http://127.0.0.1:33462 \
 QRL_ACCOUNT_SEED=<qrl-extended-seed> \
-npx hardhat run scripts/deploy.js --network qrl
+npx korythos run scripts/deploy.js --network qrl
 ~~~
 
 `deploy` takes transaction overrides first and constructor arguments second.
@@ -198,7 +198,7 @@ const [balance] = token.decodeFunctionResult("balanceOf", result);
 
 ## Running tasks from scripts
 
-Use `run` to invoke another Hardhat task:
+Use `run` to invoke another Korythos task:
 
 ~~~js
 async function main() {
@@ -208,13 +208,13 @@ async function main() {
 }
 ~~~
 
-`hardhat run` already runs compile before the script. Calling `run("compile")`
+`korythos run` already runs compile before the script. Calling `run("compile")`
 can still be useful in standalone scripts that import `@theqrl/korythos`
 directly.
 
 ## Standalone scripts
 
-You can execute a script with `node` if it imports QRL Hardhat explicitly:
+You can execute a script with `node` if it imports QRL Korythos explicitly:
 
 ~~~js
 const hre = require("@theqrl/korythos");
@@ -242,8 +242,8 @@ Run it with:
 node scripts/deploy-standalone.js
 ~~~
 
-Use `HARDHAT_DEFAULT_NETWORK` or the config default to select the network when
-not using the Hardhat CLI.
+Use `KORYTHOS_DEFAULT_NETWORK` or the config default to select the network when
+not using the Korythos CLI.
 
 ## Network environment
 
@@ -257,7 +257,7 @@ Common environment variables for scripts:
 - `HYPERION_HYPC_PATH`: local Hyperion compiler binary.
 - `HYPERION_COMPILER_REPOSITORY_URL`: optional HTTP(S) Hyperion compiler
   repository.
-- `HARDHAT_DEFAULT_NETWORK`: default network override if your config uses it.
+- `KORYTHOS_DEFAULT_NETWORK`: default network override if your config uses it.
 
 Private devnets often expose dynamic Docker or Kurtosis ports. Check the current
 host port and pass it with `QRL_RPC_URL` instead of hardcoding a machine-specific
@@ -282,7 +282,7 @@ Unambiguous functions are also available by name.
 
 ## Timeouts
 
-HTTP/private QRL networks can be slower than `hardhatqrvm`. Pass a larger timeout
+HTTP/private QRL networks can be slower than `korythosqrvm`. Pass a larger timeout
 when waiting for deployment or transaction receipts:
 
 ~~~js
@@ -298,7 +298,7 @@ wait timeouts where needed.
 
 Old upstream Buidler examples often use Ethers.js, Web3.js, Waffle, Truffle,
 Ganache, Solidity contracts, Ethereum addresses, and `eth_*` JSON-RPC methods.
-Those examples are not the QRL Hardhat scripting surface.
+Those examples are not the QRL Korythos scripting surface.
 
 Use Hyperion `.hyp` contracts, QRL addresses, QRL extended seeds, `hre.qrl`, and
 `qrl_*` JSON-RPC methods instead.

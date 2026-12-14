@@ -9,7 +9,10 @@ import {
 } from "../../src/internal/artifacts";
 import { ERRORS } from "../../src/internal/core/errors-list";
 import { Artifact } from "../../src/types";
-import { expectHardhatError, expectHardhatErrorAsync } from "../helpers/errors";
+import {
+  expectKorythosError,
+  expectKorythosErrorAsync,
+} from "../helpers/errors";
 import { useTmpDir } from "../helpers/fs";
 
 describe("Artifacts utils", function () {
@@ -220,14 +223,14 @@ describe("Artifacts utils", function () {
     });
 
     it("Should throw when reading a non-existent contract (async)", async function () {
-      await expectHardhatErrorAsync(
+      await expectKorythosErrorAsync(
         () => readArtifact(this.tmpDir, "NonExistent"),
         ERRORS.ARTIFACTS.NOT_FOUND
       );
     });
 
     it("Should throw when reading a non-existent contract (sync)", async function () {
-      expectHardhatError(
+      expectKorythosError(
         () => readArtifactSync(this.tmpDir, "NonExistent"),
         ERRORS.ARTIFACTS.NOT_FOUND
       );

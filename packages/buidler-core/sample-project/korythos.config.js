@@ -14,16 +14,16 @@ const accounts =
 const localAccountAddress = `Q${"01".repeat(64)}`;
 
 module.exports = {
-  // hardhatqrvm is the default because it runs tests in-process using the QRL VM
+  // korythosqrvm is the default because it runs tests in-process using the QRL VM
   // runtime bundled with this package. Use --network qrl /
-  // HARDHAT_DEFAULT_NETWORK=qrl to connect to a running HTTP node instead.
-  defaultNetwork: process.env.HARDHAT_DEFAULT_NETWORK || "hardhatqrvm",
+  // KORYTHOS_DEFAULT_NETWORK=qrl to connect to a running HTTP node instead.
+  defaultNetwork: process.env.KORYTHOS_DEFAULT_NETWORK || "korythosqrvm",
   networks: {
     qrl: {
       url: process.env.QRL_RPC_URL || "http://127.0.0.1:33462",
       accounts,
     },
-    hardhatqrvm: {
+    korythosqrvm: {
       chainId: 1,
       // Optional development override: point at a built qrljs-monorepo
       // checkout to replace the runtime bundled with the package.

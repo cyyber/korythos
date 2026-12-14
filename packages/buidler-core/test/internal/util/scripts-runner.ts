@@ -1,9 +1,9 @@
 import { assert } from "chai";
 
 import {
-  resolveHardhatRegisterPath,
+  resolveKorythosRegisterPath,
   runScript,
-  runScriptWithHardhat,
+  runScriptWithKorythos,
 } from "../../../src/internal/util/scripts-runner";
 import { useEnvironment } from "../../helpers/environment";
 import { useFixtureProject } from "../../helpers/project";
@@ -35,9 +35,9 @@ describe("Scripts runner", function () {
   });
 
   it("Should resolve to the status code of the script run", async function () {
-    const hardhatRegisterPath = resolveHardhatRegisterPath();
+    const korythosRegisterPath = resolveKorythosRegisterPath();
 
-    const extraNodeArgs = ["--require", hardhatRegisterPath];
+    const extraNodeArgs = ["--require", korythosRegisterPath];
     const scriptArgs: string[] = [];
 
     const runScriptCases = [
@@ -100,36 +100,36 @@ describe("Scripts runner", function () {
     );
   });
 
-  describe("runWithHardhat", function () {
+  describe("runWithKorythos", function () {
     useEnvironment();
 
-    it("Should load hardhat/register successfully", async function () {
+    it("Should load korythos/register successfully", async function () {
       const [
-        statusCodeWithHardhat,
-        statusCodeWithoutHardhat,
+        statusCodeWithKorythos,
+        statusCodeWithoutKorythos,
       ] = await Promise.all([
-        runScriptWithHardhat(
-          this.env.hardhatArguments,
+        runScriptWithKorythos(
+          this.env.korythosArguments,
           "./successful-script.js"
         ),
         runScript("./successful-script.js"),
       ]);
 
-      assert.equal(statusCodeWithHardhat, 0);
+      assert.equal(statusCodeWithKorythos, 0);
 
       // We check here that the script is correctly testing this:
-      assert.notEqual(statusCodeWithoutHardhat, 0);
+      assert.notEqual(statusCodeWithoutKorythos, 0);
     });
 
-    it("Should forward all the Hardhat arguments", async function () {
-      // This is only for testing purposes, as we can't set a Hardhat argument
+    it("Should forward all the Korythos arguments", async function () {
+      // This is only for testing purposes, as we can't set a Korythos argument
       // as the CLA does, and env variables always get forwarded to child
       // processes
-      this.env.hardhatArguments.network = "custom";
+      this.env.korythosArguments.network = "custom";
 
-      const statusCode = await runScriptWithHardhat(
-        this.env.hardhatArguments,
-        "./assert-hardhat-arguments.js"
+      const statusCode = await runScriptWithKorythos(
+        this.env.korythosArguments,
+        "./assert-korythos-arguments.js"
       );
 
       assert.equal(statusCode, 0);

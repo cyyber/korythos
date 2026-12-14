@@ -1,6 +1,6 @@
 import {
   Artifact,
-  HardhatRuntimeEnvironment,
+  KorythosRuntimeEnvironment,
   QrlBaseContract,
   QrlContract,
   QrlContractFactory,
@@ -15,7 +15,7 @@ import {
   QrlWaitOptions,
 } from "../../types";
 import { readArtifact } from "../artifacts";
-import { HardhatError } from "../core/errors";
+import { KorythosError } from "../core/errors";
 import { ERRORS } from "../core/errors-list";
 import { normalizeQrlTransactionQuantities } from "../core/providers/provider-utils";
 
@@ -89,7 +89,7 @@ const DIRECT_ALIAS_OVERRIDE_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 export function createQrlRuntimeHelpers(
-  bre: HardhatRuntimeEnvironment
+  bre: KorythosRuntimeEnvironment
 ): QrlRuntimeHelpers {
   async function readQrlArtifact(contractName: string): Promise<Artifact> {
     return readArtifact(bre.config.paths.artifacts, contractName);
@@ -206,7 +206,7 @@ export function createQrlRuntimeHelpers(
       return { ...tx, from: accounts[0] };
     }
 
-    throw new HardhatError(ERRORS.NETWORK.MISSING_QRL_SENDER, {
+    throw new KorythosError(ERRORS.NETWORK.MISSING_QRL_SENDER, {
       network: (bre.network as any)?.name ?? "unknown",
     });
   }
@@ -241,7 +241,7 @@ export function createQrlRuntimeHelpers(
       await sleep(pollIntervalMs);
     }
 
-    throw new HardhatError(ERRORS.NETWORK.NETWORK_TIMEOUT);
+    throw new KorythosError(ERRORS.NETWORK.NETWORK_TIMEOUT);
   }
 
   async function deployContract(
@@ -290,7 +290,7 @@ export function createQrlRuntimeHelpers(
     );
 
     if (isFailedReceipt(receipt)) {
-      throw new HardhatError(ERRORS.NETWORK.DEPLOYMENT_FAILED, {
+      throw new KorythosError(ERRORS.NETWORK.DEPLOYMENT_FAILED, {
         status: receipt.status,
         txHash: hash,
       });
@@ -300,7 +300,7 @@ export function createQrlRuntimeHelpers(
       receipt.contractAddress === undefined ||
       receipt.contractAddress === null
     ) {
-      throw new HardhatError(ERRORS.NETWORK.MISSING_CONTRACT_ADDRESS, {
+      throw new KorythosError(ERRORS.NETWORK.MISSING_CONTRACT_ADDRESS, {
         txHash: hash,
       });
     }
@@ -378,7 +378,7 @@ function assertReceiptMatchesTransaction(receipt: any, txHash: string) {
   }
 
   if (String(receipt.transactionHash).toLowerCase() !== txHash.toLowerCase()) {
-    throw new HardhatError(ERRORS.NETWORK.TRANSACTION_RECEIPT_MISMATCH, {
+    throw new KorythosError(ERRORS.NETWORK.TRANSACTION_RECEIPT_MISMATCH, {
       actual: receipt.transactionHash,
       expected: txHash,
     });
@@ -482,7 +482,7 @@ function assertFactoryDeployArguments(
   constructorDataOrArgs: unknown
 ): void {
   if (tx === null || typeof tx !== "object" || Array.isArray(tx)) {
-    throw new HardhatError(ERRORS.NETWORK.INVALID_QRL_ABI, {
+    throw new KorythosError(ERRORS.NETWORK.INVALID_QRL_ABI, {
       message: `Factory deploy() expects transaction overrides as its first argument and constructor arguments as its second, e.g. deploy({ from }, [constructorArg1, constructorArg2])`,
     });
   }
@@ -491,7 +491,7 @@ function assertFactoryDeployArguments(
     typeof constructorDataOrArgs !== "string" &&
     !Array.isArray(constructorDataOrArgs)
   ) {
-    throw new HardhatError(ERRORS.NETWORK.INVALID_QRL_ABI, {
+    throw new KorythosError(ERRORS.NETWORK.INVALID_QRL_ABI, {
       message: `Factory deploy() expects constructor arguments as an array (or raw hex data string) in its second argument, e.g. deploy({ from }, [constructorArg1])`,
     });
   }
@@ -605,7 +605,7 @@ function parseDirectAliasArgs(
     return { abiArgs: args.slice(0, inputCount), tx: overrides };
   }
 
-  throw new HardhatError(ERRORS.NETWORK.INVALID_QRL_ABI, {
+  throw new KorythosError(ERRORS.NETWORK.INVALID_QRL_ABI, {
     message: `Function ${fragment.name} expects ${inputCount} ABI arguments and an optional transaction overrides object, got ${args.length} arguments`,
   });
 }
@@ -619,14 +619,14 @@ function assertDirectAliasOverrides(
     typeof overrides !== "object" ||
     Array.isArray(overrides)
   ) {
-    throw new HardhatError(ERRORS.NETWORK.INVALID_QRL_ABI, {
+    throw new KorythosError(ERRORS.NETWORK.INVALID_QRL_ABI, {
       message: `Function ${fragment.name} expects a plain transaction overrides object as its final argument`,
     });
   }
 
   for (const key of Object.keys(overrides)) {
     if (!DIRECT_ALIAS_OVERRIDE_KEYS.has(key)) {
-      throw new HardhatError(ERRORS.NETWORK.INVALID_QRL_ABI, {
+      throw new KorythosError(ERRORS.NETWORK.INVALID_QRL_ABI, {
         message: `Unknown transaction override "${key}" for function ${
           fragment.name
         }; allowed overrides are: ${[...DIRECT_ALIAS_OVERRIDE_KEYS].join(
@@ -764,7 +764,7 @@ function assertFunctionArgCount(
   max: number
 ) {
   if (received < min || received > max) {
-    throw new HardhatError(ERRORS.NETWORK.INVALID_QRL_ABI, {
+    throw new KorythosError(ERRORS.NETWORK.INVALID_QRL_ABI, {
       message: `Function ${
         fragment.name
       } expects ${min} ABI arguments and up to ${
@@ -807,13 +807,13 @@ function normalizeHex(value: string): string {
 
 function assertHexData(value: string) {
   if (!HEX_DATA_REGEX.test(value)) {
-    throw new HardhatError(ERRORS.NETWORK.INVALID_HEX_DATA, { value });
+    throw new KorythosError(ERRORS.NETWORK.INVALID_HEX_DATA, { value });
   }
 
   const normalized =
     value.startsWith("0x") || value.startsWith("0X") ? value.slice(2) : value;
   if (normalized.length % 2 !== 0) {
-    throw new HardhatError(ERRORS.NETWORK.INVALID_HEX_DATA, { value });
+    throw new KorythosError(ERRORS.NETWORK.INVALID_HEX_DATA, { value });
   }
 }
 

@@ -1,6 +1,6 @@
 # Error codes
 
-QRL Hardhat errors use the `BDLR` prefix followed by a numeric code. This page
+QRL Korythos errors use the `BDLR` prefix followed by a numeric code. This page
 documents the error codes most likely to appear in QRL projects and the normal
 fixes for each one.
 
@@ -8,18 +8,18 @@ For broader troubleshooting examples, see [Common problems](common-problems.md).
 
 ## Project and config
 
-### BDLR1: You are not inside a Hardhat project
+### BDLR1: You are not inside a Korythos project
 
-QRL Hardhat could not find a `hardhat.config.js` file in the current directory
+QRL Korythos could not find a `korythos.config.js` file in the current directory
 or its parents.
 
 Fix:
 
 - run the command from your project root,
-- create a project with `npx hardhat`,
-- or pass `--config /path/to/hardhat.config.js`.
+- create a project with `npx korythos`,
+- or pass `--config /path/to/korythos.config.js`.
 
-### BDLR8: Invalid Hardhat config
+### BDLR8: Invalid Korythos config
 
 The config file loaded, but one or more fields failed validation.
 
@@ -27,7 +27,7 @@ Fix:
 
 - check the full validation message,
 - verify `networks`, `paths`, and `hyperion` fields,
-- use the reserved `hardhatqrvm` name for the in-process network and HTTP
+- use the reserved `korythosqrvm` name for the in-process network and HTTP
   fields such as `url`, `accounts`, `gas`, and `gasPrice` for remote networks.
 
 See [Configuration](../config/README.md).
@@ -50,7 +50,7 @@ file.
 
 ### BDLR100: Selected network does not exist
 
-The value passed to `--network` is not defined in `hardhat.config.js`.
+The value passed to `--network` is not defined in `korythos.config.js`.
 
 Fix:
 
@@ -66,7 +66,7 @@ Fix:
 
 - update the network `chainId`,
 - connect to the intended node,
-- or remove `chainId` if you do not want Hardhat to enforce it.
+- or remove `chainId` if you do not want Korythos to enforce it.
 
 Verify the endpoint:
 
@@ -78,7 +78,7 @@ curl -s -X POST "$QRL_RPC_URL" \
 
 ### BDLR104: Account is not managed
 
-The transaction `from` account is not available to Hardhat or the connected
+The transaction `from` account is not available to Korythos or the connected
 node.
 
 Fix:
@@ -86,13 +86,13 @@ Fix:
 - use an address returned by `qrl_accounts`,
 - set `QRL_ACCOUNT_SEED` for local HTTP signing,
 - configure `accounts: "remote"` and unlock/manage the account in go-qrl,
-- or add the account to `hardhatqrvm.accounts`.
+- or add the account to `korythosqrvm.accounts`.
 
 Recipient addresses do not need to be managed. Sender addresses do.
 
 ### BDLR105: Missing transaction parameter
 
-Hardhat is signing a transaction locally and a required transaction field is
+Korythos is signing a transaction locally and a required transaction field is
 missing.
 
 Fix:
@@ -128,7 +128,7 @@ Fix:
 
 ~~~sh
 QRL_RPC_URL=http://localhost:<current-port> \
-npx hardhat test --network qrl
+npx korythos test --network qrl
 ~~~
 
 For Docker-based private networks, find the current RPC port with:
@@ -214,7 +214,7 @@ Fix:
 ### BDLR122: Transaction receipt hash mismatch
 
 The node returned a receipt for a different transaction hash than the one
-Hardhat requested.
+Korythos requested.
 
 Fix:
 
@@ -224,11 +224,11 @@ Fix:
 
 ### BDLR123: QRL runtime unavailable
 
-`hardhatqrvm` could not load the QRL VM runtime — neither the bundle shipped in
+`korythosqrvm` could not load the QRL VM runtime — neither the bundle shipped in
 installed packages nor the development override was usable.
 
 Fix — with installed packages, unset the override (`QRLJS_MONOREPO_PATH` /
-`qrlJsMonorepoPath`) or point it at a BUILT checkout; when running Hardhat
+`qrlJsMonorepoPath`) or point it at a BUILT checkout; when running Korythos
 from its source tree, the override is required:
 
 ~~~sh
@@ -237,13 +237,13 @@ npm install
 npm run build --workspaces --if-present
 npm run tsc
 
-cd /path/to/qrl-hardhat-project
+cd /path/to/qrl-korythos-project
 QRLJS_MONOREPO_PATH=/path/to/qrljs-monorepo \
-npx hardhat test --network hardhatqrvm
+npx korythos test --network korythosqrvm
 ~~~
 
 You can also set `networks.<name>.qrlJsMonorepoPath` in
-`hardhat.config.js`.
+`korythos.config.js`.
 
 ### BDLR124: No QRL sender account available
 
@@ -262,7 +262,7 @@ Fix (any one of):
 // pass an explicit sender
 const tx = await contract.store(42, { from });
 
-// or set a default sender for the network in hardhat.config.js
+// or set a default sender for the network in korythos.config.js
 networks: {
   qrl: {
     url: "http://127.0.0.1:33462",
@@ -311,7 +311,7 @@ hypc build. Recompile the project.
 
 ### BDLR130: Invalid initialDate network config value
 
-`initialDate` on a `hardhatqrvm` network must be an ISO 8601 date string, e.g.
+`initialDate` on a `korythosqrvm` network must be an ISO 8601 date string, e.g.
 `"2026-01-01T00:00:00Z"`.
 
 ### BDLR131: Conflicting library addresses for linking
@@ -341,8 +341,8 @@ contract name does not match an artifact.
 Fix:
 
 ~~~sh
-npx hardhat clean
-npx hardhat compile
+npx korythos clean
+npx korythos compile
 ~~~
 
 Then verify the contract name passed to `qrl.getContractFactory()` or
@@ -361,4 +361,4 @@ Fix:
 - make sure peer dependency versions match,
 - load QRL-compatible plugins with `usePlugin()`.
 
-See [QRL Hardhat plugins](../plugins/README.md).
+See [QRL Korythos plugins](../plugins/README.md).

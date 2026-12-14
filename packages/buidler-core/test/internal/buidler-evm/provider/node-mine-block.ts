@@ -2,7 +2,7 @@ import { assert } from "chai";
 import { keccak_512 } from "js-sha3";
 
 import {
-  HardhatNode,
+  KorythosNode,
   QrlNodeRuntime,
 } from "../../../../src/internal/buidler-evm/provider/node";
 
@@ -11,11 +11,11 @@ const bigint = (value: string | number): bigint =>
 const keccak512 = (bytes: Uint8Array): Uint8Array =>
   new Uint8Array(keccak_512.arrayBuffer(bytes));
 
-describe("Hardhat QRL node empty block mining", function () {
+describe("Korythos QRL node empty block mining", function () {
   it("Mines an empty child block without changing the state root", async function () {
     const generatedRoots: any[][] = [];
     const runtime = createRuntime(generatedRoots);
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       genesisHeader: {
         timestamp: bigint(10),
         gasLimit: bigint(1_000_000),
@@ -43,7 +43,7 @@ describe("Hardhat QRL node empty block mining", function () {
   });
 
   it("Applies explicit QRL header overrides", async function () {
-    const node = await HardhatNode.create(createRuntime(), {
+    const node = await KorythosNode.create(createRuntime(), {
       genesisHeader: {
         timestamp: bigint(10),
         gasLimit: bigint(100),
@@ -66,7 +66,7 @@ describe("Hardhat QRL node empty block mining", function () {
   });
 
   it("Mines sequential blocks using monotonically increasing timestamps", async function () {
-    const node = await HardhatNode.create(createRuntime(), {
+    const node = await KorythosNode.create(createRuntime(), {
       genesisHeader: { timestamp: bigint(5) },
     });
 
@@ -81,7 +81,7 @@ describe("Hardhat QRL node empty block mining", function () {
   });
 
   it("Derives the random of each block from the block before it", async function () {
-    const node = await HardhatNode.create(createRuntime());
+    const node = await KorythosNode.create(createRuntime());
     const genesis = await node.getLatestBlock();
 
     const first = await node.mineEmptyBlock();
@@ -94,7 +94,7 @@ describe("Hardhat QRL node empty block mining", function () {
   });
 
   it("Rejects a timestamp that is not newer than the latest block", async function () {
-    const node = await HardhatNode.create(createRuntime(), {
+    const node = await KorythosNode.create(createRuntime(), {
       genesisHeader: { timestamp: bigint(10) },
     });
 

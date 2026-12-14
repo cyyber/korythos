@@ -1,10 +1,10 @@
-# QRL Hardhat
+# QRL Korythos
 
-QRL Hardhat is a QRL-only smart contract development tool based on the upstream
+QRL Korythos is a QRL-only smart contract development tool based on the upstream
 Hardhat/Buidler `v1.3.3` codebase.
 
 It targets Hyperion `.hyp` contracts, QRL addresses, `qrl_*` JSON-RPC methods, local
-in-process tests through `hardhatqrvm`, and live go-qrl HTTP networks.
+in-process tests through `korythosqrvm`, and live go-qrl HTTP networks.
 
 ## Installation
 
@@ -30,7 +30,7 @@ The guide covers:
 
 - prerequisites and installation,
 - project layout,
-- `hardhatqrvm` configuration,
+- `korythosqrvm` configuration,
 - HTTP go-qrl network configuration,
 - Hyperion `.hyp` compilation,
 - tests and deployment scripts,
@@ -50,10 +50,10 @@ For project setup, see:
 docs/guides/project-setup.md
 ~~~
 
-For hardhatqrvm details, see:
+For korythosqrvm details, see:
 
 ~~~text
-docs/hardhat-qrvm/README.md
+docs/korythos-qrvm/README.md
 ~~~
 
 For compile details, see:
@@ -137,7 +137,7 @@ docs/troubleshooting/verbose-logging.md
 For runtime helper details, see:
 
 ~~~text
-docs/advanced/hardhat-runtime-environment.md
+docs/advanced/korythos-runtime-environment.md
 ~~~
 
 ## Minimal Configuration
@@ -151,9 +151,9 @@ const accounts =
 const localAccountAddress = "Q" + "01".repeat(64);
 
 module.exports = {
-  defaultNetwork: process.env.HARDHAT_DEFAULT_NETWORK || "hardhatqrvm",
+  defaultNetwork: process.env.KORYTHOS_DEFAULT_NETWORK || "korythosqrvm",
   networks: {
-    hardhatqrvm: {
+    korythosqrvm: {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
@@ -171,9 +171,9 @@ module.exports = {
 Run tasks with:
 
 ~~~sh
-npx hardhat compile
-npx hardhat test --network hardhatqrvm
-npx hardhat run scripts/deploy.js --network qrl
+npx korythos compile
+npx korythos test --network korythosqrvm
+npx korythos run scripts/deploy.js --network qrl
 ~~~
 
 Local signing uses QRL extended seeds and ML-DSA-87 via

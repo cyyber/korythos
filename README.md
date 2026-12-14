@@ -1,6 +1,6 @@
-# QRL Hardhat
+# QRL Korythos
 
-QRL Hardhat is a QRL-only smart contract development toolchain based on
+QRL Korythos is a QRL-only smart contract development toolchain based on
 Hardhat/Buidler `v1.3.3`.
 
 This repository is intentionally a new project, not a GitHub fork. The first
@@ -10,9 +10,9 @@ on top as focused commits.
 ## Getting Started
 
 Start with [docs/README.md](docs/README.md) for the documentation index, [docs/tutorial/README.md](docs/tutorial/README.md) for a step-by-step walkthrough, or [docs/getting-started.md](docs/getting-started.md) for the compact setup guide. The getting-started guide covers
-installation, `hardhatqrvm`, HTTP go-qrl networks, Hyperion `.hyp` contracts, tests,
-scripts, and the `hre.qrl` runtime helpers. For the hardhatqrvm guide, see
-[docs/hardhat-qrvm/README.md](docs/hardhat-qrvm/README.md). For the full configuration reference,
+installation, `korythosqrvm`, HTTP go-qrl networks, Hyperion `.hyp` contracts, tests,
+scripts, and the `hre.qrl` runtime helpers. For the korythosqrvm guide, see
+[docs/korythos-qrvm/README.md](docs/korythos-qrvm/README.md). For the full configuration reference,
 see [docs/config/README.md](docs/config/README.md). For project setup, see
 [docs/guides/project-setup.md](docs/guides/project-setup.md). For compile details, see
 [docs/guides/compile-contracts.md](docs/guides/compile-contracts.md). For deployment, see
@@ -28,7 +28,7 @@ see [docs/config/README.md](docs/config/README.md). For project setup, see
 [docs/troubleshooting/error-codes.md](docs/troubleshooting/error-codes.md).
 For verbose logging, see
 [docs/troubleshooting/verbose-logging.md](docs/troubleshooting/verbose-logging.md).
-For runtime details, see [docs/advanced/hardhat-runtime-environment.md](docs/advanced/hardhat-runtime-environment.md).
+For runtime details, see [docs/advanced/korythos-runtime-environment.md](docs/advanced/korythos-runtime-environment.md).
 
 ## Direction
 
@@ -42,7 +42,7 @@ For runtime details, see [docs/advanced/hardhat-runtime-environment.md](docs/adv
 ## Current State
 
 This branch contains the QRL-specific runtime, Hyperion compilation flow,
-QRL address handling, ML-DSA-87 signing, `hardhatqrvm` in-process testing, and live
+QRL address handling, ML-DSA-87 signing, `korythosqrvm` in-process testing, and live
 go-qrl HTTP provider support. Legacy Ethereum/EVM/Solidity surfaces have been
 removed where they are not needed, or rejected explicitly where preserving the
 old input boundary makes configuration errors clearer.

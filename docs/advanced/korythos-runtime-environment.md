@@ -1,6 +1,6 @@
-# Hardhat Runtime Environment
+# Korythos Runtime Environment
 
-The Hardhat Runtime Environment, or HRE, is the object QRL Hardhat creates for
+The Korythos Runtime Environment, or HRE, is the object QRL Korythos creates for
 every task, test, and script. It contains the resolved config, selected network,
 provider, task runner, and QRL-specific runtime helpers.
 
@@ -14,11 +14,11 @@ interaction goes through `hre.qrl` and direct `qrl_*` JSON-RPC calls. The option
 
 The runtime object has these core fields:
 
-- `config`: the resolved Hardhat config, including `networks`, `paths`, and
+- `config`: the resolved Korythos config, including `networks`, `paths`, and
   `hyperion`.
-- `hardhatArguments`: parsed global CLI arguments such as `--network`,
+- `korythosArguments`: parsed global CLI arguments such as `--network`,
   `--config`, `--verbose`, and `--show-stack-traces`.
-- `tasks`: the task definitions loaded from QRL Hardhat, the project config, and
+- `tasks`: the task definitions loaded from QRL Korythos, the project config, and
   plugins.
 - `run(taskName, taskArgs?)`: executes another task programmatically.
 - `network`: the selected network object.
@@ -44,7 +44,7 @@ task("accounts", "Prints QRL accounts").setAction(async (_, hre) => {
 });
 ~~~
 
-QRL Hardhat also injects the HRE fields into the global scope while tasks,
+QRL Korythos also injects the HRE fields into the global scope while tasks,
 tests, and scripts are running. This is why tests and scripts can use `network`
 or `qrl` directly:
 
@@ -67,7 +67,7 @@ async function main() {
 ## Provider access
 
 Use `hre.network.provider.send(method, params?)` for direct RPC access. QRL
-Hardhat speaks QRL JSON-RPC methods, for example:
+Korythos speaks QRL JSON-RPC methods, for example:
 
 ~~~js
 const chainId = await hre.network.provider.send("qrl_chainId");
@@ -82,11 +82,11 @@ Prefer `qrl_*` methods. Legacy `eth_*` compatibility is not the primary surface
 of this fork.
 
 For HTTP networks, the provider points at the configured go-qrl endpoint. For
-`hardhatqrvm`, it points at the in-process QRL VM provider — loaded from the
+`korythosqrvm`, it points at the in-process QRL VM provider — loaded from the
 runtime bundled with the package, or from a built `qrljs-monorepo` checkout
 when the development override is set.
 
-Contract console logging is wired through the `hardhatqrvm` provider. When a
+Contract console logging is wired through the `korythosqrvm` provider. When a
 Hyperion contract imports `@theqrl/korythos/console.hyp`, local executions can
 print decoded `console.log` lines to stdout. The HRE does not expose a separate
 log collection API; logs are streamed by the provider. See
@@ -183,7 +183,7 @@ await hre.qrl.waitForTransaction(txHash, 300000);
 
 Transaction quantity fields such as `gas`, `gasLimit`, `gasPrice`, `value`,
 `nonce`, `chainId`, `maxFeePerGas`, and `maxPriorityFeePerGas` can be numbers,
-hex strings, or decimal strings. QRL Hardhat normalizes them before sending RPC
+hex strings, or decimal strings. QRL Korythos normalizes them before sending RPC
 requests.
 
 ### Simulating calls
@@ -316,7 +316,7 @@ const data = resolver.encodeFunctionData("setAddr(bytes32,address)", [
 ]);
 ~~~
 
-QRL Hardhat also exposes the short function name when the name is unambiguous:
+QRL Korythos also exposes the short function name when the name is unambiguous:
 
 ~~~js
 const [name] = await token.callStatic.name();
@@ -353,14 +353,14 @@ need to make sure artifacts are current before deploying.
 
 Older upstream Buidler documentation refers to the BRE, Buidler EVM, Solidity,
 Ethers.js, Web3.js, Waffle, Truffle, Ganache, Ethereum HD wallets, and
-`@nomiclabs/buidler`. Those examples are not valid QRL Hardhat examples.
+`@nomiclabs/buidler`. Those examples are not valid QRL Korythos examples.
 
 Use these QRL-specific surfaces instead:
 
 - `@theqrl/korythos` instead of `@nomiclabs/buidler`.
-- `hardhat.config.js` instead of `buidler.config.js`.
+- `korythos.config.js` instead of `buidler.config.js`.
 - Hyperion `.hyp` contracts instead of Solidity `.sol` contracts.
-- `hardhatqrvm` for in-process QRL contract execution.
+- `korythosqrvm` for in-process QRL contract execution.
 - QRL addresses and QRL extended seeds instead of Ethereum addresses and private
   keys.
 - `hre.qrl` and `qrl_*` JSON-RPC methods for the core runtime; use the optional

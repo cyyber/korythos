@@ -8,7 +8,7 @@ import {
   ResolvedFile,
   Resolver,
 } from "../../../src/internal/hyperion/resolver";
-import { expectHardhatErrorAsync } from "../../helpers/errors";
+import { expectKorythosErrorAsync } from "../../helpers/errors";
 import {
   getFixtureProjectPath,
   useFixtureProject,
@@ -163,7 +163,7 @@ describe("Resolver", function () {
         "./node_modules/lib/contracts/L.hyp"
       );
 
-      await expectHardhatErrorAsync(
+      await expectKorythosErrorAsync(
         () =>
           resolver.resolveProjectSourceFile(
             "./node_modules/lib/contracts/L.hyp"
@@ -171,19 +171,19 @@ describe("Resolver", function () {
         ERRORS.RESOLVER.LIBRARY_FILE_NOT_LOCAL
       );
 
-      await expectHardhatErrorAsync(
+      await expectKorythosErrorAsync(
         () => resolver.resolveProjectSourceFile(absolutePath),
         ERRORS.RESOLVER.LIBRARY_FILE_NOT_LOCAL
       );
     });
 
     it("should throw if the file doesn't exist", async function () {
-      await expectHardhatErrorAsync(
+      await expectKorythosErrorAsync(
         () => resolver.resolveProjectSourceFile("./contracts/NOT-FOUND.hyp"),
         ERRORS.RESOLVER.FILE_NOT_FOUND
       );
 
-      await expectHardhatErrorAsync(
+      await expectKorythosErrorAsync(
         () =>
           resolver.resolveProjectSourceFile(
             "./node_modules/lib/contracts/NOT-FOUND.hyp"
@@ -199,7 +199,7 @@ describe("Resolver", function () {
         "A.hyp"
       );
 
-      await expectHardhatErrorAsync(
+      await expectKorythosErrorAsync(
         () => resolver.resolveProjectSourceFile(outsideProjectFile),
         ERRORS.RESOLVER.FILE_OUTSIDE_PROJECT
       );
@@ -217,19 +217,19 @@ describe("Resolver", function () {
       });
 
       it("Should throw if the library isn't installed", async function () {
-        await expectHardhatErrorAsync(
+        await expectKorythosErrorAsync(
           () => resolver.resolveLibrarySourceFile("uninstalled/A.hyp"),
           ERRORS.RESOLVER.LIBRARY_NOT_INSTALLED
         );
       });
 
       it("Should throw if the library is installed but the file is not found", async function () {
-        await expectHardhatErrorAsync(
+        await expectKorythosErrorAsync(
           () => resolver.resolveLibrarySourceFile("lib/NOT-FOUND.hyp"),
           ERRORS.RESOLVER.LIBRARY_FILE_NOT_FOUND
         );
 
-        await expectHardhatErrorAsync(
+        await expectKorythosErrorAsync(
           () => resolver.resolveLibrarySourceFile("lib/../../contracts/A.hyp"),
           ERRORS.RESOLVER.FILE_OUTSIDE_LIB
         );
@@ -350,7 +350,7 @@ describe("Resolver", function () {
         });
 
         it("shouldn't resolve a file that is only in the outer node_modules", async function () {
-          await expectHardhatErrorAsync(
+          await expectKorythosErrorAsync(
             () => resolver.resolveLibrarySourceFile("clashed/contracts/O.hyp"),
             ERRORS.RESOLVER.LIBRARY_FILE_NOT_FOUND
           );
@@ -467,7 +467,7 @@ describe("Resolver", function () {
     });
 
     it("Shouldn't allow relative imports from library files to escape the lib", async function () {
-      await expectHardhatErrorAsync(
+      await expectKorythosErrorAsync(
         () =>
           resolver.resolveImport(
             resolvedLibFile,
@@ -488,24 +488,24 @@ describe("Resolver", function () {
         outsideProjectFile
       );
 
-      await expectHardhatErrorAsync(
+      await expectKorythosErrorAsync(
         () => resolver.resolveImport(resolvedLocalFile, importPath),
         ERRORS.RESOLVER.FILE_OUTSIDE_PROJECT
       );
     });
 
     it("Should throw if imported file doesn't exist", async function () {
-      await expectHardhatErrorAsync(
+      await expectKorythosErrorAsync(
         () => resolver.resolveImport(resolvedLocalFile, "./asd.hyp"),
         ERRORS.RESOLVER.IMPORTED_FILE_NOT_FOUND
       );
 
-      await expectHardhatErrorAsync(
+      await expectKorythosErrorAsync(
         () => resolver.resolveImport(resolvedLocalFile, "lib/asd.hyp"),
         ERRORS.RESOLVER.IMPORTED_FILE_NOT_FOUND
       );
 
-      await expectHardhatErrorAsync(
+      await expectKorythosErrorAsync(
         () => resolver.resolveImport(resolvedLibFile, "./asd.hyp"),
         ERRORS.RESOLVER.IMPORTED_FILE_NOT_FOUND
       );

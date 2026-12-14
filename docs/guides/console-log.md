@@ -1,17 +1,17 @@
 # Contract console logging
 
-QRL Hardhat supports `console.log`-style debugging from Hyperion contracts when
-those contracts run on `hardhatqrvm`. It is a development tool: use it in tests and
+QRL Korythos supports `console.log`-style debugging from Hyperion contracts when
+those contracts run on `korythosqrvm`. It is a development tool: use it in tests and
 local scripts, then remove it from production contract code when you are done
 debugging.
 
-The feature mirrors the familiar Hardhat `console.sol` workflow, but it is QRL
+The feature mirrors the familiar Korythos `console.sol` workflow, but it is QRL
 native. Contracts import `console.hyp`, call `console.log(...)`, and the local
 QRL VM streams decoded log lines to the terminal.
 
 ## Usage
 
-Import the library from the Hardhat package root:
+Import the library from the Korythos package root:
 
 ~~~solidity
 // SPDX-License-Identifier: MIT
@@ -36,10 +36,10 @@ contract Sample {
 }
 ~~~
 
-Run the contract on `hardhatqrvm`:
+Run the contract on `korythosqrvm`:
 
 ~~~sh
-npx hardhat test --network hardhatqrvm
+npx korythos test --network korythosqrvm
 ~~~
 
 Example output:
@@ -95,23 +95,23 @@ line.
 
 | Network type | Behavior |
 | --- | --- |
-| `hardhatqrvm` | logs are decoded and printed by default |
+| `korythosqrvm` | logs are decoded and printed by default |
 | HTTP go-qrl networks | contract calls succeed, but no logs are printed |
 | private/public networks | same as HTTP networks: silent success |
 
 The contract-side call is a normal zero-value `staticcall` to an address with no
-code. On real networks the call succeeds with empty returndata and no Hardhat
+code. On real networks the call succeeds with empty returndata and no Korythos
 listener is present, so the contract keeps running but nothing is printed.
 
 ## Disabling output
 
-Set `consoleLog: false` on a `hardhatqrvm` network to disable output without
+Set `consoleLog: false` on a `korythosqrvm` network to disable output without
 changing contract behavior:
 
 ~~~js
 module.exports = {
   networks: {
-    hardhatqrvm: {
+    korythosqrvm: {
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       consoleLog: false,
     },
@@ -120,11 +120,11 @@ module.exports = {
 ~~~
 
 The field is accepted on HTTP network configs too, so shared configs do not
-fail validation, but it only has an effect on `hardhatqrvm` networks.
+fail validation, but it only has an effect on `korythosqrvm` networks.
 
 ## Gas and state
 
-QRL Hardhat observes the console call; it does not intercept or replace VM
+QRL Korythos observes the console call; it does not intercept or replace VM
 execution. The `staticcall` itself costs gas everywhere, including real
 networks, but attaching the local log listener does not change gas accounting or
 state.
@@ -141,6 +141,6 @@ estimation loop. `qrl_call` and `callStatic` do print logs.
 - The feature requires a QRL runtime with console log listener support. The
   runtime bundled with installed packages supports it; a `qrljs-monorepo`
   override must be a recent-enough build. If `consoleLog: true` is set
-  explicitly and the loaded runtime is too old, Hardhat prints a warning.
+  explicitly and the loaded runtime is too old, Korythos prints a warning.
 - This is for development and testing. Do not rely on console logs as an on-chain
   event or production observability mechanism.

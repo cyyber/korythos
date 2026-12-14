@@ -12,7 +12,7 @@ import { getPackageJson } from "../../internal/util/packageInfo";
 import { HyperionConfig, ProjectPaths } from "../../types";
 
 // Checks the earliest date of modification for compiled files against the latest date for source files (including libraries).
-// Furthermore, cache is invalidated if Hardhat's version changes, a different
+// Furthermore, cache is invalidated if Korythos's version changes, a different
 // compiler config is set in the config, or the resolved hypc binary changes
 // (path, mtime, size or detected version — the config's `version` string
 // alone cannot tell two local builds apart).
@@ -36,7 +36,7 @@ export async function areArtifactsCached(
     oldConfig === undefined ||
     !compareHyperionConfigs(oldConfig.hyperion, newHyperionConfig) ||
     !isEqual(oldConfig.compiler, compilerIdentity) ||
-    !(await compareHardhatVersion(oldConfig.hardhatVersion))
+    !(await compareKorythosVersion(oldConfig.korythosVersion))
   ) {
     return false;
   }
@@ -105,7 +105,7 @@ async function getLastUsedConfig(
 ): Promise<
   | {
       hyperion: HyperionConfig;
-      hardhatVersion: string;
+      korythosVersion: string;
       compiler?: CompilerIdentity;
     }
   | undefined
@@ -131,7 +131,7 @@ async function getLastUsedConfigTimestamp(
   return (await fsExtra.stat(pathToConfig)).ctimeMs;
 }
 
-export async function cacheHardhatConfig(
+export async function cacheKorythosConfig(
   paths: ProjectPaths,
   config: HyperionConfig,
   compilerIdentity?: CompilerIdentity
@@ -139,7 +139,7 @@ export async function cacheHardhatConfig(
   const pathToLastConfigUsed = getPathToCachedLastConfigPath(paths.cache);
   const newJson = {
     hyperion: config,
-    hardhatVersion: await getCurrentHardhatVersion(),
+    korythosVersion: await getCurrentKorythosVersion(),
     compiler: compilerIdentity,
   };
 
@@ -159,16 +159,16 @@ function compareHyperionConfigs(
   return isEqual(oldConfig, newConfig);
 }
 
-async function getCurrentHardhatVersion(): Promise<string> {
+async function getCurrentKorythosVersion(): Promise<string> {
   const packageJson = await getPackageJson();
 
   return packageJson.version;
 }
 
-async function compareHardhatVersion(
-  lastHardhatVersion: string
+async function compareKorythosVersion(
+  lastKorythosVersion: string
 ): Promise<boolean> {
-  const currentVersion = await getCurrentHardhatVersion();
+  const currentVersion = await getCurrentKorythosVersion();
 
-  return lastHardhatVersion === currentVersion;
+  return lastKorythosVersion === currentVersion;
 }

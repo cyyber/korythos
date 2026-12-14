@@ -15,8 +15,8 @@ const RECIPIENT_ACCOUNT_SEED =
   "0x010000111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111";
 
 const PACKAGE_ROOT = path.join(__dirname, "..", "..");
-const HARDHAT_ROOT = path.join(PACKAGE_ROOT, "..", "..");
-const ZOND_ROOT = path.dirname(HARDHAT_ROOT);
+const KORYTHOS_ROOT = path.join(PACKAGE_ROOT, "..", "..");
+const ZOND_ROOT = path.dirname(KORYTHOS_ROOT);
 const LOCAL_HYPC_PATH = path.join(
   ZOND_ROOT,
   "hyperion",
@@ -64,13 +64,13 @@ describe("QRL parity e2e", function () {
   useTmpDir("qrl-parity-e2e");
 
   before(function () {
-    if (process.env.QRL_HARDHAT_PARITY_E2E !== "1") {
+    if (process.env.QRL_KORYTHOS_PARITY_E2E !== "1") {
       this.skip();
       return;
     }
   });
 
-  it("matches private-network and hardhatqrvm behavior for core workflows", async function () {
+  it("matches private-network and korythosqrvm behavior for core workflows", async function () {
     this.timeout(600000);
 
     const hypcPath = resolveHypcPath();
@@ -93,15 +93,15 @@ describe("QRL parity e2e", function () {
       HYPERION_HYPC_PATH: hypcPath!,
       QRLJS_MONOREPO_PATH: qrlJsMonorepoPath!,
       QRL_PARITY_RPC_URL:
-        process.env.QRL_HARDHAT_E2E_RPC_URL ?? DEFAULT_RPC_URL,
+        process.env.QRL_KORYTHOS_E2E_RPC_URL ?? DEFAULT_RPC_URL,
       QRL_PARITY_ACCOUNT_SEED:
-        process.env.QRL_HARDHAT_E2E_ACCOUNT_SEED ?? LOCAL_ACCOUNT_SEED,
+        process.env.QRL_KORYTHOS_E2E_ACCOUNT_SEED ?? LOCAL_ACCOUNT_SEED,
       QRL_PARITY_RECIPIENT_SEED:
-        process.env.QRL_HARDHAT_E2E_RECIPIENT_SEED ?? RECIPIENT_ACCOUNT_SEED,
-      QRL_PARITY_CHAIN_ID: process.env.QRL_HARDHAT_E2E_CHAIN_ID ?? "1",
+        process.env.QRL_KORYTHOS_E2E_RECIPIENT_SEED ?? RECIPIENT_ACCOUNT_SEED,
+      QRL_PARITY_CHAIN_ID: process.env.QRL_KORYTHOS_E2E_CHAIN_ID ?? "1",
     };
 
-    await runHardhat(this.tmpDir, env, ["compile", "--force"]);
+    await runKorythos(this.tmpDir, env, ["compile", "--force"]);
 
     const privateResult = await runParityScenario(
       this.tmpDir,
@@ -111,7 +111,7 @@ describe("QRL parity e2e", function () {
     const localResult = await runParityScenario(
       this.tmpDir,
       env,
-      "hardhatqrvm"
+      "korythosqrvm"
     );
 
     assert.deepEqual(
@@ -120,7 +120,7 @@ describe("QRL parity e2e", function () {
     );
     assert.isTrue(
       localResult.rawTransactionRejected,
-      "hardhatqrvm should reject raw transactions until QRL raw tx signing is wired"
+      "korythosqrvm should reject raw transactions until QRL raw tx signing is wired"
     );
   });
 });
@@ -144,7 +144,7 @@ async function prepareProject(projectRoot: string) {
     getStorageContractSource()
   );
   await fsExtra.writeFile(
-    path.join(projectRoot, "hardhat.config.js"),
+    path.join(projectRoot, "korythos.config.js"),
     getConfigSource()
   );
   await fsExtra.writeFile(
@@ -159,7 +159,7 @@ async function symlinkPackage(target: string, linkPath: string) {
   await fsExtra.symlink(target, linkPath, "dir");
 }
 
-function runHardhat(
+function runKorythos(
   projectRoot: string,
   env: NodeJS.ProcessEnv,
   args: string[]
@@ -178,9 +178,9 @@ function runHardhat(
 async function runParityScenario(
   projectRoot: string,
   env: NodeJS.ProcessEnv,
-  network: "qrlPrivate" | "hardhatqrvm"
+  network: "qrlPrivate" | "korythosqrvm"
 ): Promise<ParityResult> {
-  const { stdout } = await runHardhat(projectRoot, env, [
+  const { stdout } = await runKorythos(projectRoot, env, [
     "run",
     "scripts/qrl-parity.js",
     "--network",
@@ -269,7 +269,7 @@ function getConfigSource(): string {
 const localAccountAddress = \`Q\${"01".repeat(64)}\`;
 
 module.exports = {
-  defaultNetwork: "hardhatqrvm",
+  defaultNetwork: "korythosqrvm",
   hyperion: {
     compilerPath: process.env.HYPERION_HYPC_PATH,
   },
@@ -278,7 +278,7 @@ module.exports = {
       url: process.env.QRL_PARITY_RPC_URL,
       accounts: [process.env.QRL_PARITY_ACCOUNT_SEED],
     },
-    hardhatqrvm: {
+    korythosqrvm: {
       chainId: Number(process.env.QRL_PARITY_CHAIN_ID),
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
@@ -333,12 +333,12 @@ async function wait(hash) {
   return receipt;
 }
 
-function isHardhatQrvm() {
-  return hre.network.name === "hardhatqrvm";
+function isKorythosQrvm() {
+  return hre.network.name === "korythosqrvm";
 }
 
 function txOptions(from, gas) {
-  if (isHardhatQrvm()) {
+  if (isKorythosQrvm()) {
     return { from, gas };
   }
   return {
@@ -368,7 +368,7 @@ async function expectRejects(method, params) {
 
 async function main() {
   const [from] = await rpc("qrl_accounts");
-  const recipient = isHardhatQrvm()
+  const recipient = isKorythosQrvm()
     ? "Q" + "02".repeat(64)
     : seedToAccount(process.env.QRL_PARITY_RECIPIENT_SEED).address;
   const blockBefore = BigInt(await rpc("qrl_blockNumber"));

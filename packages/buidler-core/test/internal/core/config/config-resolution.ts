@@ -1,20 +1,20 @@
 import { assert } from "chai";
 import * as path from "path";
 
-import { HardhatContext } from "../../../../src/internal/context";
+import { KorythosContext } from "../../../../src/internal/context";
 import { loadConfigAndTasks } from "../../../../src/internal/core/config/config-loading";
 import { resolveProjectPaths } from "../../../../src/internal/core/config/config-resolution";
-import { resetHardhatContext } from "../../../../src/internal/reset";
+import { resetKorythosContext } from "../../../../src/internal/reset";
 import { HttpNetworkConfig } from "../../../../src/types";
 import { useFixtureProject } from "../../../helpers/project";
 
 describe("Config resolution", () => {
   beforeEach(() => {
-    HardhatContext.createHardhatContext();
+    KorythosContext.createKorythosContext();
   });
 
   afterEach(() => {
-    resetHardhatContext();
+    resetKorythosContext();
   });
 
   describe("Default config merging", () => {

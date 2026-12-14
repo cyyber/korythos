@@ -6,13 +6,13 @@ import "source-map-support/register";
 
 import { TASK_HELP } from "../../builtin-tasks/task-names";
 import { TaskArguments } from "../../types";
-import { HARDHAT_NAME } from "../constants";
-import { HardhatContext } from "../context";
+import { KORYTHOS_NAME } from "../constants";
+import { KorythosContext } from "../context";
 import { loadConfigAndTasks } from "../core/config/config-loading";
-import { HardhatError, HardhatPluginError } from "../core/errors";
+import { KorythosError, KorythosPluginError } from "../core/errors";
 import { ERRORS, getErrorCode } from "../core/errors-list";
-import { getEnvHardhatArguments } from "../core/params/env-variables";
-import { HARDHAT_PARAM_DEFINITIONS } from "../core/params/hardhat-params";
+import { getEnvKorythosArguments } from "../core/params/env-variables";
+import { KORYTHOS_PARAM_DEFINITIONS } from "../core/params/korythos-params";
 import { isCwdInsideProject } from "../core/project-structure";
 import { Environment } from "../core/runtime-environment";
 import { loadTsNodeIfPresent } from "../core/typescript-support";
@@ -22,7 +22,7 @@ import { ArgumentsParser } from "./ArgumentsParser";
 import { enableEmoji } from "./emoji";
 import { createProject } from "./project-creation";
 
-const log = debug("hardhat:core:cli");
+const log = debug("korythos:core:cli");
 
 async function printVersionMessage(packageJson: PackageJson) {
   console.log(packageJson.version);
@@ -31,7 +31,7 @@ async function printVersionMessage(packageJson: PackageJson) {
 function ensureValidNodeVersion(packageJson: PackageJson) {
   const requirement = packageJson.engines.node;
   if (!semver.satisfies(process.version, requirement)) {
-    throw new HardhatError(ERRORS.GENERAL.INVALID_NODE_VERSION, {
+    throw new KorythosError(ERRORS.GENERAL.INVALID_NODE_VERSION, {
       requirement,
     });
   }
@@ -47,35 +47,35 @@ async function main() {
 
     ensureValidNodeVersion(packageJson);
 
-    const envVariableArguments = getEnvHardhatArguments(
-      HARDHAT_PARAM_DEFINITIONS,
+    const envVariableArguments = getEnvKorythosArguments(
+      KORYTHOS_PARAM_DEFINITIONS,
       process.env
     );
 
     const argumentsParser = new ArgumentsParser();
 
     const {
-      hardhatArguments,
+      korythosArguments,
       taskName: parsedTaskName,
       unparsedCLAs,
-    } = argumentsParser.parseHardhatArguments(
-      HARDHAT_PARAM_DEFINITIONS,
+    } = argumentsParser.parseKorythosArguments(
+      KORYTHOS_PARAM_DEFINITIONS,
       envVariableArguments,
       process.argv.slice(2)
     );
 
-    if (hardhatArguments.verbose) {
-      debug.enable("hardhat*");
+    if (korythosArguments.verbose) {
+      debug.enable("korythos*");
     }
 
-    if (hardhatArguments.emoji) {
+    if (korythosArguments.emoji) {
       enableEmoji();
     }
 
-    showStackTraces = hardhatArguments.showStackTraces;
+    showStackTraces = korythosArguments.showStackTraces;
 
     if (
-      hardhatArguments.config === undefined &&
+      korythosArguments.config === undefined &&
       !isCwdInsideProject() &&
       process.stdout.isTTY === true
     ) {
@@ -84,15 +84,15 @@ async function main() {
     }
 
     // --version is a special case
-    if (hardhatArguments.version) {
+    if (korythosArguments.version) {
       await printVersionMessage(packageJson);
       return;
     }
 
     loadTsNodeIfPresent();
 
-    const ctx = HardhatContext.createHardhatContext();
-    const config = loadConfigAndTasks(hardhatArguments);
+    const ctx = KorythosContext.createKorythosContext();
+    const config = loadConfigAndTasks(korythosArguments);
 
     const envExtenders = ctx.extendersManager.getExtenders();
     const taskDefinitions = ctx.tasksDSL.getTaskDefinitions();
@@ -102,14 +102,14 @@ async function main() {
     let taskArguments: TaskArguments;
 
     // --help is a also special case
-    if (hardhatArguments.help && taskName !== TASK_HELP) {
+    if (korythosArguments.help && taskName !== TASK_HELP) {
       taskArguments = { task: taskName };
       taskName = TASK_HELP;
     } else {
       const taskDefinition = taskDefinitions[taskName];
 
       if (taskDefinition === undefined) {
-        throw new HardhatError(ERRORS.ARGUMENTS.UNRECOGNIZED_TASK, {
+        throw new KorythosError(ERRORS.ARGUMENTS.UNRECOGNIZED_TASK, {
           task: taskName,
         });
       }
@@ -122,30 +122,30 @@ async function main() {
 
     // TODO: This is here for backwards compatibility
     // There are very few projects using this.
-    if (hardhatArguments.network === undefined) {
-      hardhatArguments.network = config.defaultNetwork;
+    if (korythosArguments.network === undefined) {
+      korythosArguments.network = config.defaultNetwork;
     }
 
     const env = new Environment(
       config,
-      hardhatArguments,
+      korythosArguments,
       taskDefinitions,
       envExtenders
     );
 
-    ctx.setHardhatRuntimeEnvironment(env);
+    ctx.setKorythosRuntimeEnvironment(env);
 
     await env.run(taskName, taskArguments);
 
-    log(`Killing Hardhat after successfully running task ${taskName}`);
+    log(`Killing Korythos after successfully running task ${taskName}`);
   } catch (error) {
-    let isHardhatError = false;
+    let isKorythosError = false;
 
-    if (HardhatError.isHardhatError(error)) {
-      isHardhatError = true;
+    if (KorythosError.isKorythosError(error)) {
+      isKorythosError = true;
       console.error(chalk.red(`Error ${error.message}`));
-    } else if (HardhatPluginError.isHardhatPluginError(error)) {
-      isHardhatError = true;
+    } else if (KorythosPluginError.isKorythosPluginError(error)) {
+      isKorythosError = true;
       console.error(
         chalk.red(`Error in plugin ${error.pluginName}: ${error.message}`)
       );
@@ -162,21 +162,21 @@ async function main() {
     if (showStackTraces) {
       console.error(error.stack);
     } else {
-      if (!isHardhatError) {
+      if (!isKorythosError) {
         console.error(
-          `If you think this is a bug in Hardhat, please report it to the QRL Hardhat maintainers`
+          `If you think this is a bug in Korythos, please report it to the QRL Korythos maintainers`
         );
       }
 
-      if (HardhatError.isHardhatError(error)) {
+      if (KorythosError.isKorythosError(error)) {
         const errorCode = getErrorCode(error.errorDescriptor);
 
         console.error(
-          `For more info, check the QRL Hardhat error code documentation for ${errorCode} or run ${HARDHAT_NAME} with --show-stack-traces`
+          `For more info, check the QRL Korythos error code documentation for ${errorCode} or run ${KORYTHOS_NAME} with --show-stack-traces`
         );
       } else {
         console.error(
-          `For more info run ${HARDHAT_NAME} with --show-stack-traces`
+          `For more info run ${KORYTHOS_NAME} with --show-stack-traces`
         );
       }
     }

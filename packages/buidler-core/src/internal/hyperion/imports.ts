@@ -41,7 +41,7 @@ export interface ImportDirective {
 
 /**
  * Full import directives with their exact source ranges, so consumers like
- * `hardhat flatten` can remove PRECISELY the directive — multi-line imports
+ * `korythos flatten` can remove PRECISELY the directive — multi-line imports
  * included — without touching surrounding code on the same line.
  */
 export function getImportDirectives(source: string): ImportDirective[] {

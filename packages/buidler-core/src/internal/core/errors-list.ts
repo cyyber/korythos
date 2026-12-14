@@ -30,7 +30,7 @@ export const ERROR_RANGES = {
   BUILTIN_TASKS: { min: 600, max: 699, title: "Built-in tasks errors" },
   ARTIFACTS: { min: 700, max: 799, title: "Artifacts related errors" },
   PLUGINS: { min: 800, max: 899, title: "Plugin system errors" },
-  INTERNAL: { min: 900, max: 999, title: "Internal Hardhat errors" },
+  INTERNAL: { min: 900, max: 999, title: "Internal Korythos errors" },
 };
 
 export const ERRORS: {
@@ -41,64 +41,64 @@ export const ERRORS: {
   GENERAL: {
     NOT_INSIDE_PROJECT: {
       number: 1,
-      message: "You are not inside a Hardhat project.",
-      title: "You are not inside a Hardhat project",
-      description: `You are trying to run Hardhat outside of a Hardhat project.
+      message: "You are not inside a Korythos project.",
+      title: "You are not inside a Korythos project",
+      description: `You are trying to run Korythos outside of a Korythos project.
 
-You can learn how to use Hardhat by reading the [Getting Started guide](./README.md).`,
+You can learn how to use Korythos by reading the [Getting Started guide](./README.md).`,
     },
     INVALID_NODE_VERSION: {
       number: 2,
       message:
-        "Hardhat doesn't support your Node.js version. It should be %requirement%.",
+        "Korythos doesn't support your Node.js version. It should be %requirement%.",
       title: "Unsupported Node.js",
-      description: `Hardhat doesn't support your Node.js version.
+      description: `Korythos doesn't support your Node.js version.
 
 Please upgrade your version of Node.js and try again.`,
     },
     UNSUPPORTED_OPERATION: {
       number: 3,
-      message: "%operation% is not supported in Hardhat.",
+      message: "%operation% is not supported in Korythos.",
       title: "Unsupported operation",
       description: `You are tying to perform an unsupported operation.
 
 Unless you are creating a task or plugin, this is probably a bug.
 
-Please report it to the QRL Hardhat maintainers to help improve Hardhat.`,
+Please report it to the QRL Korythos maintainers to help improve Korythos.`,
     },
     CONTEXT_ALREADY_CREATED: {
       number: 4,
-      message: "HardhatContext is already created.",
-      title: "Hardhat was already initialized",
-      description: `Hardhat initialization was executed twice. This is a bug.
+      message: "KorythosContext is already created.",
+      title: "Korythos was already initialized",
+      description: `Korythos initialization was executed twice. This is a bug.
 
-Please report it to the QRL Hardhat maintainers to help improve Hardhat.`,
+Please report it to the QRL Korythos maintainers to help improve Korythos.`,
     },
     CONTEXT_NOT_CREATED: {
       number: 5,
-      message: "HardhatContext is not created.",
-      title: "Hardhat wasn't initialized",
-      description: `Hardhat initialization failed. This is a bug.
+      message: "KorythosContext is not created.",
+      title: "Korythos wasn't initialized",
+      description: `Korythos initialization failed. This is a bug.
 
-Please report it to the QRL Hardhat maintainers to help improve Hardhat.`,
+Please report it to the QRL Korythos maintainers to help improve Korythos.`,
     },
     CONTEXT_BRE_NOT_DEFINED: {
       number: 6,
       message:
-        "Hardhat Runtime Environment is not defined in the HardhatContext.",
-      title: "Hardhat Runtime Environment not created",
-      description: `Hardhat initialization failed. This is a bug.
+        "Korythos Runtime Environment is not defined in the KorythosContext.",
+      title: "Korythos Runtime Environment not created",
+      description: `Korythos initialization failed. This is a bug.
 
-Please report it to the QRL Hardhat maintainers to help improve Hardhat.`,
+Please report it to the QRL Korythos maintainers to help improve Korythos.`,
     },
     CONTEXT_BRE_ALREADY_DEFINED: {
       number: 7,
       message:
-        "Hardhat Runtime Environment is already defined in the HardhatContext",
-      title: "Tried to create the Hardhat Runtime Environment twice",
-      description: `The Hardhat initialization process was executed twice. This is a bug.
+        "Korythos Runtime Environment is already defined in the KorythosContext",
+      title: "Tried to create the Korythos Runtime Environment twice",
+      description: `The Korythos initialization process was executed twice. This is a bug.
 
-Please report it to the QRL Hardhat maintainers to help improve Hardhat.`,
+Please report it to the QRL Korythos maintainers to help improve Korythos.`,
     },
     INVALID_CONFIG: {
       number: 8,
@@ -106,15 +106,15 @@ Please report it to the QRL Hardhat maintainers to help improve Hardhat.`,
 
 %errors%
 
-To learn more about Hardhat's configuration, please go to the QRL Hardhat configuration documentation`,
-      title: "Invalid Hardhat config",
+To learn more about Korythos's configuration, please go to the QRL Korythos configuration documentation`,
+      title: "Invalid Korythos config",
       description: `You have one or more errors in your config file.
 
 Check the error message for details, or go to the configuration documentation to learn more.`,
     },
     LIB_IMPORTED_FROM_THE_CONFIG: {
       number: 9,
-      message: `Error while loading Hardhat's configuration.
+      message: `Error while loading Korythos's configuration.
 You probably imported @theqrl/korythos instead of @theqrl/korythos/config`,
       title: "Failed to load config file",
       description: `There was an error while loading your config file.
@@ -125,14 +125,14 @@ Please make sure your config file is correct.`,
     },
     USER_CONFIG_MODIFIED: {
       number: 10,
-      message: `Error while loading Hardhat's configuration.
+      message: `Error while loading Korythos's configuration.
 You or one of your plugins is trying to modify the userConfig.%path% value from a config extender`,
       title: "Attempted to modify the user's config",
       description: `An attempt to modify the user's config was made.
 
 This is probably a bug in one of your plugins.
 
-Please report it to the QRL Hardhat maintainers to help improve Hardhat.`,
+Please report it to the QRL Korythos maintainers to help improve Korythos.`,
     },
   },
   NETWORK: {
@@ -140,28 +140,28 @@ Please report it to the QRL Hardhat maintainers to help improve Hardhat.`,
       number: 100,
       message: "Network %network% doesn't exist",
       title: "Selected network doesn't exist",
-      description: `You are trying to run Hardhat with a non-existent network.
+      description: `You are trying to run Korythos with a non-existent network.
 
 Read the network configuration documentation to learn how to define custom networks.`,
     },
     INVALID_GLOBAL_CHAIN_ID: {
       number: 101,
       message:
-        "Hardhat was set to use chain id %configChainId%, but connected to a chain with id %connectionChainId%.",
+        "Korythos was set to use chain id %configChainId%, but connected to a chain with id %connectionChainId%.",
       title: "Connected to the wrong network",
-      description: `Your config specifies a chain id for the network you are trying to use, but Hardhat detected another one.
+      description: `Your config specifies a chain id for the network you are trying to use, but Korythos detected another one.
 
 Please make sure you are setting your config correctly.`,
     },
-    /* DEPRECATED: This error only happened because of a misconception in Hardhat */
+    /* DEPRECATED: This error only happened because of a misconception in Korythos */
     DEPRECATED_INVALID_TX_CHAIN_ID: {
       number: 102,
       message:
-        "Trying to send a tx with chain id %txChainId%, but Hardhat is connected to a chain with id %chainId%.",
+        "Trying to send a tx with chain id %txChainId%, but Korythos is connected to a chain with id %chainId%.",
       title: "Incorrectly send chainId in a transaction",
-      description: `Hardhat sent the \`chainId\` field in a transaction.
+      description: `Korythos sent the \`chainId\` field in a transaction.
 
-Please report it to the QRL Hardhat maintainers to help improve Hardhat.`,
+Please report it to the QRL Korythos maintainers to help improve Korythos.`,
     },
     QRLSIGN_MISSING_DATA_PARAM: {
       number: 103,
@@ -177,7 +177,7 @@ Please check that you are sending a \`data\` parameter.`,
         "Account %account% is not managed by the node you are connected to.",
       title: "Unrecognized account",
       description: `You are trying to send a transaction or sign some data with an
-account not managed by your QRL node nor Hardhat.
+account not managed by your QRL node nor Korythos.
 
 Please double check your accounts and the \`from\` parameter in your RPC calls.`,
     },
@@ -284,23 +284,23 @@ Please make sure your node is running, and check your internet connection and ne
     QRLJS_MONOREPO_UNAVAILABLE: {
       number: 123,
       message:
-        "Cannot load the QRL runtime from %path%: %message%. Installed packages include a bundled runtime; when networks.%network%.qrlJsMonorepoPath / QRLJS_MONOREPO_PATH is set it must point to a BUILT qrljs-monorepo checkout and is never silently ignored. When running Hardhat from its source tree, either set the override or generate the bundle with scripts/bundle-qrljs-runtime.js.",
+        "Cannot load the QRL runtime from %path%: %message%. Installed packages include a bundled runtime; when networks.%network%.qrlJsMonorepoPath / QRLJS_MONOREPO_PATH is set it must point to a BUILT qrljs-monorepo checkout and is never silently ignored. When running Korythos from its source tree, either set the override or generate the bundle with scripts/bundle-qrljs-runtime.js.",
       title: "QRL runtime is unavailable",
-      description: `The hardhatqrvm provider loads the QRL VM from the runtime bundled with the installed package, or from a locally built qrljs-monorepo checkout when the development override (QRLJS_MONOREPO_PATH / qrlJsMonorepoPath) is set. Fix the override, regenerate the bundle, or choose an HTTP network like qrl.`,
+      description: `The korythosqrvm provider loads the QRL VM from the runtime bundled with the installed package, or from a locally built qrljs-monorepo checkout when the development override (QRLJS_MONOREPO_PATH / qrlJsMonorepoPath) is set. Fix the override, regenerate the bundle, or choose an HTTP network like qrl.`,
     },
     TRANSACTION_RECEIPT_MISMATCH: {
       number: 122,
       message:
         "Transaction receipt hash mismatch. Expected %expected%, got %actual%.",
       title: "Transaction receipt hash mismatch",
-      description: `The QRL node returned a transaction receipt for a different transaction hash than the one Hardhat requested.`,
+      description: `The QRL node returned a transaction receipt for a different transaction hash than the one Korythos requested.`,
     },
     MISSING_QRL_SENDER: {
       number: 124,
       message:
         "No sender account available for the transaction on network %network%. Pass an explicit `from`, set `networks.%network%.from` in your config, or use a network that exposes accounts through qrl_accounts.",
       title: "No QRL sender account available",
-      description: `Hardhat couldn't resolve a default sender for a transaction sent through an ergonomic contract helper.
+      description: `Korythos couldn't resolve a default sender for a transaction sent through an ergonomic contract helper.
 
 The default sender is resolved in this order: the transaction's own \`from\` field, the network's \`from\` config field, and finally the first account returned by \`qrl_accounts\`.`,
     },
@@ -363,7 +363,7 @@ Remove one of the entries or make the addresses identical.`,
       message:
         "Invalid initialDate %value%. Use an ISO 8601 date string, e.g. 2026-01-01T00:00:00Z.",
       title: "Invalid initialDate network config value",
-      description: `The \`initialDate\` value of the \`hardhatqrvm\` network could not be parsed as a date.
+      description: `The \`initialDate\` value of the \`korythosqrvm\` network could not be parsed as a date.
 
 Use an ISO 8601 date string, e.g. \`2026-01-01T00:00:00Z\`.`,
     },
@@ -389,12 +389,12 @@ Please double check your task definitions.`,
 
 Please double check your task definitions.`,
     },
-    PARAM_CLASHES_WITH_HARDHAT_PARAM: {
+    PARAM_CLASHES_WITH_KORYTHOS_PARAM: {
       number: 202,
       message:
-        "Could not set param %paramName% for task %taskName% because its name is used as a param for Hardhat.",
-      title: "Hardhat and task param names clash",
-      description: `Could not add a param to your task because its name is used as a param for Hardhat.
+        "Could not set param %paramName% for task %taskName% because its name is used as a param for Korythos.",
+      title: "Korythos and task param names clash",
+      description: `Could not add a param to your task because its name is used as a param for Korythos.
 
 Please double check your task definitions.`,
     },
@@ -500,7 +500,7 @@ Please double check your task definitions.`,
       number: 300,
       message: "Invalid environment variable %varName%'s value: %value%",
       title: "Invalid environment variable value",
-      description: `You are setting one of Hardhat arguments using an environment variable, but it has an incorrect value.
+      description: `You are setting one of Korythos arguments using an environment variable, but it has an incorrect value.
 
 Please double check your environment variables.`,
     },
@@ -508,7 +508,7 @@ Please double check your environment variables.`,
       number: 301,
       message: "Invalid value %value% for argument %name% of type %type%",
       title: "Invalid argument type",
-      description: `One of your Hardhat or task's arguments has an invalid type.
+      description: `One of your Korythos or task's arguments has an invalid type.
 
 Please double check your arguments.`,
     },
@@ -535,19 +535,19 @@ Please double check the name of the task you are trying to run.`,
       message:
         "Unrecognised command line argument %argument%.\nNote that task arguments must come after the task name.",
       title: "Unrecognized command line argument",
-      description: `Hardhat couldn't recognize one of your command line arguments.
+      description: `Korythos couldn't recognize one of your command line arguments.
 
 This may be because you are writing it before the task name. It should come after it.
 
-Please double check how you invoked Hardhat.`,
+Please double check how you invoked Korythos.`,
     },
     UNRECOGNIZED_PARAM_NAME: {
       number: 305,
       message: "Unrecognized param %param%",
       title: "Unrecognized param",
-      description: `Hardhat couldn't recognize one of your tasks' parameters.
+      description: `Korythos couldn't recognize one of your tasks' parameters.
 
-Please double check how you invoked Hardhat or run your task.`,
+Please double check how you invoked Korythos or run your task.`,
     },
     MISSING_TASK_ARGUMENT: {
       number: 306,
@@ -555,7 +555,7 @@ Please double check how you invoked Hardhat or run your task.`,
       title: "Missing task argument",
       description: `You tried to run a task, but one of its required arguments was missing.
 
-Please double check how you invoked Hardhat or run your task.`,
+Please double check how you invoked Korythos or run your task.`,
     },
     MISSING_POSITIONAL_ARG: {
       number: 307,
@@ -563,7 +563,7 @@ Please double check how you invoked Hardhat or run your task.`,
       title: "Missing task positional argument",
       description: `You tried to run a task, but one of its required arguments was missing.
 
-Please double check how you invoked Hardhat or run your task.`,
+Please double check how you invoked Korythos or run your task.`,
     },
     UNRECOGNIZED_POSITIONAL_ARG: {
       number: 308,
@@ -571,7 +571,7 @@ Please double check how you invoked Hardhat or run your task.`,
       title: "Unrecognized task positional argument",
       description: `You tried to run a task with more positional arguments than needed.
 
-Please double check how you invoked Hardhat or run your task.`,
+Please double check how you invoked Korythos or run your task.`,
     },
     REPEATED_PARAM: {
       number: 309,
@@ -579,15 +579,15 @@ Please double check how you invoked Hardhat or run your task.`,
       title: "Repeated task parameter",
       description: `You tried to run a task with a repeated parameter.
 
-Please double check how you invoked Hardhat or run your task.`,
+Please double check how you invoked Korythos or run your task.`,
     },
     PARAM_NAME_INVALID_CASING: {
       number: 310,
       message: "Invalid param %param%. Command line params must be lowercase.",
       title: "Invalid casing in command line parameter",
-      description: `You tried to run Hardhat with a parameter with invalid casing. They must be lowercase.
+      description: `You tried to run Korythos with a parameter with invalid casing. They must be lowercase.
 
-Please double check how you invoked Hardhat.`,
+Please double check how you invoked Korythos.`,
     },
     INVALID_JSON_ARGUMENT: {
       number: 311,
@@ -595,7 +595,7 @@ Please double check how you invoked Hardhat.`,
       title: "Invalid JSON parameter",
       description: `You tried to run a task with an invalid JSON parameter.
 
-Please double check how you invoked Hardhat or run your task.`,
+Please double check how you invoked Korythos or run your task.`,
     },
   },
   RESOLVER: {
@@ -609,7 +609,7 @@ Please double check how you invoked Hardhat or run your task.`,
       number: 401,
       message: "File %file% is outside the project.",
       title: "Tried to import file outside your project",
-      description: `One of your projects tried to import a file that it's outside your Hardhat project.
+      description: `One of your projects tried to import a file that it's outside your Korythos project.
 
 This is disabled for security reasons.`,
     },
@@ -620,7 +620,7 @@ This is disabled for security reasons.`,
       title: "Resolved library file as a local one",
       description: `One of your libraries' files was treated as a local file. This is a bug.
 
-Please report it to the QRL Hardhat maintainers to help improve Hardhat.`,
+Please report it to the QRL Korythos maintainers to help improve Korythos.`,
     },
     LIBRARY_NOT_INSTALLED: {
       number: 403,
@@ -671,14 +671,14 @@ Please double check your imports.`,
       title: "Compilation failed",
       description: `Your smart contracts failed to compile.
 
-Please check Hardhat's output for more details.`,
+Please check Korythos's output for more details.`,
     },
     HYPERION_COMPILER_REPOSITORY_ERROR: {
       number: 607,
       message:
         "Couldn't load the Hyperion compiler repository at %url%: %error%",
       title: "Hyperion compiler repository is unavailable",
-      description: `Hardhat couldn't load the configured Hyperion compiler manifest.
+      description: `Korythos couldn't load the configured Hyperion compiler manifest.
 
 Check the repository URL and your network connection, or configure a local compiler path.`,
     },
@@ -694,7 +694,7 @@ Choose a version listed by the repository or configure a local compiler path.`,
       number: 609,
       message: "Couldn't download Hyperion compiler %version%: %error%",
       title: "Hyperion compiler download failed",
-      description: `Hardhat couldn't download the selected Hyperion compiler build.
+      description: `Korythos couldn't download the selected Hyperion compiler build.
 
 Check the repository URL and your network connection.`,
     },
@@ -711,7 +711,7 @@ The file was removed and won't be executed.`,
       number: 611,
       message: "Hyperion compiler %path% couldn't be resolved.",
       title: "Hyperion compiler not found",
-      description: `Hardhat couldn't resolve the configured local hypc executable.
+      description: `Korythos couldn't resolve the configured local hypc executable.
 
 Check hyperion.compilerPath, HYPERION_HYPC_PATH, HYPC_PATH, or your PATH.`,
     },
@@ -719,7 +719,7 @@ Check hyperion.compilerPath, HYPERION_HYPC_PATH, HYPC_PATH, or your PATH.`,
       number: 601,
       message: "Script %script% doesn't exist.",
       title: "Script doesn't exist",
-      description: `Tried to use \`hardhat run\` to execut a non-existing script.
+      description: `Tried to use \`korythos run\` to execut a non-existing script.
 
 Please double check your script's path`,
     },
@@ -729,13 +729,13 @@ Please double check your script's path`,
       title: "Error running script",
       description: `Running a script resulted in an error.
 
-Please check Hardhat's output for more details.`,
+Please check Korythos's output for more details.`,
     },
     FLATTEN_CYCLE: {
       number: 603,
-      message: "Hardhat flatten doesn't support cyclic dependencies.",
+      message: "Korythos flatten doesn't support cyclic dependencies.",
       title: "Flatten detected cyclic dependencies",
-      description: `Hardhat flatten doesn't support cyclic dependencies.
+      description: `Korythos flatten doesn't support cyclic dependencies.
 
 We recommend not using this kind of dependencies.`,
     },
@@ -754,11 +754,11 @@ We recommend not using this kind of dependencies.`,
     JSONRPC_UNSUPPORTED_NETWORK: {
       number: 606,
       message:
-        "The JSON-RPC server can only be started on the hardhatqrvm network. Omit --network or select hardhatqrvm.",
+        "The JSON-RPC server can only be started on the korythosqrvm network. Omit --network or select korythosqrvm.",
       title: "Unsupported network for JSON-RPC server.",
-      description: `\`hardhat node\` serves the in-process local QRL network; it never proxies to an HTTP network.
+      description: `\`korythos node\` serves the in-process local QRL network; it never proxies to an HTTP network.
 
-Run it without \`--network\`, or pass \`--network hardhatqrvm\`.`,
+Run it without \`--network\`, or pass \`--network korythosqrvm\`.`,
     },
   },
   ARTIFACTS: {
@@ -779,7 +779,7 @@ Please double check that your contracts have been compiled and your artifact's n
       title: "Plugin not installed",
       description: `You are trying to use a plugin that hasn't been installed.
 
-Please follow Hardhat's instructions to resolve this.`,
+Please follow Korythos's instructions to resolve this.`,
     },
     MISSING_DEPENDENCY: {
       number: 801,
@@ -788,7 +788,7 @@ Please follow Hardhat's instructions to resolve this.`,
       title: "Plugin dependencies not installed",
       description: `You are trying to use a plugin with unmet dependencies.
 
-Please follow Hardhat's instructions to resolve this.`,
+Please follow Korythos's instructions to resolve this.`,
     },
     DEPENDENCY_VERSION_MISMATCH: {
       number: 802,
@@ -798,7 +798,7 @@ If you have installed %dependency% yourself, please reinstall it with a valid ve
       title: "Plugin dependencies's version mismatch",
       description: `You are trying to use a plugin that requires a different version of one of its dependencies.
 
-Please follow Hardhat's instructions to resolve this.`,
+Please follow Korythos's instructions to resolve this.`,
     },
     OLD_STYLE_IMPORT_DETECTED: {
       number: 803,
@@ -818,7 +818,7 @@ Please use \`usePlugin(npm-plugin-package)\` instead.`,
       title: "Invalid error message template",
       description: `An error message template contains an invalid variable name. This is a bug.
 
-Please report it to the QRL Hardhat maintainers to help improve Hardhat.`,
+Please report it to the QRL Korythos maintainers to help improve Korythos.`,
     },
     TEMPLATE_VALUE_CONTAINS_VARIABLE_TAG: {
       number: 901,
@@ -827,7 +827,7 @@ Please report it to the QRL Hardhat maintainers to help improve Hardhat.`,
       title: "Invalid error message replacement",
       description: `Tried to replace an error message variable with a value that contains another variable name. This is a bug.
 
-Please report it to the QRL Hardhat maintainers to help improve Hardhat.`,
+Please report it to the QRL Korythos maintainers to help improve Korythos.`,
     },
     TEMPLATE_VARIABLE_TAG_MISSING: {
       number: 902,
@@ -835,7 +835,7 @@ Please report it to the QRL Hardhat maintainers to help improve Hardhat.`,
       title: "Missing replacement value from error message template",
       description: `An error message template is missing a replacement value. This is a bug.
 
-Please report it to the QRL Hardhat maintainers to help improve Hardhat.`,
+Please report it to the QRL Korythos maintainers to help improve Korythos.`,
     },
   },
 };

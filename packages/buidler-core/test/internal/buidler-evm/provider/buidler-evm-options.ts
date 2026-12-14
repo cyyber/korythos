@@ -1,19 +1,19 @@
 import { assert } from "chai";
 
 import {
-  HardhatNode,
+  KorythosNode,
   QrlNodeRuntime,
 } from "../../../../src/internal/buidler-evm/provider/node";
 
 const bigint = (value: string | number): bigint =>
   (global as any).BigInt(value);
 
-describe("Hardhat QRVM special options", function () {
+describe("Korythos QRVM special options", function () {
   describe("allowUnlimitedContractSize", function () {
     for (const allowUnlimitedContractSize of [true, false]) {
       it(`preserves ${allowUnlimitedContractSize} when recreating the VM`, async function () {
         const evmOptions: any[] = [];
-        const node = await HardhatNode.create(createRuntime(evmOptions), {
+        const node = await KorythosNode.create(createRuntime(evmOptions), {
           allowUnlimitedContractSize,
         });
         const snapshotId = await node.takeSnapshot();
@@ -35,7 +35,7 @@ describe("Hardhat QRVM special options", function () {
   describe("initialDate", function () {
     it("uses the configured timestamp for genesis and advances it when mining", async function () {
       const initialTimestamp = bigint(1767225600);
-      const node = await HardhatNode.create(createRuntime(), {
+      const node = await KorythosNode.create(createRuntime(), {
         genesisHeader: { timestamp: initialTimestamp },
       });
 

@@ -180,7 +180,7 @@ describe("Web3 provider adapter", function () {
     });
   });
 
-  it("translates hardhatqrvm notifications into Web3 data events", function (done) {
+  it("translates korythosqrvm notifications into Web3 data events", function (done) {
     const provider = new FakeQrlProvider(async () => undefined);
     const adapter = new Web3HTTPProviderAdapter(provider, true);
     const notification = {

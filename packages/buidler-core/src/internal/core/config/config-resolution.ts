@@ -4,25 +4,25 @@ import path from "path";
 
 import {
   ConfigExtender,
-  HardhatConfig,
+  KorythosConfig,
   ProjectPaths,
-  ResolvedHardhatConfig,
+  ResolvedKorythosConfig,
 } from "../../../types";
 import { fromEntries } from "../../util/lang";
-import { HardhatError } from "../errors";
+import { KorythosError } from "../errors";
 import { ERRORS } from "../errors-list";
 
 function mergeUserAndDefaultConfigs(
-  defaultConfig: HardhatConfig,
-  userConfig: HardhatConfig
-): Partial<ResolvedHardhatConfig> {
+  defaultConfig: KorythosConfig,
+  userConfig: KorythosConfig
+): Partial<ResolvedKorythosConfig> {
   return deepmerge(defaultConfig, userConfig, {
     arrayMerge: (destination: any[], source: any[]) => source,
   }) as any;
 }
 
 /**
- * This functions resolves the Hardhat config by merging the user provided config
+ * This functions resolves the Korythos config by merging the user provided config
  * and the default config.
  *
  * @param userConfigPath the user config filepath
@@ -34,10 +34,10 @@ function mergeUserAndDefaultConfigs(
  */
 export function resolveConfig(
   userConfigPath: string,
-  defaultConfig: HardhatConfig,
-  userConfig: HardhatConfig,
+  defaultConfig: KorythosConfig,
+  userConfig: KorythosConfig,
   configExtenders: ConfigExtender[]
-): ResolvedHardhatConfig {
+): ResolvedKorythosConfig {
   userConfig = deepFreezeUserConfig(userConfig);
 
   const config = mergeUserAndDefaultConfigs(defaultConfig, userConfig);
@@ -130,7 +130,7 @@ function deepFreezeUserConfig(
       value: any,
       receiver: any
     ): boolean {
-      throw new HardhatError(ERRORS.GENERAL.USER_CONFIG_MODIFIED, {
+      throw new KorythosError(ERRORS.GENERAL.USER_CONFIG_MODIFIED, {
         path: [...propertyPath, property]
           .map((pathPart) => pathPart.toString())
           .join("."),

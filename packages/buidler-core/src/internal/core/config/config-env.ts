@@ -5,7 +5,7 @@ import {
   EnvironmentExtender,
   TaskArguments,
 } from "../../../types";
-import { HardhatContext } from "../../context";
+import { KorythosContext } from "../../context";
 import * as argumentTypes from "../params/argumentTypes";
 import { usePlugin as usePluginImplementation } from "../plugins";
 
@@ -25,7 +25,7 @@ export function task<ArgsT extends TaskArguments>(
   descriptionOrAction?: string | ActionType<ArgsT>,
   action?: ActionType<ArgsT>
 ): ConfigurableTaskDefinition {
-  const ctx = HardhatContext.getHardhatContext();
+  const ctx = KorythosContext.getKorythosContext();
   const dsl = ctx.tasksDSL;
 
   if (descriptionOrAction === undefined) {
@@ -55,7 +55,7 @@ export function internalTask<ArgsT extends TaskArguments>(
   descriptionOrAction?: string | ActionType<ArgsT>,
   action?: ActionType<ArgsT>
 ): ConfigurableTaskDefinition {
-  const ctx = HardhatContext.getHardhatContext();
+  const ctx = KorythosContext.getKorythosContext();
   const dsl = ctx.tasksDSL;
 
   if (descriptionOrAction === undefined) {
@@ -73,27 +73,27 @@ export const types = argumentTypes;
 
 /**
  * Register an environment extender what will be run after the
- * Hardhat Runtime Environment is initialized.
+ * Korythos Runtime Environment is initialized.
  *
- * @param extender A function that receives the Hardhat Runtime
+ * @param extender A function that receives the Korythos Runtime
  * Environment.
  */
 export function extendEnvironment(extender: EnvironmentExtender) {
-  const ctx = HardhatContext.getHardhatContext();
+  const ctx = KorythosContext.getKorythosContext();
   const extenderManager = ctx.extendersManager;
   extenderManager.add(extender);
 }
 
 export function extendConfig(extender: ConfigExtender) {
-  const ctx = HardhatContext.getHardhatContext();
+  const ctx = KorythosContext.getKorythosContext();
   ctx.configExtenders.push(extender);
 }
 
 /**
- * Loads a Hardhat plugin
+ * Loads a Korythos plugin
  * @param pluginName The plugin name.
  */
 export function usePlugin(pluginName: string) {
-  const ctx = HardhatContext.getHardhatContext();
+  const ctx = KorythosContext.getKorythosContext();
   usePluginImplementation(ctx, pluginName);
 }

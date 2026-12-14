@@ -1,60 +1,60 @@
-import { ConfigExtender, HardhatRuntimeEnvironment } from "../types";
+import { ConfigExtender, KorythosRuntimeEnvironment } from "../types";
 
 import { ExtenderManager } from "./core/config/extenders";
-import { HardhatError } from "./core/errors";
+import { KorythosError } from "./core/errors";
 import { ERRORS } from "./core/errors-list";
 import { TasksDSL } from "./core/tasks/dsl";
 
-export type GlobalWithHardhatContext = NodeJS.Global & {
-  __hardhatContext: HardhatContext;
+export type GlobalWithKorythosContext = NodeJS.Global & {
+  __korythosContext: KorythosContext;
 };
 
-export class HardhatContext {
+export class KorythosContext {
   public static isCreated(): boolean {
-    const globalWithHardhatContext = global as GlobalWithHardhatContext;
-    return globalWithHardhatContext.__hardhatContext !== undefined;
+    const globalWithKorythosContext = global as GlobalWithKorythosContext;
+    return globalWithKorythosContext.__korythosContext !== undefined;
   }
 
-  public static createHardhatContext(): HardhatContext {
+  public static createKorythosContext(): KorythosContext {
     if (this.isCreated()) {
-      throw new HardhatError(ERRORS.GENERAL.CONTEXT_ALREADY_CREATED);
+      throw new KorythosError(ERRORS.GENERAL.CONTEXT_ALREADY_CREATED);
     }
-    const globalWithHardhatContext = global as GlobalWithHardhatContext;
-    const ctx = new HardhatContext();
-    globalWithHardhatContext.__hardhatContext = ctx;
+    const globalWithKorythosContext = global as GlobalWithKorythosContext;
+    const ctx = new KorythosContext();
+    globalWithKorythosContext.__korythosContext = ctx;
     return ctx;
   }
 
-  public static getHardhatContext(): HardhatContext {
-    const globalWithHardhatContext = global as GlobalWithHardhatContext;
-    const ctx = globalWithHardhatContext.__hardhatContext;
+  public static getKorythosContext(): KorythosContext {
+    const globalWithKorythosContext = global as GlobalWithKorythosContext;
+    const ctx = globalWithKorythosContext.__korythosContext;
     if (ctx === undefined) {
-      throw new HardhatError(ERRORS.GENERAL.CONTEXT_NOT_CREATED);
+      throw new KorythosError(ERRORS.GENERAL.CONTEXT_NOT_CREATED);
     }
     return ctx;
   }
 
-  public static deleteHardhatContext() {
+  public static deleteKorythosContext() {
     const globalAsAny = global as any;
-    globalAsAny.__hardhatContext = undefined;
+    globalAsAny.__korythosContext = undefined;
   }
 
   public readonly tasksDSL = new TasksDSL();
   public readonly extendersManager = new ExtenderManager();
-  public environment?: HardhatRuntimeEnvironment;
+  public environment?: KorythosRuntimeEnvironment;
   public readonly loadedPlugins: string[] = [];
   public readonly configExtenders: ConfigExtender[] = [];
 
-  public setHardhatRuntimeEnvironment(env: HardhatRuntimeEnvironment) {
+  public setKorythosRuntimeEnvironment(env: KorythosRuntimeEnvironment) {
     if (this.environment !== undefined) {
-      throw new HardhatError(ERRORS.GENERAL.CONTEXT_BRE_ALREADY_DEFINED);
+      throw new KorythosError(ERRORS.GENERAL.CONTEXT_BRE_ALREADY_DEFINED);
     }
     this.environment = env;
   }
 
-  public getHardhatRuntimeEnvironment(): HardhatRuntimeEnvironment {
+  public getKorythosRuntimeEnvironment(): KorythosRuntimeEnvironment {
     if (this.environment === undefined) {
-      throw new HardhatError(ERRORS.GENERAL.CONTEXT_BRE_NOT_DEFINED);
+      throw new KorythosError(ERRORS.GENERAL.CONTEXT_BRE_NOT_DEFINED);
     }
     return this.environment;
   }

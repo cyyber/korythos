@@ -2,6 +2,6 @@
   "extends": "../../config/tslint/tslint.json",
   "rulesDirectory": "./tslint",
   "rules": {
-    "only-hardhat-error": true
+    "only-korythos-error": true
   }
 }

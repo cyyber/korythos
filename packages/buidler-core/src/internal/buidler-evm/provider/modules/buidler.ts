@@ -1,11 +1,11 @@
 import { MethodNotFoundError } from "../errors";
 import { validateParams } from "../input";
-import { HardhatNode } from "../node";
+import { KorythosNode } from "../node";
 
-// tslint:disable only-hardhat-error
+// tslint:disable only-korythos-error
 
 export class BuidlerModule {
-  constructor(private readonly _node: HardhatNode) {}
+  constructor(private readonly _node: KorythosNode) {}
 
   public async processRequest(
     method: string,

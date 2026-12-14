@@ -1,6 +1,6 @@
 # Hyperion stack traces
 
-When a transaction or call reverts on `hardhatqrvm`, QRL Hardhat appends a
+When a transaction or call reverts on `korythosqrvm`, QRL Korythos appends a
 Hyperion stack trace to the error: the chain of contracts and functions that
 led to the revert, with source file and line for every frame.
 
@@ -35,15 +35,15 @@ Stack traces need:
 2. the compile cache produced by this project's compilation (`cache/`).
 
 When either is missing (e.g. artifacts copied from elsewhere, or after
-`hardhat clean` without recompiling), errors degrade gracefully to the plain
+`korythos clean` without recompiling), errors degrade gracefully to the plain
 decoded-reason message — nothing breaks.
 
 ## Configuration
 
-Stack traces are on by default for `hardhatqrvm` networks. Disable per network:
+Stack traces are on by default for `korythosqrvm` networks. Disable per network:
 
 ```js
-hardhatqrvm: {
+korythosqrvm: {
   qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
   stackTraces: false,
 },
@@ -52,7 +52,7 @@ hardhatqrvm: {
 ## debug_traceCall and debug_traceTransaction
 
 The underlying tracer is also exposed as the go-qrl-compatible `debug`
-namespace on `hardhatqrvm`:
+namespace on `korythosqrvm`:
 
 ```js
 const trace = await network.provider.send("debug_traceTransaction", [txHash]);
@@ -87,17 +87,17 @@ Notes:
 ## Diagnostic failure accounting
 
 Stack-trace generation is isolated from contract execution. If the collector,
-decoder, or inference pipeline fails internally, Hardhat preserves the original
-contract error and increments a diagnostic counter. The `hardhat test` task
+decoder, or inference pipeline fails internally, Korythos preserves the original
+contract error and increments a diagnostic counter. The `korythos test` task
 prints a warning when that counter is non-zero.
 
-The current value is available on `hardhatqrvm` for tooling and regression tests:
+The current value is available on `korythosqrvm` for tooling and regression tests:
 
 ```js
 const failures = await network.provider.send("qrl_getStackTraceFailuresCount");
 ```
 
-A non-zero value reports a Hardhat/qrljs diagnostic failure, not a contract
+A non-zero value reports a Korythos/qrljs diagnostic failure, not a contract
 revert and not an unrecognized third-party contract.
 
 ## Limitations

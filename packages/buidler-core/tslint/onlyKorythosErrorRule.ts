@@ -8,12 +8,12 @@ import * as ts from "typescript";
 
 export class Rule extends Lint.Rules.TypedRule {
   public static metadata: Lint.IRuleMetadata = {
-    ruleName: "only-hardhat-error",
-    description: "Enforces that only HardhatError is thrown.",
+    ruleName: "only-korythos-error",
+    description: "Enforces that only KorythosError is thrown.",
     optionsDescription: "Not configurable.",
     options: null,
     type: "maintainability",
-    typescriptOnly: true
+    typescriptOnly: true,
   };
 
   public applyWithProgram(
@@ -39,12 +39,12 @@ function walk(ctx: Lint.WalkContext<string[]>, tc: ts.TypeChecker) {
     if (isThrowStatement(node)) {
       const expression = node.expression!;
 
-      if (!isHardhatError(expression, tc)) {
+      if (!isKorythosError(expression, tc)) {
         const exceptionName = getExpressionClassName(expression, tc);
 
         ctx.addFailureAtNode(
           expression,
-          `Only HardhatError must be thrown, ${exceptionName} found.`
+          `Only KorythosError must be thrown, ${exceptionName} found.`
         );
       }
     }
@@ -62,6 +62,6 @@ function getExpressionClassName(expression: ts.Expression, tc: ts.TypeChecker) {
   return exceptionType.symbol.getName();
 }
 
-function isHardhatError(expression: ts.Expression, tc: ts.TypeChecker) {
-  return getExpressionClassName(expression, tc) === "HardhatError";
+function isKorythosError(expression: ts.Expression, tc: ts.TypeChecker) {
+  return getExpressionClassName(expression, tc) === "KorythosError";
 }

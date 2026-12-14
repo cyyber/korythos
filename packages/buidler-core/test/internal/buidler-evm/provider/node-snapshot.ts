@@ -1,14 +1,14 @@
 import { assert } from "chai";
 
 import {
-  HardhatNode,
+  KorythosNode,
   QrlNodeRuntime,
 } from "../../../../src/internal/buidler-evm/provider/node";
 
 const bigint = (value: string | number): bigint =>
   (global as any).BigInt(value);
 
-describe("Hardhat QRL node snapshots", function () {
+describe("Korythos QRL node snapshots", function () {
   it("Restores state, blocks, indexes, and time controls", async function () {
     const node = await createNode();
     const snapshot = await node.takeSnapshot();
@@ -101,12 +101,12 @@ describe("Hardhat QRL node snapshots", function () {
   });
 });
 
-async function createNode(): Promise<HardhatNode> {
+async function createNode(): Promise<KorythosNode> {
   const runtime = createRuntime(async (_options, stateManager) => {
     await stateManager.setBalance("receiver", bigint(25));
     return runTxResult();
   });
-  return HardhatNode.create(runtime, {
+  return KorythosNode.create(runtime, {
     accounts: [{ address: "sender" }],
     genesisHeader: { timestamp: bigint(0) },
   });

@@ -117,7 +117,7 @@ function bundleQrlJsRuntime(checkoutArg, outDir) {
 }
 
 function resolveEsbuild(checkout) {
-  // Prefer the version pinned in hardhat's own devDependencies; fall back to
+  // Prefer the version pinned in korythos's own devDependencies; fall back to
   // the qrljs checkout (which the bundling process requires anyway).
   const candidates = [
     () => require("esbuild"),
@@ -131,7 +131,7 @@ function resolveEsbuild(checkout) {
     }
   }
   return fail(
-    `esbuild not found in hardhat or in ${checkout}/node_modules. Install dev dependencies first.`
+    `esbuild not found in korythos or in ${checkout}/node_modules. Install dev dependencies first.`
   );
 }
 
@@ -207,13 +207,13 @@ function readLicenseText(packageDir) {
   return undefined;
 }
 
-// The interim compatibility matrix: hardhat's package.json declares the
+// The interim compatibility matrix: korythos's package.json declares the
 // supported @theqrl/vm version range; packing an out-of-range checkout fails.
 function enforceCompatibilityRange(bundledPackages) {
-  const hardhatManifest = JSON.parse(
+  const korythosManifest = JSON.parse(
     fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8")
   );
-  const range = hardhatManifest.qrljsRuntime?.vmVersionRange;
+  const range = korythosManifest.qrljsRuntime?.vmVersionRange;
   if (range === undefined) {
     fail("package.json is missing the qrljsRuntime.vmVersionRange field");
   }

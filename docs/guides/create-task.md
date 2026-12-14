@@ -1,8 +1,8 @@
 # Creating tasks
 
-Tasks are named actions that can be run from the QRL Hardhat CLI. Built-in
+Tasks are named actions that can be run from the QRL Korythos CLI. Built-in
 commands like `compile`, `test`, `clean`, and `run` are tasks. Projects can add
-their own tasks in `hardhat.config.js` to automate contract operations, network
+their own tasks in `korythos.config.js` to automate contract operations, network
 checks, deployment steps, and maintenance workflows.
 
 This guide uses QRL-specific examples. It does not use Ethers.js, Web3.js,
@@ -10,7 +10,7 @@ Waffle, Truffle, Ethereum addresses, or `eth_*` JSON-RPC methods.
 
 ## Defining a task
 
-A simple task can be defined directly in `hardhat.config.js`:
+A simple task can be defined directly in `korythos.config.js`:
 
 ~~~js
 task("accounts", "Prints QRL accounts", async (_, { network }) => {
@@ -23,7 +23,7 @@ task("accounts", "Prints QRL accounts", async (_, { network }) => {
 
 module.exports = {
   networks: {
-    hardhatqrvm: {
+    korythosqrvm: {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       accounts: [{ address: "Q" + "01".repeat(64), balance: "1000000000" }],
@@ -35,13 +35,13 @@ module.exports = {
 Run it with:
 
 ~~~sh
-npx hardhat accounts --network hardhatqrvm
+npx korythos accounts --network korythosqrvm
 ~~~
 
 A task action receives two useful arguments:
 
 - `taskArgs`: parsed task arguments,
-- `hre`: the Hardhat Runtime Environment.
+- `hre`: the Korythos Runtime Environment.
 
 The example destructures `{ network }` from the HRE.
 
@@ -63,7 +63,7 @@ task("network-info", "Prints selected QRL network info").setAction(
 The HRE exposes:
 
 - `config`
-- `hardhatArguments`
+- `korythosArguments`
 - `network`
 - `run`
 - `tasks`
@@ -92,7 +92,7 @@ task("balance", "Prints a QRL account balance")
 Run it with:
 
 ~~~sh
-npx hardhat balance --account Q... --network qrl
+npx korythos balance --account Q... --network qrl
 ~~~
 
 For go-qrl compatibility, include the block tag for `qrl_getBalance`; `latest`
@@ -142,7 +142,7 @@ task("wait-blocks", "Waits for a number of blocks")
   });
 ~~~
 
-When writing tasks in `hardhat.config.js`, `task` is available globally. Import
+When writing tasks in `korythos.config.js`, `task` is available globally. Import
 from `@theqrl/korythos/config` if you prefer explicit config files or need
 `types`.
 
@@ -165,7 +165,7 @@ task("receipt", "Prints a transaction receipt")
 Run it with:
 
 ~~~sh
-npx hardhat receipt 0xabc123 --network qrl
+npx korythos receipt 0xabc123 --network qrl
 ~~~
 
 ## Deploying from a task
@@ -194,7 +194,7 @@ resolves its sender from the network's `from` config or the first
 Run it with:
 
 ~~~sh
-npx hardhat deploy-sample --value 42 --network hardhatqrvm
+npx korythos deploy-sample --value 42 --network korythosqrvm
 ~~~
 
 For HTTP networks, set `QRL_RPC_URL` and either `QRL_ACCOUNT_SEED` or
@@ -288,14 +288,14 @@ Use namespaced names for internal or workflow-specific tasks, such as
 
 ## Error handling
 
-Task actions can throw regular JavaScript errors. QRL Hardhat prints the error
+Task actions can throw regular JavaScript errors. QRL Korythos prints the error
 and exits with a non-zero code.
 
 Common task failures include:
 
 - no RPC endpoint available for the selected HTTP network,
 - no deployer account returned by `qrl_accounts`,
-- a `from` account that is not managed by Hardhat or the connected node,
+- a `from` account that is not managed by Korythos or the connected node,
 - a missing compiled artifact,
 - a receipt timeout on slow private networks.
 
@@ -305,7 +305,7 @@ For deployment-specific troubleshooting, see [deploying.md](deploying.md).
 
 Old upstream task examples often use Web3.js, Ethers.js, Waffle, Truffle,
 Ganache, Ethereum addresses, Solidity contracts, and `eth_*` JSON-RPC methods.
-Those examples are not the QRL Hardhat task surface.
+Those examples are not the QRL Korythos task surface.
 
 Use QRL addresses, Hyperion `.hyp` artifacts, `hre.qrl`, and `qrl_*` JSON-RPC
 methods instead.

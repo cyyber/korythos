@@ -1,15 +1,15 @@
 import { assert } from "chai";
 
-import { resetHardhatContext } from "../../../src/internal/reset";
+import { resetKorythosContext } from "../../../src/internal/reset";
 import { useEnvironment } from "../../helpers/environment";
 import { useFixtureProject } from "../../helpers/project";
 
-describe("Hardhat lib", () => {
+describe("Korythos lib", () => {
   useFixtureProject("config-project");
   useEnvironment();
 
   before(() => {
-    process.env.HARDHAT_NETWORK = "qrl";
+    process.env.KORYTHOS_NETWORK = "qrl";
   });
 
   it("should load environment", function () {
@@ -22,12 +22,12 @@ describe("Hardhat lib", () => {
   });
 
   it("should reuse global state", async function () {
-    let environment = require("../../../src/internal/lib/hardhat-lib");
+    let environment = require("../../../src/internal/lib/korythos-lib");
     assert.isTrue(this.env === environment);
 
-    resetHardhatContext();
+    resetKorythosContext();
 
-    environment = require("../../../src/internal/lib/hardhat-lib");
+    environment = require("../../../src/internal/lib/korythos-lib");
     assert.equal(await environment.run("example"), 28);
     assert.isFalse(this.env === environment);
   });

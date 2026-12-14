@@ -111,7 +111,7 @@ export class Blockchain {
       actualBlock === undefined ||
       !bytesEqual(block.hash(), actualBlock.hash())
     ) {
-      // tslint:disable-next-line only-hardhat-error
+      // tslint:disable-next-line only-korythos-error
       throw new Error("Invalid block");
     }
 
@@ -129,7 +129,7 @@ export class Blockchain {
 function blockNumberToIndex(blockNumber: bigint): number {
   const index = Number(blockNumber);
   if (!Number.isSafeInteger(index) || index < 0) {
-    // tslint:disable-next-line only-hardhat-error
+    // tslint:disable-next-line only-korythos-error
     throw new Error(`Invalid block number ${blockNumber.toString()}`);
   }
   return index;

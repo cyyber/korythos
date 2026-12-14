@@ -2,8 +2,8 @@ import { assert } from "chai";
 
 import {
   applyErrorMessageTemplate,
-  HardhatError,
-  HardhatPluginError,
+  KorythosError,
+  KorythosPluginError,
 } from "../../../src/internal/core/errors";
 import {
   ERROR_RANGES,
@@ -11,7 +11,7 @@ import {
   ERRORS,
 } from "../../../src/internal/core/errors-list";
 import { unsafeObjectKeys } from "../../../src/internal/util/unsafe";
-import { expectHardhatError } from "../../helpers/errors";
+import { expectKorythosError } from "../../helpers/errors";
 
 const mockErrorDescriptor: ErrorDescriptor = {
   number: 123,
@@ -22,37 +22,37 @@ const mockErrorDescriptor: ErrorDescriptor = {
 
 describe("BuilderError", () => {
   describe("Type guard", () => {
-    it("Should return true for HardhatErrors", () => {
+    it("Should return true for KorythosErrors", () => {
       assert.isTrue(
-        HardhatError.isHardhatError(new HardhatError(mockErrorDescriptor))
+        KorythosError.isKorythosError(new KorythosError(mockErrorDescriptor))
       );
     });
 
     it("Should return false for everything else", () => {
-      assert.isFalse(HardhatError.isHardhatError(new Error()));
+      assert.isFalse(KorythosError.isKorythosError(new Error()));
       assert.isFalse(
-        HardhatError.isHardhatError(new HardhatPluginError("asd", "asd"))
+        KorythosError.isKorythosError(new KorythosPluginError("asd", "asd"))
       );
-      assert.isFalse(HardhatError.isHardhatError(undefined));
-      assert.isFalse(HardhatError.isHardhatError(null));
-      assert.isFalse(HardhatError.isHardhatError(123));
-      assert.isFalse(HardhatError.isHardhatError("123"));
-      assert.isFalse(HardhatError.isHardhatError({ asd: 123 }));
+      assert.isFalse(KorythosError.isKorythosError(undefined));
+      assert.isFalse(KorythosError.isKorythosError(null));
+      assert.isFalse(KorythosError.isKorythosError(123));
+      assert.isFalse(KorythosError.isKorythosError("123"));
+      assert.isFalse(KorythosError.isKorythosError({ asd: 123 }));
     });
   });
 
   describe("Without parent error", () => {
     it("should have the right error number", () => {
-      const error = new HardhatError(mockErrorDescriptor);
+      const error = new KorythosError(mockErrorDescriptor);
       assert.equal(error.number, mockErrorDescriptor.number);
     });
 
     it("should format the error code to 4 digits", () => {
-      const error = new HardhatError(mockErrorDescriptor);
+      const error = new KorythosError(mockErrorDescriptor);
       assert.equal(error.message.substr(0, 9), "BDLR123: ");
 
       assert.equal(
-        new HardhatError({
+        new KorythosError({
           number: 1,
           message: "",
           title: "Title",
@@ -64,12 +64,12 @@ describe("BuilderError", () => {
     });
 
     it("should have the right error message", () => {
-      const error = new HardhatError(mockErrorDescriptor);
+      const error = new KorythosError(mockErrorDescriptor);
       assert.equal(error.message, `BDLR123: ${mockErrorDescriptor.message}`);
     });
 
     it("should format the error message with the template params", () => {
-      const error = new HardhatError(
+      const error = new KorythosError(
         {
           number: 12,
           message: "%a% %b% %c%",
@@ -82,24 +82,24 @@ describe("BuilderError", () => {
     });
 
     it("shouldn't have a parent", () => {
-      assert.isUndefined(new HardhatError(mockErrorDescriptor).parent);
+      assert.isUndefined(new KorythosError(mockErrorDescriptor).parent);
     });
 
     it("Should work with instanceof", () => {
-      const error = new HardhatError(mockErrorDescriptor);
-      assert.instanceOf(error, HardhatError);
+      const error = new KorythosError(mockErrorDescriptor);
+      assert.instanceOf(error, KorythosError);
     });
   });
 
   describe("With parent error", () => {
     it("should have the right parent error", () => {
       const parent = new Error();
-      const error = new HardhatError(mockErrorDescriptor, {}, parent);
+      const error = new KorythosError(mockErrorDescriptor, {}, parent);
       assert.equal(error.parent, parent);
     });
 
     it("should format the error message with the template params", () => {
-      const error = new HardhatError(
+      const error = new KorythosError(
         {
           number: 12,
           message: "%a% %b% %c%",
@@ -114,8 +114,8 @@ describe("BuilderError", () => {
 
     it("Should work with instanceof", () => {
       const parent = new Error();
-      const error = new HardhatError(mockErrorDescriptor, {}, parent);
-      assert.instanceOf(error, HardhatError);
+      const error = new KorythosError(mockErrorDescriptor, {}, parent);
+      assert.instanceOf(error, KorythosError);
     });
   });
 });
@@ -200,28 +200,28 @@ describe("Error descriptors", () => {
   });
 });
 
-describe("HardhatPluginError", () => {
+describe("KorythosPluginError", () => {
   describe("Type guard", () => {
-    it("Should return true for HardhatPluginError", () => {
+    it("Should return true for KorythosPluginError", () => {
       assert.isTrue(
-        HardhatPluginError.isHardhatPluginError(
-          new HardhatPluginError("asd", "asd")
+        KorythosPluginError.isKorythosPluginError(
+          new KorythosPluginError("asd", "asd")
         )
       );
     });
 
     it("Should return false for everything else", () => {
-      assert.isFalse(HardhatPluginError.isHardhatPluginError(new Error()));
+      assert.isFalse(KorythosPluginError.isKorythosPluginError(new Error()));
       assert.isFalse(
-        HardhatPluginError.isHardhatPluginError(
-          new HardhatError(ERRORS.GENERAL.NOT_INSIDE_PROJECT)
+        KorythosPluginError.isKorythosPluginError(
+          new KorythosError(ERRORS.GENERAL.NOT_INSIDE_PROJECT)
         )
       );
-      assert.isFalse(HardhatPluginError.isHardhatPluginError(undefined));
-      assert.isFalse(HardhatPluginError.isHardhatPluginError(null));
-      assert.isFalse(HardhatPluginError.isHardhatPluginError(123));
-      assert.isFalse(HardhatPluginError.isHardhatPluginError("123"));
-      assert.isFalse(HardhatPluginError.isHardhatPluginError({ asd: 123 }));
+      assert.isFalse(KorythosPluginError.isKorythosPluginError(undefined));
+      assert.isFalse(KorythosPluginError.isKorythosPluginError(null));
+      assert.isFalse(KorythosPluginError.isKorythosPluginError(123));
+      assert.isFalse(KorythosPluginError.isKorythosPluginError("123"));
+      assert.isFalse(KorythosPluginError.isKorythosPluginError({ asd: 123 }));
     });
   });
 
@@ -231,7 +231,7 @@ describe("HardhatPluginError", () => {
         const message = "m";
         const parent = new Error();
 
-        const error = new HardhatPluginError(message, parent);
+        const error = new KorythosPluginError(message, parent);
 
         assert.equal(error.message, message);
         assert.equal(error.parent, parent);
@@ -240,7 +240,7 @@ describe("HardhatPluginError", () => {
       it("Should work without a parent error", () => {
         const message = "m2";
 
-        const error = new HardhatPluginError(message);
+        const error = new KorythosPluginError(message);
 
         assert.equal(error.message, message);
         assert.isUndefined(error.parent);
@@ -250,7 +250,7 @@ describe("HardhatPluginError", () => {
         const message = "m";
         const parent = new Error();
 
-        const error = new HardhatPluginError(message, parent);
+        const error = new KorythosPluginError(message, parent);
 
         // This is being called from mocha, so that would be used as plugin name
         assert.equal(error.pluginName, "mocha");
@@ -260,9 +260,9 @@ describe("HardhatPluginError", () => {
         const message = "m";
         const parent = new Error();
 
-        const error = new HardhatPluginError(message, parent);
+        const error = new KorythosPluginError(message, parent);
 
-        assert.instanceOf(error, HardhatPluginError);
+        assert.instanceOf(error, KorythosPluginError);
       });
     });
 
@@ -272,7 +272,7 @@ describe("HardhatPluginError", () => {
         const message = "m";
         const parent = new Error();
 
-        const error = new HardhatPluginError(plugin, message, parent);
+        const error = new KorythosPluginError(plugin, message, parent);
 
         assert.equal(error.pluginName, plugin);
         assert.equal(error.message, message);
@@ -283,7 +283,7 @@ describe("HardhatPluginError", () => {
         const plugin = "p2";
         const message = "m2";
 
-        const error = new HardhatPluginError(plugin, message);
+        const error = new KorythosPluginError(plugin, message);
 
         assert.equal(error.pluginName, plugin);
         assert.equal(error.message, message);
@@ -295,9 +295,9 @@ describe("HardhatPluginError", () => {
         const message = "m";
         const parent = new Error();
 
-        const error = new HardhatPluginError(plugin, message, parent);
+        const error = new KorythosPluginError(plugin, message, parent);
 
-        assert.instanceOf(error, HardhatPluginError);
+        assert.instanceOf(error, KorythosPluginError);
       });
     });
   });
@@ -306,17 +306,17 @@ describe("HardhatPluginError", () => {
 describe("applyErrorMessageTemplate", () => {
   describe("Variable names", () => {
     it("Should reject invalid variable names", () => {
-      expectHardhatError(
+      expectKorythosError(
         () => applyErrorMessageTemplate("", { "1": 1 }),
         ERRORS.INTERNAL.TEMPLATE_INVALID_VARIABLE_NAME
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => applyErrorMessageTemplate("", { "asd%": 1 }),
         ERRORS.INTERNAL.TEMPLATE_INVALID_VARIABLE_NAME
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => applyErrorMessageTemplate("", { "asd asd": 1 }),
         ERRORS.INTERNAL.TEMPLATE_INVALID_VARIABLE_NAME
       );
@@ -325,17 +325,17 @@ describe("applyErrorMessageTemplate", () => {
 
   describe("Values", () => {
     it("shouldn't contain valid variable tags", () => {
-      expectHardhatError(
+      expectKorythosError(
         () => applyErrorMessageTemplate("%asd%", { asd: "%as%" }),
         ERRORS.INTERNAL.TEMPLATE_VALUE_CONTAINS_VARIABLE_TAG
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => applyErrorMessageTemplate("%asd%", { asd: "%a123%" }),
         ERRORS.INTERNAL.TEMPLATE_VALUE_CONTAINS_VARIABLE_TAG
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () =>
           applyErrorMessageTemplate("%asd%", {
             asd: { toString: () => "%asd%" },
@@ -345,7 +345,7 @@ describe("applyErrorMessageTemplate", () => {
     });
 
     it("Shouldn't contain the %% tag", () => {
-      expectHardhatError(
+      expectKorythosError(
         () => applyErrorMessageTemplate("%asd%", { asd: "%%" }),
         ERRORS.INTERNAL.TEMPLATE_VALUE_CONTAINS_VARIABLE_TAG
       );
@@ -445,7 +445,7 @@ describe("applyErrorMessageTemplate", () => {
 
     describe("Missing variable tag", () => {
       it("Should fail if a viable tag is missing and its value is not", () => {
-        expectHardhatError(
+        expectKorythosError(
           () => applyErrorMessageTemplate("", { asd: "123" }),
           ERRORS.INTERNAL.TEMPLATE_VARIABLE_TAG_MISSING
         );

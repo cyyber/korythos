@@ -1,18 +1,18 @@
-import { resetHardhatContext } from "../../src/internal/reset";
-import { HardhatRuntimeEnvironment } from "../../src/types";
+import { resetKorythosContext } from "../../src/internal/reset";
+import { KorythosRuntimeEnvironment } from "../../src/types";
 
 declare module "mocha" {
   interface Context {
-    env: HardhatRuntimeEnvironment;
+    env: KorythosRuntimeEnvironment;
   }
 }
 
 export function useEnvironment() {
   beforeEach("Load environment", function () {
-    this.env = require("../../src/internal/lib/hardhat-lib");
+    this.env = require("../../src/internal/lib/korythos-lib");
   });
 
-  afterEach("reset Hardhat context", function () {
-    resetHardhatContext();
+  afterEach("reset Korythos context", function () {
+    resetKorythosContext();
   });
 }

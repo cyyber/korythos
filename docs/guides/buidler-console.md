@@ -1,13 +1,13 @@
-# Using the Hardhat console
+# Using the Korythos console
 
-QRL Hardhat includes an interactive JavaScript console. It starts a Node.js REPL
-with the Hardhat Runtime Environment loaded, so you can inspect configuration,
+QRL Korythos includes an interactive JavaScript console. It starts a Node.js REPL
+with the Korythos Runtime Environment loaded, so you can inspect configuration,
 query QRL JSON-RPC methods, and interact with deployed Hyperion contracts.
 
 Run it with:
 
 ~~~sh
-npx hardhat console --network hardhatqrvm
+npx korythos console --network korythosqrvm
 ~~~
 
 or against an HTTP go-qrl network:
@@ -15,14 +15,14 @@ or against an HTTP go-qrl network:
 ~~~sh
 QRL_RPC_URL=http://127.0.0.1:33462 \
 QRL_ACCOUNT_SEED=<qrl-extended-seed> \
-npx hardhat console --network qrl
+npx korythos console --network qrl
 ~~~
 
 The console runs the `compile` task before opening the prompt. Skip compilation
 with `--no-compile`:
 
 ~~~sh
-npx hardhat console --network hardhatqrvm --no-compile
+npx korythos console --network korythosqrvm --no-compile
 ~~~
 
 ## Runtime globals
@@ -30,7 +30,7 @@ npx hardhat console --network hardhatqrvm --no-compile
 The console has the same runtime globals as tasks, tests, and scripts:
 
 - `config`
-- `hardhatArguments`
+- `korythosArguments`
 - `network`
 - `run`
 - `tasks`
@@ -40,9 +40,9 @@ For example:
 
 ~~~js
 > network.name
-'hardhatqrvm'
+'korythosqrvm'
 > config.defaultNetwork
-'hardhatqrvm'
+'korythosqrvm'
 ~~~
 
 If you prefer explicit imports, require the runtime:
@@ -51,7 +51,7 @@ If you prefer explicit imports, require the runtime:
 > const hre = require("@theqrl/korythos")
 undefined
 > hre.network.name
-'hardhatqrvm'
+'korythosqrvm'
 ~~~
 
 ## Querying QRL JSON-RPC
@@ -143,7 +143,7 @@ contract wrapper. The sender defaults to the network's `from` config or the
 first `qrl_accounts` account.
 
 For repeatable deployments, prefer a script in `scripts/` and run it with
-`npx hardhat run`. See [Writing scripts](scripts.md).
+`npx korythos run`. See [Writing scripts](scripts.md).
 
 ## Console history
 
@@ -157,14 +157,14 @@ The file is local development state and should not be committed.
 
 ## Troubleshooting
 
-If `hardhatqrvm` cannot start, first check whether a development override
+If `korythosqrvm` cannot start, first check whether a development override
 (`QRLJS_MONOREPO_PATH` / `qrlJsMonorepoPath`) is set but invalid — unset it or
 build the checkout it points to. If no override is set, the bundled runtime in
 the installed package may be corrupted; reinstall the package:
 
 ~~~sh
 npm install @theqrl/korythos --force
-npx hardhat console --network hardhatqrvm
+npx korythos console --network korythosqrvm
 ~~~
 
 If an HTTP network cannot connect, verify `QRL_RPC_URL` with `qrl_chainId`:

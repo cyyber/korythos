@@ -1,6 +1,6 @@
 # Configuration
 
-QRL Hardhat is configured with `hardhat.config.js` in the root of your project.
+QRL Korythos is configured with `korythos.config.js` in the root of your project.
 The config file is loaded before every task, test, and script. It defines the
 Hyperion compiler settings, project paths, networks, accounts, gas defaults, and
 Mocha options.
@@ -16,7 +16,7 @@ const accounts =
 const localAccountAddress = "Q" + "01".repeat(64);
 
 module.exports = {
-  defaultNetwork: process.env.HARDHAT_DEFAULT_NETWORK || "hardhatqrvm",
+  defaultNetwork: process.env.KORYTHOS_DEFAULT_NETWORK || "korythosqrvm",
   hyperion: {
     compilerPath: process.env.HYPERION_HYPC_PATH,
     optimizer: {
@@ -25,7 +25,7 @@ module.exports = {
     },
   },
   networks: {
-    hardhatqrvm: {
+    korythosqrvm: {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
@@ -48,24 +48,24 @@ module.exports = {
 ## Top-level options
 
 `defaultNetwork` selects the network used when a command does not pass
-`--network`. The default built into QRL Hardhat is `qrl`, but projects commonly
-set it to `hardhatqrvm` for tests.
+`--network`. The default built into QRL Korythos is `qrl`, but projects commonly
+set it to `korythosqrvm` for tests.
 
 `networks` maps network names to either an HTTP go-qrl network or a local
-in-process `hardhatqrvm` network.
+in-process `korythosqrvm` network.
 
 `hyperion` configures the Hyperion compiler.
 
 `paths` customizes project directories.
 
-`mocha` passes options to Mocha when running `hardhat test`.
+`mocha` passes options to Mocha when running `korythos test`.
 
 Ethereum-only config such as `solc`, Ethereum private keys, and HD wallet
 mnemonics is not part of the QRL-only configuration surface.
 
 ## Hyperion compiler
 
-QRL Hardhat compiles Hyperion `.hyp` files. The compiler config supports:
+QRL Korythos compiles Hyperion `.hyp` files. The compiler config supports:
 
 ~~~js
 module.exports = {
@@ -104,9 +104,9 @@ details.
 `optimizer.enabled` and `optimizer.runs` are passed into the Hyperion compiler
 input.
 
-## hardhatqrvm network
+## korythosqrvm network
 
-`hardhatqrvm` is an in-process QRL VM network for fast local tests. It does not
+`korythosqrvm` is an in-process QRL VM network for fast local tests. It does not
 connect to a go-qrl node. Installed packages ship the QRL VM runtime bundled,
 so no extra setup is needed; a built `qrljs-monorepo` checkout can optionally
 override the bundled runtime for development.
@@ -114,14 +114,14 @@ override the bundled runtime for development.
 ~~~js
 module.exports = {
   networks: {
-    hardhatqrvm: {
+    korythosqrvm: {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: "Q" + "01".repeat(64),
       accounts: [
         {
           address: "Q" + "01".repeat(64),
-          seed: process.env.HARDHAT_QRVM_SEED,
+          seed: process.env.KORYTHOS_QRVM_SEED,
           balance: "1000000000000000000000000",
           nonce: 0,
         },
@@ -136,7 +136,7 @@ module.exports = {
 };
 ~~~
 
-The in-process provider is selected by the reserved network name `hardhatqrvm`.
+The in-process provider is selected by the reserved network name `korythosqrvm`.
 
 `qrlJsMonorepoPath` can also be provided with `QRLJS_MONOREPO_PATH`.
 
@@ -158,7 +158,7 @@ use `qrl_increaseTime` / `qrl_setNextBlockTimestamp` to shift time in tests.
 
 `throwOnTransactionFailures` / `throwOnCallFailures` (default `true`) make
 reverting transactions/calls throw with the decoded reason; see the
-[hardhatqrvm guide](../hardhat-qrvm/README.md) for details.
+[korythosqrvm guide](../korythos-qrvm/README.md) for details.
 
 `allowUnlimitedContractSize` skips the deployed-code size limit
 (`MAX_CODE_SIZE`), e.g. for coverage-instrumented contracts. Local testing
@@ -168,7 +168,7 @@ only — real networks always enforce the limit.
 transaction/call errors; see the
 [stack traces guide](../guides/stack-traces.md).
 
-For a focused hardhatqrvm guide, see [../hardhat-qrvm/README.md](../hardhat-qrvm/README.md).
+For a focused korythosqrvm guide, see [../korythos-qrvm/README.md](../korythos-qrvm/README.md).
 
 ## HTTP go-qrl networks
 
@@ -202,16 +202,16 @@ module.exports = {
 or Kurtosis ports, so prefer `QRL_RPC_URL` over committing a machine-specific
 port.
 
-`chainId` is optional. If set, QRL Hardhat validates that the connected network
+`chainId` is optional. If set, QRL Korythos validates that the connected network
 matches it.
 
-`from` sets the default sender. If omitted, QRL Hardhat uses the first available
+`from` sets the default sender. If omitted, QRL Korythos uses the first available
 account.
 
-`gas` can be `"auto"` or a number. With `"auto"`, QRL Hardhat calls
+`gas` can be `"auto"` or a number. With `"auto"`, QRL Korythos calls
 `qrl_estimateGas`.
 
-`gasPrice` can be `"auto"` or a number. With `"auto"`, QRL Hardhat calls
+`gasPrice` can be `"auto"` or a number. With `"auto"`, QRL Korythos calls
 `qrl_gasPrice` when needed.
 
 `gasMultiplier` multiplies automatic gas estimates and is useful when estimation
@@ -227,7 +227,7 @@ HTTP networks support three account modes.
 
 ### Local QRL extended seeds
 
-Use an array of QRL extended seed hex strings when Hardhat should sign
+Use an array of QRL extended seed hex strings when Korythos should sign
 transactions locally:
 
 ~~~js
@@ -283,7 +283,7 @@ module.exports = {
 
 `sources` is where `.hyp` contracts are read from.
 
-`tests` is where `hardhat test` looks for tests.
+`tests` is where `korythos test` looks for tests.
 
 `cache` stores compiler and task cache data.
 
@@ -310,18 +310,18 @@ large timeouts are common for integration tests.
 
 `QRL_ACCOUNT_SEED` provides a locally signed QRL account for HTTP networks.
 
-`QRLJS_MONOREPO_PATH` points at a built `qrljs-monorepo` checkout for `hardhatqrvm`.
+`QRLJS_MONOREPO_PATH` points at a built `qrljs-monorepo` checkout for `korythosqrvm`.
 
 `HYPERION_HYPC_PATH` points at a local `hypc` compiler binary.
 
 `HYPERION_COMPILER_REPOSITORY_URL` points at an optional HTTP(S) compiler
 repository.
 
-`HARDHAT_DEFAULT_NETWORK` can override `defaultNetwork` if your config uses it.
+`KORYTHOS_DEFAULT_NETWORK` can override `defaultNetwork` if your config uses it.
 
 ## QRL-only configuration
 
 Ethereum HD wallet config, raw Ethereum private keys, `eth_*` network assumptions,
-Solidity `solc` config, and EVM hardfork settings are not valid QRL Hardhat
+Solidity `solc` config, and EVM hardfork settings are not valid QRL Korythos
 configuration. Use Hyperion, QRL addresses, QRL extended seeds, and `qrl_*`
 JSON-RPC networks instead.

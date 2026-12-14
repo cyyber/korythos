@@ -147,7 +147,7 @@ function createMultipliedGasEstimationGetter() {
         return numberToRpcQuantity(blockGasLimit);
       }
 
-      // tslint:disable-next-line only-hardhat-error
+      // tslint:disable-next-line only-korythos-error
       throw error;
     }
   };

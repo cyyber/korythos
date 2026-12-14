@@ -4,7 +4,7 @@ import path from "path";
 
 import {
   areArtifactsCached,
-  cacheHardhatConfig,
+  cacheKorythosConfig,
 } from "../../../src/builtin-tasks/utils/cache";
 import {
   COMPILER_INPUT_FILENAME,
@@ -22,7 +22,7 @@ describe("Compile cache utils", function () {
   beforeEach(async function () {
     paths = {
       root: this.tmpDir,
-      configFile: path.join(this.tmpDir, "hardhat.config.js"),
+      configFile: path.join(this.tmpDir, "korythos.config.js"),
       cache: path.join(this.tmpDir, "cache"),
       artifacts: path.join(this.tmpDir, "artifacts"),
       sources: path.join(this.tmpDir, "contracts"),
@@ -44,12 +44,12 @@ describe("Compile cache utils", function () {
     const secondConfig = createHyperionConfig("/tmp/hypc-b");
     const fingerprint = createFingerprint("/tmp/hypc-a");
 
-    await cacheHardhatConfig(paths, firstConfig, fingerprint);
+    await cacheKorythosConfig(paths, firstConfig, fingerprint);
     assert.isTrue(
       await areArtifactsCached([0], firstConfig, paths, fingerprint)
     );
 
-    await cacheHardhatConfig(paths, secondConfig, fingerprint);
+    await cacheKorythosConfig(paths, secondConfig, fingerprint);
 
     assert.isTrue(
       await areArtifactsCached([0], secondConfig, paths, fingerprint)
@@ -61,11 +61,11 @@ describe("Compile cache utils", function () {
 
     // A legacy cache has no stored fingerprint; an unresolvable binary has
     // none either. The two must not compare equal as a hit.
-    await cacheHardhatConfig(paths, config);
+    await cacheKorythosConfig(paths, config);
     assert.isFalse(await areArtifactsCached([0], config, paths, undefined));
 
     // Even a fingerprint-carrying cache misses when the binary is gone.
-    await cacheHardhatConfig(paths, config, createFingerprint("/tmp/hypc-a"));
+    await cacheKorythosConfig(paths, config, createFingerprint("/tmp/hypc-a"));
     assert.isFalse(await areArtifactsCached([0], config, paths, undefined));
   });
 
@@ -83,7 +83,7 @@ describe("Compile cache utils", function () {
       repositoryUrl: "https://compilers.example/",
     };
 
-    await cacheHardhatConfig(paths, config, identity);
+    await cacheKorythosConfig(paths, config, identity);
     assert.isTrue(await areArtifactsCached([0], config, paths, identity));
     assert.isFalse(
       await areArtifactsCached([0], config, paths, {
@@ -97,7 +97,7 @@ describe("Compile cache utils", function () {
     const config = createHyperionConfig("/tmp/hypc-a");
     const fingerprint = createFingerprint("/tmp/hypc-a");
 
-    await cacheHardhatConfig(paths, config, fingerprint);
+    await cacheKorythosConfig(paths, config, fingerprint);
     assert.isTrue(await areArtifactsCached([0], config, paths, fingerprint));
 
     // A rebuild at the same path with the same version string still misses:
@@ -119,7 +119,7 @@ describe("Compile cache utils", function () {
     );
 
     // A cache written before fingerprints existed misses once and rebuilds.
-    await cacheHardhatConfig(paths, config);
+    await cacheKorythosConfig(paths, config);
     assert.isFalse(await areArtifactsCached([0], config, paths, fingerprint));
   });
 });

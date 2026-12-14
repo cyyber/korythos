@@ -6,7 +6,7 @@ import {
   numberToRpcQuantity,
   rpcQuantityToNumber,
 } from "../../../../src/internal/core/providers/provider-utils";
-import { expectHardhatError } from "../../../helpers/errors";
+import { expectKorythosError } from "../../../helpers/errors";
 
 import { MockedProvider } from "./mocks";
 
@@ -20,32 +20,32 @@ describe("Provider utils", function () {
     });
 
     it("Should not accept invalid quantities", function () {
-      expectHardhatError(
+      expectKorythosError(
         () => rpcQuantityToNumber("0x"),
         ERRORS.NETWORK.INVALID_RPC_QUANTITY_VALUE
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => rpcQuantityToNumber("0X1"),
         ERRORS.NETWORK.INVALID_RPC_QUANTITY_VALUE
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => rpcQuantityToNumber(""),
         ERRORS.NETWORK.INVALID_RPC_QUANTITY_VALUE
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => rpcQuantityToNumber("0x01"),
         ERRORS.NETWORK.INVALID_RPC_QUANTITY_VALUE
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => rpcQuantityToNumber("0xp"),
         ERRORS.NETWORK.INVALID_RPC_QUANTITY_VALUE
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => rpcQuantityToNumber("ff"),
         ERRORS.NETWORK.INVALID_RPC_QUANTITY_VALUE
       );

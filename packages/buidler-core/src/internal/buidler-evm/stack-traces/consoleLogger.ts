@@ -4,7 +4,7 @@ import { decodeQrlFunctionResult, getFunctionSignature } from "../../qrl/abi";
 
 import { CONSOLE_LOG_SIGNATURES } from "./logger";
 
-/** Address observed by Hardhat for calls emitted from `console.hyp`. */
+/** Address observed by Korythos for calls emitted from `console.hyp`. */
 export const QRL_CONSOLE_LOG_ADDRESS = `Q${"0".repeat(
   98
 )}71726c2e636f6e736f6c652e6c6f67`;
@@ -17,7 +17,7 @@ interface QrlConsoleCallFrame {
 }
 
 /**
- * Builds a Hardhat-owned observer on top of qrljs's generic frame events.
+ * Builds a Korythos-owned observer on top of qrljs's generic frame events.
  * The VM still executes the empty-account call normally; this only surfaces
  * its calldata to local development tooling.
  */

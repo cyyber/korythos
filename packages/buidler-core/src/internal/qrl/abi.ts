@@ -1,7 +1,7 @@
 import BN from "bn.js";
 import { keccak_512 } from "js-sha3";
 
-import { HardhatError } from "../core/errors";
+import { KorythosError } from "../core/errors";
 import { ERRORS } from "../core/errors-list";
 
 import { isValidQrlAddress, toQrlChecksumAddress } from "./address";
@@ -1321,6 +1321,6 @@ function rightPadToWord(hex: string): string {
   return hex.padEnd(hex.length + WORD_HEX_LENGTH - remainder, "0");
 }
 
-function qrlAbiError(message: string): HardhatError {
-  return new HardhatError(ERRORS.NETWORK.INVALID_QRL_ABI, { message });
+function qrlAbiError(message: string): KorythosError {
+  return new KorythosError(ERRORS.NETWORK.INVALID_QRL_ABI, { message });
 }

@@ -6,7 +6,7 @@ import { bufferToRpcData } from "../output";
 
 const QRL_CLIENT_VERSION = "QRLLocalProvider/qrljs";
 
-// tslint:disable only-hardhat-error
+// tslint:disable only-korythos-error
 
 export class Web3Module {
   public async processRequest(

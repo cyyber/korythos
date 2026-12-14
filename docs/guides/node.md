@@ -1,11 +1,11 @@
 # Running a standalone local node
 
-`hardhat node` starts an HTTP and WebSocket JSON-RPC server on top of the
+`korythos node` starts an HTTP and WebSocket JSON-RPC server on top of the
 in-process local QRL network, so external clients — frontends, wallets,
-scripts in other languages, or a second Hardhat process — can connect to it.
+scripts in other languages, or a second Korythos process — can connect to it.
 
 ~~~sh
-$ npx hardhat node
+$ npx korythos node
 Started HTTP and WebSocket JSON-RPC server at http://localhost:8545/
 
 Accounts
@@ -19,7 +19,7 @@ interacting from any number of clients.
 
 ## What it serves
 
-The endpoint is the same `hardhatqrvm` provider used by `hardhat test`/`run`, so
+The endpoint is the same `korythosqrvm` provider used by `korythos test`/`run`, so
 the network's full config applies: accounts, `initialDate`, failure flags,
 `allowUnlimitedContractSize`, `consoleLog`, `stackTraces`. Everything the
 local network supports works over the wire:
@@ -45,7 +45,7 @@ batch); ids map 1:1.
 ## Options
 
 ~~~sh
-npx hardhat node --hostname 127.0.0.1 --port 8545
+npx korythos node --hostname 127.0.0.1 --port 8545
 ~~~
 
 - `--hostname` (default `localhost`) — note `localhost` may resolve to the
@@ -53,11 +53,11 @@ npx hardhat node --hostname 127.0.0.1 --port 8545
 - `--port` (default `8545`; `0` picks a free port, printed in the startup
   line).
 
-The node always serves the reserved `hardhatqrvm` network from your config.
+The node always serves the reserved `korythosqrvm` network from your config.
 Passing another name through `--network` is rejected; the task never proxies to
 an HTTP network.
 
-## Connecting a second Hardhat process
+## Connecting a second Korythos process
 
 Add an HTTP network pointing at the node; with `accounts: "remote"` the
 node's local accounts are used and transactions need no local signing:
@@ -72,7 +72,7 @@ networks: {
 ~~~
 
 ~~~sh
-npx hardhat test --network nodeHttp
+npx korythos test --network nodeHttp
 ~~~
 
 ## Local signing
@@ -87,8 +87,8 @@ An account can optionally include its extended QRL seed. This enables
 ~~~js
 accounts: [
   {
-    address: process.env.HARDHAT_QRVM_ADDRESS,
-    seed: process.env.HARDHAT_QRVM_SEED,
+    address: process.env.KORYTHOS_QRVM_ADDRESS,
+    seed: process.env.KORYTHOS_QRVM_SEED,
     balance: "1000000000000000000000000",
   },
 ],

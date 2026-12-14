@@ -15,7 +15,7 @@ interface CommonNetworkConfig {
   gasMultiplier?: number;
   /**
    * Contract console logging (development only). Meaningful on the
-   * `hardhatqrvm` network, where it defaults to enabled; accepted but inert
+   * `korythosqrvm` network, where it defaults to enabled; accepted but inert
    * on HTTP networks so shared config files validate everywhere.
    */
   consoleLog?: boolean;
@@ -25,11 +25,11 @@ export interface OtherAccountsConfig {
   type: string;
 }
 
-export interface HardhatQrvmAccountConfig {
+export interface KorythosQrvmAccountConfig {
   /**
    * Optional extended seed enabling `qrl_sign` for this account. Local
    * transactions never need it — the local network accepts unsigned
-   * transactions — and it is NEVER printed by `hardhat node`.
+   * transactions — and it is NEVER printed by `korythos node`.
    */
   seed?: string;
   address: string;
@@ -37,8 +37,8 @@ export interface HardhatQrvmAccountConfig {
   nonce?: number;
 }
 
-export interface HardhatQrvmNetworkConfig extends CommonNetworkConfig {
-  accounts?: HardhatQrvmAccountConfig[];
+export interface KorythosQrvmNetworkConfig extends CommonNetworkConfig {
+  accounts?: KorythosQrvmAccountConfig[];
   automine?: boolean;
   loggingEnabled?: boolean;
   blockGasLimit?: number;
@@ -87,7 +87,7 @@ export interface HttpNetworkConfig extends CommonNetworkConfig {
   accounts?: NetworkConfigAccounts;
 }
 
-export type NetworkConfig = HttpNetworkConfig | HardhatQrvmNetworkConfig;
+export type NetworkConfig = HttpNetworkConfig | KorythosQrvmNetworkConfig;
 
 export interface Networks {
   [networkName: string]: NetworkConfig;
@@ -96,7 +96,7 @@ export interface Networks {
 /**
  * The project paths:
  * * root: the project's root.
- * * configFile: Hardhat config filepath.
+ * * configFile: Korythos config filepath.
  * * cache: project's cache directory.
  * * artifacts: artifact's directory.
  * * sources: project's sources directory.
@@ -123,7 +123,7 @@ export interface HyperionOptimizerConfig {
   runs: number;
 }
 
-export interface HardhatConfig {
+export interface KorythosConfig {
   defaultNetwork?: string;
   networks?: Networks;
   paths?: Omit<Partial<ProjectPaths>, "configFile">;
@@ -131,7 +131,7 @@ export interface HardhatConfig {
   mocha?: Mocha.MochaOptions;
 }
 
-export interface ResolvedHardhatConfig extends HardhatConfig {
+export interface ResolvedKorythosConfig extends KorythosConfig {
   defaultNetwork: string;
   paths: ProjectPaths;
   networks: Networks;
@@ -151,14 +151,14 @@ export interface CompilerInput {
 }
 
 /**
- * A function that receives a HardhatRuntimeEnvironment and
+ * A function that receives a KorythosRuntimeEnvironment and
  * modify its properties or add new ones.
  */
-export type EnvironmentExtender = (env: HardhatRuntimeEnvironment) => void;
+export type EnvironmentExtender = (env: KorythosRuntimeEnvironment) => void;
 
 export type ConfigExtender = (
-  config: ResolvedHardhatConfig,
-  userConfig: DeepReadonly<HardhatConfig>
+  config: ResolvedKorythosConfig,
+  userConfig: DeepReadonly<KorythosConfig>
 ) => void;
 
 export interface TasksMap {
@@ -238,15 +238,15 @@ export interface ParamDefinitionsMap {
 }
 
 /**
- * Hardhat arguments:
+ * Korythos arguments:
  * * network: the network to be used.
  * * showStackTraces: flag to show stack traces.
- * * version: flag to show Hardhat version.
- * * help: flag to show Hardhat help message.
+ * * version: flag to show Korythos version.
+ * * help: flag to show Korythos help message.
  * * emoji:
- * * config: used to specify Hardhat config file.
+ * * config: used to specify Korythos config file.
  */
-export interface HardhatArguments {
+export interface KorythosArguments {
   network?: string;
   showStackTraces: boolean;
   version: boolean;
@@ -257,9 +257,9 @@ export interface HardhatArguments {
   maxMemory?: number;
 }
 
-export type HardhatParamDefinitions = {
-  [param in keyof Required<HardhatArguments>]: OptionalParamDefinition<
-    HardhatArguments[param]
+export type KorythosParamDefinitions = {
+  [param in keyof Required<KorythosArguments>]: OptionalParamDefinition<
+    KorythosArguments[param]
   >;
 };
 
@@ -304,7 +304,7 @@ export interface RunSuperFunction<ArgT extends TaskArguments> {
 
 export type ActionType<ArgsT extends TaskArguments> = (
   taskArgs: ArgsT,
-  env: HardhatRuntimeEnvironment,
+  env: KorythosRuntimeEnvironment,
   runSuper: RunSuperFunction<ArgsT>
 ) => Promise<any>;
 
@@ -320,9 +320,9 @@ export interface Network {
   provider: QrlProvider;
 }
 
-export interface HardhatRuntimeEnvironment {
-  readonly config: ResolvedHardhatConfig;
-  readonly hardhatArguments: HardhatArguments;
+export interface KorythosRuntimeEnvironment {
+  readonly config: ResolvedKorythosConfig;
+  readonly korythosArguments: KorythosArguments;
   readonly tasks: TasksMap;
   readonly run: RunTaskFunction;
   readonly network: Network;

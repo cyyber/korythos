@@ -1,7 +1,7 @@
 # Deploying contracts
 
-Deployment in QRL Hardhat is done with scripts and the `hre.qrl` runtime helpers.
-The same deployment script can target `hardhatqrvm` for fast local checks or an HTTP
+Deployment in QRL Korythos is done with scripts and the `hre.qrl` runtime helpers.
+The same deployment script can target `korythosqrvm` for fast local checks or an HTTP
 go-qrl network for private/devnet deployments.
 
 This guide focuses on the operational deployment flow: choosing the network,
@@ -84,9 +84,9 @@ BDLR127 (ambiguous bare name), BDLR128 (invalid address), BDLR129
 Libraries with only `internal` functions (like the bundled `console.hyp`) are
 inlined by the compiler and need no linking.
 
-## Deploying to hardhatqrvm
+## Deploying to korythosqrvm
 
-`hardhatqrvm` is the in-process QRL VM network. It is the fastest target for local
+`korythosqrvm` is the in-process QRL VM network. It is the fastest target for local
 smoke tests and development deployments.
 
 Example config:
@@ -95,9 +95,9 @@ Example config:
 const localAccountAddress = "Q" + "01".repeat(64);
 
 module.exports = {
-  defaultNetwork: "hardhatqrvm",
+  defaultNetwork: "korythosqrvm",
   networks: {
-    hardhatqrvm: {
+    korythosqrvm: {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
@@ -116,12 +116,12 @@ module.exports = {
 Installed packages include the QRL VM runtime, so simply run:
 
 ~~~sh
-npx hardhat run scripts/deploy.js --network hardhatqrvm
+npx korythos run scripts/deploy.js --network korythosqrvm
 ~~~
 
-If `hardhatqrvm` cannot load the runtime, an override is set but invalid — build
+If `korythosqrvm` cannot load the runtime, an override is set but invalid — build
 the `qrljs-monorepo` checkout it points to (or unset the override) and make
-sure `QRLJS_MONOREPO_PATH` or `networks.hardhatqrvm.qrlJsMonorepoPath` points at the
+sure `QRLJS_MONOREPO_PATH` or `networks.korythosqrvm.qrlJsMonorepoPath` points at the
 checkout.
 
 ## Deploying to an HTTP go-qrl network
@@ -154,7 +154,7 @@ Run the deployment with a live endpoint and a deployer seed:
 ~~~sh
 QRL_RPC_URL=http://127.0.0.1:33462 \
 QRL_ACCOUNT_SEED=<qrl-extended-seed> \
-npx hardhat run scripts/deploy.js --network qrl
+npx korythos run scripts/deploy.js --network qrl
 ~~~
 
 The seed must be a `0x`-prefixed 51-byte QRL extended seed. Do not commit real
@@ -178,12 +178,12 @@ module.exports = {
 
 Private networks launched through Docker or Kurtosis often expose a different
 host port after every restart. Do not commit a machine-specific private network
-port into `hardhat.config.js`. Prefer `QRL_RPC_URL`:
+port into `korythos.config.js`. Prefer `QRL_RPC_URL`:
 
 ~~~sh
 QRL_RPC_URL=http://localhost:<current-port> \
 QRL_ACCOUNT_SEED=<qrl-extended-seed> \
-npx hardhat run scripts/deploy.js --network qrl
+npx korythos run scripts/deploy.js --network qrl
 ~~~
 
 To verify the endpoint before deploying, call `qrl_chainId`:
@@ -202,7 +202,7 @@ confirm that the deployer account has funds.
 Deployment needs a `from` account that can sign and pay for the transaction.
 There are three common cases:
 
-- `hardhatqrvm`: use one of `networks.hardhatqrvm.accounts`.
+- `korythosqrvm`: use one of `networks.korythosqrvm.accounts`.
 - HTTP with local signing: set `QRL_ACCOUNT_SEED` and use the derived account.
 - HTTP with node signing: set `accounts: "remote"` and use an unlocked node
   account.
@@ -219,9 +219,9 @@ const [from] = await network.provider.send("qrl_accounts");
 ~~~
 
 If this returns no accounts, the network cannot deploy. Configure a local seed,
-remote accounts, or hardhatqrvm accounts.
+remote accounts, or korythosqrvm accounts.
 
-If you pass a custom `from`, make sure it is managed by Hardhat or the connected
+If you pass a custom `from`, make sure it is managed by Korythos or the connected
 node:
 
 ~~~js
@@ -232,7 +232,7 @@ An unmanaged `from` account causes `BDLR104`.
 
 ## Gas and fees
 
-For most deployments, leave `gas` as `"auto"` in the network config. QRL Hardhat
+For most deployments, leave `gas` as `"auto"` in the network config. QRL Korythos
 will call `qrl_estimateGas` and normalize numeric transaction quantities for
 QRL JSON-RPC.
 
@@ -248,7 +248,7 @@ const sample = await Sample.deploy(
 ~~~
 
 Transaction quantity fields can be numbers, hex strings, or decimal strings.
-QRL Hardhat normalizes fields such as `gas`, `gasLimit`, `gasPrice`, `value`,
+QRL Korythos normalizes fields such as `gas`, `gasLimit`, `gasPrice`, `value`,
 `nonce`, `chainId`, `maxFeePerGas`, and `maxPriorityFeePerGas` before sending
 RPC requests.
 
@@ -271,7 +271,7 @@ const txHash = await qrl.sendTransaction({ from, data });
 const receipt = await qrl.waitForTransaction(txHash, 300000, 1000);
 ~~~
 
-If a receipt has a failed status, QRL Hardhat reports deployment failure instead
+If a receipt has a failed status, QRL Korythos reports deployment failure instead
 of returning a contract address.
 
 ## Verifying a deployment
@@ -318,9 +318,9 @@ port after every restart.
 
 ### BDLR104: account is not managed
 
-The transaction `from` account is not available to Hardhat or the connected
+The transaction `from` account is not available to Korythos or the connected
 node. Use one of `qrl_accounts`, set `QRL_ACCOUNT_SEED`, configure
-`accounts: "remote"`, or add the account to `hardhatqrvm.accounts`.
+`accounts: "remote"`, or add the account to `korythosqrvm.accounts`.
 
 ### No accounts are returned
 
@@ -336,7 +336,7 @@ see "Deploying contracts with external libraries" above.
 
 ### Connected to the wrong network
 
-If the config sets `chainId`, QRL Hardhat validates it against `qrl_chainId`.
+If the config sets `chainId`, QRL Korythos validates it against `qrl_chainId`.
 Update the config or connect to the intended network.
 
 ### Transaction timeout
@@ -353,7 +353,7 @@ artifact bytecode.
 
 ### Contract artifact not found
 
-Run `npx hardhat compile` and make sure the contract name is correct.
+Run `npx korythos compile` and make sure the contract name is correct.
 
 ## Next steps
 
@@ -362,4 +362,4 @@ specific, or commit it only if it is meant to be a shared deployment address for
 a known network.
 
 For broader script patterns, see [scripts.md](scripts.md). For runtime helper
-details, see [../advanced/hardhat-runtime-environment.md](../advanced/hardhat-runtime-environment.md).
+details, see [../advanced/korythos-runtime-environment.md](../advanced/korythos-runtime-environment.md).

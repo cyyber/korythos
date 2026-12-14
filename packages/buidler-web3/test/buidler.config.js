@@ -2,7 +2,7 @@ const { loadPluginFile } = require("@theqrl/korythos/plugins-testing");
 loadPluginFile(__dirname + "/../src/index");
 
 module.exports = {
-  defaultNetwork: "hardhatqrvm",
+  defaultNetwork: "korythosqrvm",
   networks: {
     httpWithStaleLocalType: {
       type: "qrl-local",

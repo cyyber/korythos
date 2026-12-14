@@ -1,14 +1,14 @@
 import { assert } from "chai";
 
 import {
-  HardhatNode,
+  KorythosNode,
   QrlNodeRuntime,
 } from "../../../../src/internal/buidler-evm/provider/node";
 
 const bigint = (value: string | number): bigint =>
   (global as any).BigInt(value);
 
-describe("Hardhat QRL node time controls", function () {
+describe("Korythos QRL node time controls", function () {
   it("Accumulates time increases and applies them to the next block", async function () {
     const node = await createNode();
 
@@ -91,8 +91,10 @@ describe("Hardhat QRL node time controls", function () {
   });
 });
 
-async function createNode(timestamp: bigint = bigint(0)): Promise<HardhatNode> {
-  return HardhatNode.create(createRuntime(), {
+async function createNode(
+  timestamp: bigint = bigint(0)
+): Promise<KorythosNode> {
+  return KorythosNode.create(createRuntime(), {
     genesisHeader: { timestamp },
   });
 }

@@ -7,7 +7,7 @@ import {
   qrlAddressFromSeed,
   toQrlChecksumAddress,
 } from "../../../src/internal/qrl/address";
-import { expectHardhatError } from "../../helpers/errors";
+import { expectKorythosError } from "../../helpers/errors";
 
 describe("QRL address helpers", () => {
   const checksummed =
@@ -44,7 +44,7 @@ describe("QRL address helpers", () => {
   it("normalizes valid QRL addresses and rejects invalid ones", () => {
     assert.equal(normalizeQrlAddress(lowercase), checksummed);
 
-    expectHardhatError(
+    expectKorythosError(
       () => normalizeQrlAddress(invalidMixedCase),
       ERRORS.NETWORK.INVALID_QRL_ADDRESS,
       invalidMixedCase

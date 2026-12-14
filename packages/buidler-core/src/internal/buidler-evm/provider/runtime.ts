@@ -2,11 +2,11 @@ import findup from "find-up";
 import * as fs from "fs";
 import path from "path";
 
-import { HardhatError } from "../../core/errors";
+import { KorythosError } from "../../core/errors";
 import { ERRORS } from "../../core/errors-list";
 
 /**
- * Single resolver for the qrljs runtime modules that power `hardhatqrvm`.
+ * Single resolver for the qrljs runtime modules that power `korythosqrvm`.
  *
  * Resolution order:
  *
@@ -89,7 +89,7 @@ export function loadQrlJsTxRuntime(): any | undefined {
   if (configuredPath !== undefined) {
     lastResolvedRuntime = loadOverrideRuntime(
       path.resolve(configuredPath),
-      "hardhatqrvm"
+      "korythosqrvm"
     );
     return lastResolvedRuntime.txQrl;
   }
@@ -98,7 +98,7 @@ export function loadQrlJsTxRuntime(): any | undefined {
     return undefined;
   }
 
-  lastResolvedRuntime = loadBundledRuntime("hardhatqrvm");
+  lastResolvedRuntime = loadBundledRuntime("korythosqrvm");
   return lastResolvedRuntime.txQrl;
 }
 
@@ -284,7 +284,7 @@ function throwQrlJsRuntimeUnavailable(
   networkName: string,
   message: string
 ): never {
-  throw new HardhatError(ERRORS.NETWORK.QRLJS_MONOREPO_UNAVAILABLE, {
+  throw new KorythosError(ERRORS.NETWORK.QRLJS_MONOREPO_UNAVAILABLE, {
     path: sourcePath,
     network: networkName,
     message,

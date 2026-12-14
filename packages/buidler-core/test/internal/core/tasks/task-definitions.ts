@@ -8,14 +8,14 @@ import {
 } from "../../../../src/internal/core/tasks/task-definitions";
 import { unsafeObjectKeys } from "../../../../src/internal/util/unsafe";
 import {
-  HardhatArguments,
+  KorythosArguments,
   ParamDefinition,
   TaskDefinition,
 } from "../../../../src/types";
-import { expectHardhatError } from "../../../helpers/errors";
+import { expectKorythosError } from "../../../helpers/errors";
 
 function expectThrowParamAlreadyDefinedError(f: () => any) {
-  expectHardhatError(f, ERRORS.TASK_DEFINITIONS.PARAM_ALREADY_DEFINED);
+  expectKorythosError(f, ERRORS.TASK_DEFINITIONS.PARAM_ALREADY_DEFINED);
 }
 
 function getLastPositionalParam(taskDefinition: TaskDefinition) {
@@ -65,7 +65,7 @@ describe("SimpleTaskDefinition", () => {
     });
 
     it("starts with an action that throws", () => {
-      expectHardhatError(
+      expectKorythosError(
         () => taskDefinition.action({}, {} as any, runSuperNop),
         ERRORS.TASK_DEFINITIONS.ACTION_NOT_SET
       );
@@ -158,42 +158,42 @@ describe("SimpleTaskDefinition", () => {
       });
     });
 
-    describe("param name clashes with Hardhat's ones", () => {
+    describe("param name clashes with Korythos's ones", () => {
       function testClashWith(name: string) {
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addParam(name),
-          ERRORS.TASK_DEFINITIONS.PARAM_CLASHES_WITH_HARDHAT_PARAM
+          ERRORS.TASK_DEFINITIONS.PARAM_CLASHES_WITH_KORYTHOS_PARAM
         );
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addOptionalParam(name),
-          ERRORS.TASK_DEFINITIONS.PARAM_CLASHES_WITH_HARDHAT_PARAM
+          ERRORS.TASK_DEFINITIONS.PARAM_CLASHES_WITH_KORYTHOS_PARAM
         );
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addFlag(name),
-          ERRORS.TASK_DEFINITIONS.PARAM_CLASHES_WITH_HARDHAT_PARAM
+          ERRORS.TASK_DEFINITIONS.PARAM_CLASHES_WITH_KORYTHOS_PARAM
         );
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addPositionalParam(name),
-          ERRORS.TASK_DEFINITIONS.PARAM_CLASHES_WITH_HARDHAT_PARAM
+          ERRORS.TASK_DEFINITIONS.PARAM_CLASHES_WITH_KORYTHOS_PARAM
         );
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addOptionalPositionalParam(name),
-          ERRORS.TASK_DEFINITIONS.PARAM_CLASHES_WITH_HARDHAT_PARAM
+          ERRORS.TASK_DEFINITIONS.PARAM_CLASHES_WITH_KORYTHOS_PARAM
         );
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addVariadicPositionalParam(name),
-          ERRORS.TASK_DEFINITIONS.PARAM_CLASHES_WITH_HARDHAT_PARAM
+          ERRORS.TASK_DEFINITIONS.PARAM_CLASHES_WITH_KORYTHOS_PARAM
         );
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addOptionalVariadicPositionalParam(name),
-          ERRORS.TASK_DEFINITIONS.PARAM_CLASHES_WITH_HARDHAT_PARAM
+          ERRORS.TASK_DEFINITIONS.PARAM_CLASHES_WITH_KORYTHOS_PARAM
         );
       }
 
       it("Should throw if a param clashes", () => {
-        // This is constructed to force a type error here if a Hardhat arg is
+        // This is constructed to force a type error here if a Korythos arg is
         // added and not tested.
-        const hardhatArgs: HardhatArguments = {
+        const korythosArgs: KorythosArguments = {
           showStackTraces: true,
           network: "",
           version: false,
@@ -202,7 +202,7 @@ describe("SimpleTaskDefinition", () => {
           verbose: false,
         };
 
-        Object.keys(hardhatArgs).forEach((name) => testClashWith(name));
+        Object.keys(korythosArgs).forEach((name) => testClashWith(name));
       });
     });
 
@@ -213,14 +213,14 @@ describe("SimpleTaskDefinition", () => {
         });
 
         it("throws when trying to add a new positional param", () => {
-          expectHardhatError(
+          expectKorythosError(
             () => taskDefinition.addPositionalParam("asd2"),
             ERRORS.TASK_DEFINITIONS.MANDATORY_PARAM_AFTER_OPTIONAL
           );
         });
 
         it("throws when trying to add a new variadic positional param", () => {
-          expectHardhatError(
+          expectKorythosError(
             () => taskDefinition.addVariadicPositionalParam("asd2"),
             ERRORS.TASK_DEFINITIONS.MANDATORY_PARAM_AFTER_OPTIONAL
           );
@@ -271,28 +271,28 @@ describe("SimpleTaskDefinition", () => {
         });
 
         it("should throw on adding a positional param", () => {
-          expectHardhatError(
+          expectKorythosError(
             () => taskDefinition.addPositionalParam("p"),
             ERRORS.TASK_DEFINITIONS.PARAM_AFTER_VARIADIC
           );
         });
 
         it("should throw on adding an optional positional param", () => {
-          expectHardhatError(
+          expectKorythosError(
             () => taskDefinition.addOptionalPositionalParam("p"),
             ERRORS.TASK_DEFINITIONS.PARAM_AFTER_VARIADIC
           );
         });
 
         it("should throw on adding another variadic param", () => {
-          expectHardhatError(
+          expectKorythosError(
             () => taskDefinition.addVariadicPositionalParam("p"),
             ERRORS.TASK_DEFINITIONS.PARAM_AFTER_VARIADIC
           );
         });
 
         it("should throw on adding an optional variadic param", () => {
-          expectHardhatError(
+          expectKorythosError(
             () => taskDefinition.addOptionalVariadicPositionalParam("p"),
             ERRORS.TASK_DEFINITIONS.PARAM_AFTER_VARIADIC
           );
@@ -327,42 +327,42 @@ describe("SimpleTaskDefinition", () => {
 
     describe("addParam", () => {
       it("Should fail if the param name isn't camelCase", function () {
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addParam("A"),
           ERRORS.TASK_DEFINITIONS.INVALID_PARAM_NAME_CASING
         );
 
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addParam("Aa"),
           ERRORS.TASK_DEFINITIONS.INVALID_PARAM_NAME_CASING
         );
 
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addParam("0"),
           ERRORS.TASK_DEFINITIONS.INVALID_PARAM_NAME_CASING
         );
 
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addParam("0a"),
           ERRORS.TASK_DEFINITIONS.INVALID_PARAM_NAME_CASING
         );
 
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addParam("a "),
           ERRORS.TASK_DEFINITIONS.INVALID_PARAM_NAME_CASING
         );
 
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addParam("a-1"),
           ERRORS.TASK_DEFINITIONS.INVALID_PARAM_NAME_CASING
         );
 
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addParam("a_"),
           ERRORS.TASK_DEFINITIONS.INVALID_PARAM_NAME_CASING
         );
 
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addParam("a_b"),
           ERRORS.TASK_DEFINITIONS.INVALID_PARAM_NAME_CASING
         );
@@ -403,14 +403,14 @@ describe("SimpleTaskDefinition", () => {
       });
 
       it("should throw if a non-string default value is given but its type isn't set", () => {
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addParam("p", "desc", 123),
           ERRORS.TASK_DEFINITIONS.DEFAULT_VALUE_WRONG_TYPE
         );
       });
 
       it("should throw if a default value is set to a mandatory param", () => {
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addParam("p", "desc", 123, types.int, false),
           ERRORS.TASK_DEFINITIONS.DEFAULT_IN_MANDATORY_PARAM
         );
@@ -445,7 +445,7 @@ describe("SimpleTaskDefinition", () => {
       });
 
       it("should throw if a non-string default value is given but its type isn't set", () => {
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addOptionalParam("p", "desc", 123),
           ERRORS.TASK_DEFINITIONS.DEFAULT_VALUE_WRONG_TYPE
         );
@@ -509,14 +509,14 @@ describe("SimpleTaskDefinition", () => {
       });
 
       it("should throw if a non-string default value is given but its type isn't set", () => {
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addPositionalParam("p", "desc", 123),
           ERRORS.TASK_DEFINITIONS.DEFAULT_VALUE_WRONG_TYPE
         );
       });
 
       it("should throw if a default value is set to a mandatory param", () => {
-        expectHardhatError(
+        expectKorythosError(
           () =>
             taskDefinition.addPositionalParam(
               "p",
@@ -579,7 +579,7 @@ describe("SimpleTaskDefinition", () => {
       });
 
       it("should throw if a non-string default value is given but its type isn't set", () => {
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addOptionalPositionalParam("p", "desc", 123),
           ERRORS.TASK_DEFINITIONS.DEFAULT_VALUE_WRONG_TYPE
         );
@@ -650,19 +650,19 @@ describe("SimpleTaskDefinition", () => {
       });
 
       it("should throw if a non-string default value is given but its type isn't set", () => {
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addVariadicPositionalParam("p", "desc", 123),
           ERRORS.TASK_DEFINITIONS.DEFAULT_VALUE_WRONG_TYPE
         );
 
-        expectHardhatError(
+        expectKorythosError(
           () => taskDefinition.addVariadicPositionalParam("p", "desc", [123]),
           ERRORS.TASK_DEFINITIONS.DEFAULT_VALUE_WRONG_TYPE
         );
       });
 
       it("should throw if a default value is set to a mandatory param", () => {
-        expectHardhatError(
+        expectKorythosError(
           () =>
             taskDefinition.addVariadicPositionalParam(
               "p",
@@ -674,7 +674,7 @@ describe("SimpleTaskDefinition", () => {
           ERRORS.TASK_DEFINITIONS.DEFAULT_IN_MANDATORY_PARAM
         );
 
-        expectHardhatError(
+        expectKorythosError(
           () =>
             taskDefinition.addVariadicPositionalParam(
               "p",
@@ -759,13 +759,13 @@ describe("SimpleTaskDefinition", () => {
       });
 
       it("should throw if a non-string default value is given but its type isn't set", () => {
-        expectHardhatError(
+        expectKorythosError(
           () =>
             taskDefinition.addOptionalVariadicPositionalParam("p", "desc", 123),
           ERRORS.TASK_DEFINITIONS.DEFAULT_VALUE_WRONG_TYPE
         );
 
-        expectHardhatError(
+        expectKorythosError(
           () =>
             taskDefinition.addOptionalVariadicPositionalParam("p", "desc", [
               123,
@@ -912,13 +912,13 @@ describe("OverriddenTaskDefinition", () => {
       assert.isDefined(parentTask.paramDefinitions[definedParamName]);
 
       // expect PARAM_ALREADY_DEFINED for add flag param
-      expectHardhatError(
+      expectKorythosError(
         () => overriddenTask.addFlag(definedParamName),
         ERRORS.TASK_DEFINITIONS.PARAM_ALREADY_DEFINED
       );
 
       // expect PARAM_ALREADY_DEFINED for add optional param using addParam method
-      expectHardhatError(
+      expectKorythosError(
         () =>
           overriddenTask.addParam(
             definedParamName,
@@ -931,7 +931,7 @@ describe("OverriddenTaskDefinition", () => {
       );
 
       // expect PARAM_ALREADY_DEFINED for add optional param using addParam method
-      expectHardhatError(
+      expectKorythosError(
         () =>
           overriddenTask.addOptionalParam(
             definedParamName,
@@ -944,7 +944,7 @@ describe("OverriddenTaskDefinition", () => {
     });
 
     it("should throw if addParam is called with isOptional = false", () => {
-      expectHardhatError(
+      expectKorythosError(
         () => overriddenTask.addParam("p"),
         ERRORS.TASK_DEFINITIONS.OVERRIDE_NO_MANDATORY_PARAMS
       );
@@ -973,28 +973,28 @@ describe("OverriddenTaskDefinition", () => {
     });
 
     it("should throw if addPositionalParam is called", () => {
-      expectHardhatError(
+      expectKorythosError(
         () => overriddenTask.addPositionalParam("p"),
         ERRORS.TASK_DEFINITIONS.OVERRIDE_NO_POSITIONAL_PARAMS
       );
     });
 
     it("should throw if addOptionalPositionalParam is called", () => {
-      expectHardhatError(
+      expectKorythosError(
         () => overriddenTask.addOptionalPositionalParam("p"),
         ERRORS.TASK_DEFINITIONS.OVERRIDE_NO_POSITIONAL_PARAMS
       );
     });
 
     it("should throw if addVariadicPositionalParam is called", () => {
-      expectHardhatError(
+      expectKorythosError(
         () => overriddenTask.addVariadicPositionalParam("p"),
         ERRORS.TASK_DEFINITIONS.OVERRIDE_NO_VARIADIC_PARAMS
       );
     });
 
     it("should throw if addOptionalVariadicPositionalParam is called", () => {
-      expectHardhatError(
+      expectKorythosError(
         () => overriddenTask.addOptionalVariadicPositionalParam("p"),
         ERRORS.TASK_DEFINITIONS.OVERRIDE_NO_VARIADIC_PARAMS
       );

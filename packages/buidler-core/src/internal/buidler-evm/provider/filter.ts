@@ -12,7 +12,7 @@ import {
 } from "./input";
 import { bufferToRpcData, numberToRpcQuantity, RpcLogOutput } from "./output";
 
-// tslint:disable only-hardhat-error no-bitwise strict-comparisons
+// tslint:disable only-korythos-error no-bitwise strict-comparisons
 
 const BIGINT_ZERO: bigint = (global as any).BigInt(0);
 const BIGINT_ONE: bigint = (global as any).BigInt(1);

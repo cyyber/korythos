@@ -1,6 +1,6 @@
-# Getting started with QRL Hardhat
+# Getting started with QRL Korythos
 
-QRL Hardhat is a QRL-only smart contract development toolchain based on the
+QRL Korythos is a QRL-only smart contract development toolchain based on the
 upstream Hardhat/Buidler `v1.3.3` codebase. It compiles Hyperion `.hyp`
 contracts, uses QRL addresses as the native address format, and talks to QRL
 nodes through `qrl_*` JSON-RPC methods.
@@ -13,23 +13,23 @@ project structure, configuration, compile, test, and scripts.
 
 - Node.js 22.12 or later.
 - npm.
-- A Hyperion compiler (`hypc` 0.4.0 or later) available to Hardhat's compile
+- A Hyperion compiler (`hypc` 0.4.0 or later) available to Korythos's compile
   task.
 - For local in-process tests: nothing extra — installed packages ship the QRL
   VM runtime bundled. (Working from this repository's source tree instead
   still needs a built `qrljs-monorepo` checkout exposed with
-  `QRLJS_MONOREPO_PATH` or `networks.hardhatqrvm.qrlJsMonorepoPath`.)
+  `QRLJS_MONOREPO_PATH` or `networks.korythosqrvm.qrlJsMonorepoPath`.)
 - For live/private networks: a running go-qrl HTTP JSON-RPC node.
 - For locally signed live transactions: a QRL extended seed in
   `QRL_ACCOUNT_SEED`, or use `accounts: "remote"` with a node-managed account.
 
 ## Installation
 
-Create a project directory and install QRL Hardhat:
+Create a project directory and install QRL Korythos:
 
 ~~~sh
-mkdir qrl-hardhat-example
-cd qrl-hardhat-example
+mkdir qrl-korythos-example
+cd qrl-korythos-example
 npm init -y
 npm install --save-dev @theqrl/korythos
 ~~~
@@ -39,28 +39,28 @@ install the package from that checkout using your normal workspace workflow.
 
 ## Project structure
 
-A minimal QRL Hardhat project looks like this:
+A minimal QRL Korythos project looks like this:
 
 ~~~text
-qrl-hardhat-example/
+qrl-korythos-example/
   contracts/
     Sample.hyp
   scripts/
     deploy.js
   test/
     sample-test.js
-  hardhat.config.js
+  korythos.config.js
   package.json
 ~~~
 
 - `contracts`: Hyperion source files using the `.hyp` extension.
-- `test`: Mocha tests that use the Hardhat Runtime Environment.
+- `test`: Mocha tests that use the Korythos Runtime Environment.
 - `scripts`: deployment and maintenance scripts.
-- `hardhat.config.js`: compiler, task, and network configuration.
+- `korythos.config.js`: compiler, task, and network configuration.
 
 ## Configuration
 
-Create `hardhat.config.js`:
+Create `korythos.config.js`:
 
 ~~~js
 task("accounts", "Prints QRL accounts", async (_, { network }) => {
@@ -78,9 +78,9 @@ const accounts =
 const localAccountAddress = "Q" + "01".repeat(64);
 
 module.exports = {
-  defaultNetwork: process.env.HARDHAT_DEFAULT_NETWORK || "hardhatqrvm",
+  defaultNetwork: process.env.KORYTHOS_DEFAULT_NETWORK || "korythosqrvm",
   networks: {
-    hardhatqrvm: {
+    korythosqrvm: {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
@@ -95,21 +95,21 @@ module.exports = {
 };
 ~~~
 
-Use `hardhatqrvm` for fast in-process tests. Use `qrl` or another HTTP network for
+Use `korythosqrvm` for fast in-process tests. Use `qrl` or another HTTP network for
 a running go-qrl node.
 
-### hardhatqrvm
+### korythosqrvm
 
-`hardhatqrvm` runs a local QRL VM in-process. It does not require a go-qrl node;
+`korythosqrvm` runs a local QRL VM in-process. It does not require a go-qrl node;
 installed packages include the QRL VM runtime, so it works directly:
 
 ~~~sh
-npx hardhat test --network hardhatqrvm
+npx korythos test --network korythosqrvm
 ~~~
 
-For qrljs/Hardhat development you can point at a built `qrljs-monorepo`
+For qrljs/Korythos development you can point at a built `qrljs-monorepo`
 checkout instead, with `QRLJS_MONOREPO_PATH` or `qrlJsMonorepoPath` in
-`hardhat.config.js`.
+`korythos.config.js`.
 
 ### HTTP networks
 
@@ -118,7 +118,7 @@ HTTP networks point at go-qrl JSON-RPC endpoints:
 ~~~sh
 export QRL_RPC_URL=http://127.0.0.1:33462
 export QRL_ACCOUNT_SEED=<qrl-extended-seed>
-npx hardhat test --network qrl
+npx korythos test --network qrl
 ~~~
 
 If the node manages accounts itself, configure the network with
@@ -151,7 +151,7 @@ contract Sample {
 Compile it:
 
 ~~~sh
-npx hardhat compile
+npx korythos compile
 ~~~
 
 Compiled artifacts are written to `artifacts/` and cache files are written to
@@ -184,11 +184,11 @@ describe("Sample", function () {
 });
 ~~~
 
-Run the test on `hardhatqrvm`:
+Run the test on `korythosqrvm`:
 
 ~~~sh
 export QRLJS_MONOREPO_PATH=/path/to/qrljs-monorepo
-npx hardhat test --network hardhatqrvm
+npx korythos test --network korythosqrvm
 ~~~
 
 Run it against an HTTP node:
@@ -196,12 +196,12 @@ Run it against an HTTP node:
 ~~~sh
 export QRL_RPC_URL=http://127.0.0.1:33462
 export QRL_ACCOUNT_SEED=<qrl-extended-seed>
-npx hardhat test --network qrl
+npx korythos test --network qrl
 ~~~
 
 ## Debug contract code with console.log
 
-When running on `hardhatqrvm`, contracts can import
+When running on `korythosqrvm`, contracts can import
 `@theqrl/korythos/console.hyp` and print temporary debug values from inside
 Hyperion code:
 
@@ -245,13 +245,13 @@ main()
 Run it:
 
 ~~~sh
-npx hardhat run scripts/deploy.js --network hardhatqrvm
+npx korythos run scripts/deploy.js --network korythosqrvm
 ~~~
 
 or:
 
 ~~~sh
-npx hardhat run scripts/deploy.js --network qrl
+npx korythos run scripts/deploy.js --network qrl
 ~~~
 
 See [guides/deploying.md](guides/deploying.md) for deployment details and
@@ -259,7 +259,7 @@ See [guides/deploying.md](guides/deploying.md) for deployment details and
 
 ## Runtime helpers
 
-QRL Hardhat extends the runtime with `qrl` helpers:
+QRL Korythos extends the runtime with `qrl` helpers:
 
 - `qrl.getContractFactory(name)`: load a compiled Hyperion artifact. The
   factory's `deploy()` returns a ready-to-use contract wrapper.
@@ -293,7 +293,7 @@ const [resolved] = await resolver.callStatic["addr(bytes32)"](node);
 ~~~
 
 Unambiguous functions are also available by name. See
-[advanced/hardhat-runtime-environment.md](advanced/hardhat-runtime-environment.md)
+[advanced/korythos-runtime-environment.md](advanced/korythos-runtime-environment.md)
 for the full runtime reference.
 
 ## JSON-RPC methods
@@ -315,7 +315,7 @@ Legacy `eth_*` compatibility is intentionally not the primary interface.
 
 ## Troubleshooting
 
-### hardhatqrvm cannot load the QRL runtime
+### korythosqrvm cannot load the QRL runtime
 
 Installed packages ship the runtime bundled; this error normally appears only
 when `QRLJS_MONOREPO_PATH` (or `qrlJsMonorepoPath`) points at a missing or
@@ -327,24 +327,24 @@ cd /path/to/qrljs-monorepo
 npm install
 npm run build
 
-cd /path/to/qrl-hardhat-example
+cd /path/to/qrl-korythos-example
 export QRLJS_MONOREPO_PATH=/path/to/qrljs-monorepo
-npx hardhat test --network hardhatqrvm
+npx korythos test --network korythosqrvm
 ~~~
 
-When running Hardhat from this repository's source tree (not a packed
+When running Korythos from this repository's source tree (not a packed
 installation), the bundle is absent and the override is required.
 
 Alternatively, use an HTTP network:
 
 ~~~sh
-HARDHAT_DEFAULT_NETWORK=qrl npx hardhat test
+KORYTHOS_DEFAULT_NETWORK=qrl npx korythos test
 ~~~
 
 ### No accounts are returned
 
 For HTTP networks, either configure `accounts: "remote"` and unlock/manage
-accounts in the node, or set `QRL_ACCOUNT_SEED` so Hardhat can sign locally.
+accounts in the node, or set `QRL_ACCOUNT_SEED` so Korythos can sign locally.
 
 ### Function is overloaded
 
@@ -353,8 +353,8 @@ Use a full function signature in helpers and ABI utilities, for example
 
 For TypeScript project setup, see
 [guides/typescript.md](guides/typescript.md). For VS Code debugging, see
-[guides/vscode-tests.md](guides/vscode-tests.md). For hardhatqrvm details, see
-[hardhat-qrvm/README.md](hardhat-qrvm/README.md).
+[guides/vscode-tests.md](guides/vscode-tests.md). For korythosqrvm details, see
+[korythos-qrvm/README.md](korythos-qrvm/README.md).
 
 For more troubleshooting cases, see
 [troubleshooting/common-problems.md](troubleshooting/common-problems.md). For

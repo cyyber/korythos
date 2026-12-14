@@ -1,14 +1,14 @@
 import { assert } from "chai";
 import path from "path";
 
-import { HardhatContext } from "../../../src/internal/context";
+import { KorythosContext } from "../../../src/internal/context";
 import { ERRORS } from "../../../src/internal/core/errors-list";
 import {
   loadPluginFile,
   readPackageJson,
   usePlugin,
 } from "../../../src/internal/core/plugins";
-import { expectHardhatError } from "../../helpers/errors";
+import { expectKorythosError } from "../../helpers/errors";
 
 describe("plugin system", function () {
   const FIXTURE_PROJECT_PATH = path.join(
@@ -97,14 +97,14 @@ describe("plugin system", function () {
       FIXTURE_PROJECT_PATH,
       "doesnt-need-to-exist-config.js"
     );
-    let ctx: HardhatContext;
+    let ctx: KorythosContext;
 
     beforeEach(function () {
-      ctx = HardhatContext.createHardhatContext();
+      ctx = KorythosContext.createKorythosContext();
     });
 
     afterEach(function () {
-      HardhatContext.deleteHardhatContext();
+      KorythosContext.deleteKorythosContext();
       delete globalAsAny.loaded;
     });
 
@@ -134,21 +134,21 @@ describe("plugin system", function () {
     });
 
     it("Should fail if a peer dependency is missing", function () {
-      expectHardhatError(
+      expectKorythosError(
         () => usePlugin(ctx, "requires-missing-pack", projectPath),
         ERRORS.PLUGINS.MISSING_DEPENDENCY
       );
     });
 
     it("Should fail if a peer dependency has an incompatible version", function () {
-      expectHardhatError(
+      expectKorythosError(
         () => usePlugin(ctx, "requires-other-version-pack1", projectPath),
         ERRORS.PLUGINS.DEPENDENCY_VERSION_MISMATCH
       );
     });
 
     it("Should fail if the plugin isn't installed", function () {
-      expectHardhatError(
+      expectKorythosError(
         () => usePlugin(ctx, "not-installed", projectPath),
         ERRORS.PLUGINS.NOT_INSTALLED
       );
@@ -157,9 +157,9 @@ describe("plugin system", function () {
 });
 
 describe("Plugin public API", function () {
-  it("exports the `hardhatqrvm` network name for plugin authors", function () {
+  it("exports the `korythosqrvm` network name for plugin authors", function () {
     // tslint:disable-next-line no-implicit-dependencies
     const pluginApi = require("../../../src/plugins");
-    assert.equal(pluginApi.HARDHAT_QRVM_NETWORK_NAME, "hardhatqrvm");
+    assert.equal(pluginApi.KORYTHOS_QRVM_NETWORK_NAME, "korythosqrvm");
   });
 });

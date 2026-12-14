@@ -4,7 +4,7 @@ Once you are ready to share your contract with other people, you can deploy it
 to a running QRL network. This can be a private development network, a shared
 test network, or another go-qrl network with HTTP JSON-RPC enabled.
 
-At the software level, deploying to hardhatqrvm and deploying to an HTTP network
+At the software level, deploying to korythosqrvm and deploying to an HTTP network
 use the same `hre.qrl` helpers. The main difference is which network you connect
 to and how the deployer account signs transactions.
 
@@ -34,25 +34,25 @@ main()
   });
 ```
 
-To tell QRL Hardhat to connect to a specific network when running a task, use
+To tell QRL Korythos to connect to a specific network when running a task, use
 the `--network` parameter:
 
 ```sh
-npx hardhat run scripts/deploy.js --network <network-name>
+npx korythos run scripts/deploy.js --network <network-name>
 ```
 
-Running against hardhatqrvm is useful for checking that the deployment code works:
+Running against korythosqrvm is useful for checking that the deployment code works:
 
 ```sh
-npx hardhat run scripts/deploy.js --network hardhatqrvm
+npx korythos run scripts/deploy.js --network korythosqrvm
 ```
 
-The deployment exists only in the in-process hardhatqrvm network used for that run.
+The deployment exists only in the in-process korythosqrvm network used for that run.
 
 ## Deploying to remote networks
 
 To deploy to a remote go-qrl network, add an HTTP network entry to
-`hardhat.config.js`:
+`korythos.config.js`:
 
 ```js
 const accounts =
@@ -94,7 +94,7 @@ Finally, run:
 ```sh
 QRL_RPC_URL=http://127.0.0.1:33462 \
 QRL_ACCOUNT_SEED=<qrl-extended-seed> \
-npx hardhat run scripts/deploy.js --network qrl
+npx korythos run scripts/deploy.js --network qrl
 ```
 
 If the node manages unlocked accounts itself, configure `accounts: "remote"`

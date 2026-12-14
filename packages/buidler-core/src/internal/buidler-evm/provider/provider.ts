@@ -6,12 +6,12 @@ import path from "path";
 import util from "util";
 
 import {
-  HardhatQrvmAccountConfig,
-  HardhatQrvmNetworkConfig,
   IQrlProvider,
+  KorythosQrvmAccountConfig,
+  KorythosQrvmNetworkConfig,
   ProjectPaths,
 } from "../../../types";
-import { HardhatError } from "../../core/errors";
+import { KorythosError } from "../../core/errors";
 import { ERRORS } from "../../core/errors-list";
 import { decodeQrlFunctionResult } from "../../qrl/abi";
 import { isValidQrlAddress } from "../../qrl/address";
@@ -39,7 +39,7 @@ import { ModulesLogger } from "./modules/logger";
 import { NetModule } from "./modules/net";
 import { QrlModule } from "./modules/qrl";
 import { Web3Module } from "./modules/web3";
-import { HardhatNode } from "./node";
+import { KorythosNode } from "./node";
 import { numberToRpcQuantity } from "./output";
 import { loadQrlJsRuntime } from "./runtime";
 
@@ -68,8 +68,8 @@ const QRL_EVM_METHODS = new Set([
   "qrl_snapshot",
 ]);
 
-export class HardhatQrvmProvider extends EventEmitter implements IQrlProvider {
-  private _node?: HardhatNode;
+export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
+  private _node?: KorythosNode;
   private _qrlModule?: QrlModule;
   private _netModule?: NetModule;
   private _web3Module?: Web3Module;
@@ -80,8 +80,8 @@ export class HardhatQrvmProvider extends EventEmitter implements IQrlProvider {
   private readonly _chainId: number;
   private readonly _blockGasLimit: number;
   private _stackTracesEnabled = false;
-  private readonly _config: HardhatQrvmNetworkConfig;
-  private readonly _accountConfigs: HardhatQrvmAccountConfig[];
+  private readonly _config: KorythosQrvmNetworkConfig;
+  private readonly _accountConfigs: KorythosQrvmAccountConfig[];
   private readonly _cachePath?: string;
   private readonly _projectRoot?: string;
   private _stackTraceDecoder?: QrlStackTraceDecoder | null;
@@ -93,7 +93,7 @@ export class HardhatQrvmProvider extends EventEmitter implements IQrlProvider {
   private _methodCollapsedCount = 0;
   private _consoleLogMessages: string[] = [];
 
-  constructor(config: HardhatQrvmNetworkConfig, paths?: ProjectPaths) {
+  constructor(config: KorythosQrvmNetworkConfig, paths?: ProjectPaths) {
     super();
     this._config = config;
     this._cachePath = paths?.cache;
@@ -150,7 +150,7 @@ export class HardhatQrvmProvider extends EventEmitter implements IQrlProvider {
         error instanceof MethodNotSupportedError
       ) {
         this._log(`${method} - Method not supported`, false, chalk.red);
-        // tslint:disable-next-line only-hardhat-error
+        // tslint:disable-next-line only-korythos-error
         throw error;
       }
 
@@ -163,20 +163,20 @@ export class HardhatQrvmProvider extends EventEmitter implements IQrlProvider {
 
       if (
         BuidlerEVMProviderError.isBuidlerEVMProviderError(error) ||
-        HardhatError.isHardhatError(error)
+        KorythosError.isKorythosError(error)
       ) {
         this._log(error.message, true);
       } else {
         this._logError(error, true);
         this._log("");
         this._log(
-          "If you think this is a bug in Hardhat, please report it to the project maintainers.",
+          "If you think this is a bug in Korythos, please report it to the project maintainers.",
           true
         );
       }
 
       this._log("");
-      // tslint:disable-next-line only-hardhat-error
+      // tslint:disable-next-line only-korythos-error
       throw error;
     }
   }
@@ -229,7 +229,7 @@ export class HardhatQrvmProvider extends EventEmitter implements IQrlProvider {
           // Stack trace decoding must never mask the original error.
         }
       }
-      // tslint:disable-next-line only-hardhat-error
+      // tslint:disable-next-line only-korythos-error
       throw enriched;
     }
   }
@@ -267,7 +267,7 @@ export class HardhatQrvmProvider extends EventEmitter implements IQrlProvider {
       return this._web3Module!.processRequest(method, params);
     }
 
-    // tslint:disable-next-line only-hardhat-error
+    // tslint:disable-next-line only-korythos-error
     throw new MethodNotFoundError(`Method ${method} not found`);
   }
 
@@ -284,7 +284,7 @@ export class HardhatQrvmProvider extends EventEmitter implements IQrlProvider {
       txQrl,
       utilQrl,
       vmQrl,
-    } = loadQrlJsRuntime("hardhatqrvm", config.qrlJsMonorepoPath);
+    } = loadQrlJsRuntime("korythosqrvm", config.qrlJsMonorepoPath);
     const stackTracesSupported =
       typeof (vmQrl as any).createFrameCollector === "function";
     if (config.stackTraces === true && !stackTracesSupported) {
@@ -329,7 +329,7 @@ export class HardhatQrvmProvider extends EventEmitter implements IQrlProvider {
               ? this._logConsoleLog(data)
               : printQrlConsoleLog(data);
 
-    const node = await HardhatNode.create(
+    const node = await KorythosNode.create(
       { blockQrl, qrvmQrl, stateQrl, txQrl, vmQrl },
       {
         accounts,
@@ -425,20 +425,20 @@ export class HardhatQrvmProvider extends EventEmitter implements IQrlProvider {
   private async _signWithLocalSeed(params: any[]): Promise<string> {
     const [address, data] = params;
     if (typeof address !== "string" || !isValidQrlAddress(address)) {
-      throw new HardhatError(ERRORS.NETWORK.INVALID_QRL_ADDRESS, {
+      throw new KorythosError(ERRORS.NETWORK.INVALID_QRL_ADDRESS, {
         address: String(address),
       });
     }
     if (data === undefined) {
-      throw new HardhatError(ERRORS.NETWORK.QRLSIGN_MISSING_DATA_PARAM);
+      throw new KorythosError(ERRORS.NETWORK.QRLSIGN_MISSING_DATA_PARAM);
     }
     if (typeof data !== "string" || !QRL_HEX_DATA_REGEX.test(data)) {
-      throw new HardhatError(ERRORS.NETWORK.INVALID_HEX_DATA, { value: data });
+      throw new KorythosError(ERRORS.NETWORK.INVALID_HEX_DATA, { value: data });
     }
     const normalizedData =
       data.startsWith("0x") || data.startsWith("0X") ? data.slice(2) : data;
     if (normalizedData.length % 2 !== 0) {
-      throw new HardhatError(ERRORS.NETWORK.INVALID_HEX_DATA, { value: data });
+      throw new KorythosError(ERRORS.NETWORK.INVALID_HEX_DATA, { value: data });
     }
 
     const account = this._accountConfigs.find(
@@ -447,7 +447,7 @@ export class HardhatQrvmProvider extends EventEmitter implements IQrlProvider {
         candidate.address.toLowerCase() === address.toLowerCase()
     );
     if (account === undefined || account.seed === undefined) {
-      throw new HardhatError(ERRORS.NETWORK.NOT_LOCAL_ACCOUNT, {
+      throw new KorythosError(ERRORS.NETWORK.NOT_LOCAL_ACCOUNT, {
         account: `${address}`,
       });
     }
@@ -457,14 +457,14 @@ export class HardhatQrvmProvider extends EventEmitter implements IQrlProvider {
     try {
       wallet = seedToAccount(account.seed);
     } catch {
-      throw new HardhatError(ERRORS.NETWORK.NOT_LOCAL_ACCOUNT, {
+      throw new KorythosError(ERRORS.NETWORK.NOT_LOCAL_ACCOUNT, {
         account: `${address} (the configured seed is invalid)`,
       });
     }
     if (wallet.address.toLowerCase() !== account.address.toLowerCase()) {
       // The configured seed derives a DIFFERENT address — a config mistake
       // that must fail loudly instead of signing as someone else.
-      throw new HardhatError(ERRORS.NETWORK.NOT_LOCAL_ACCOUNT, {
+      throw new KorythosError(ERRORS.NETWORK.NOT_LOCAL_ACCOUNT, {
         account: `${address} (the configured seed derives ${wallet.address})`,
       });
     }
@@ -694,7 +694,7 @@ const REVERT_PANIC_ABI = [
 
 function normalizeLocalAccountAddress(
   utilQrl: any,
-  account: HardhatQrvmAccountConfig
+  account: KorythosQrvmAccountConfig
 ): string {
   return utilQrl.Address.fromString(account.address).toString();
 }
@@ -718,7 +718,7 @@ function toRuntimeBigInt(value: any): any {
 function parseInitialDate(initialDate: string): any {
   const milliseconds = Date.parse(initialDate);
   if (Number.isNaN(milliseconds)) {
-    throw new HardhatError(ERRORS.NETWORK.INVALID_INITIAL_DATE, {
+    throw new KorythosError(ERRORS.NETWORK.INVALID_INITIAL_DATE, {
       value: initialDate,
     });
   }

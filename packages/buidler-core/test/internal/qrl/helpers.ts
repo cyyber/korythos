@@ -13,10 +13,10 @@ import {
   createTransactionResponse,
   sendTransactionWithResponse,
 } from "../../../src/internal/qrl/helpers";
-import { Artifact, HardhatRuntimeEnvironment } from "../../../src/types";
+import { Artifact, KorythosRuntimeEnvironment } from "../../../src/types";
 import {
-  expectHardhatError,
-  expectHardhatErrorAsync,
+  expectKorythosError,
+  expectKorythosErrorAsync,
 } from "../../helpers/errors";
 import { useTmpDir } from "../../helpers/fs";
 import { MockedProvider } from "../core/providers/mocks";
@@ -266,7 +266,7 @@ describe("QRL runtime helpers", () => {
       network: {
         provider,
       },
-    } as any) as HardhatRuntimeEnvironment);
+    } as any) as KorythosRuntimeEnvironment);
   });
 
   it("deploys a contract and returns the mined receipt address", async () => {
@@ -415,7 +415,7 @@ describe("QRL runtime helpers", () => {
     const localHelpers = createQrlRuntimeHelpers(({
       config: { paths: { artifacts: this.tmpDir } },
       network: { provider, config: { from: configuredFrom }, name: "qrl" },
-    } as any) as HardhatRuntimeEnvironment);
+    } as any) as KorythosRuntimeEnvironment);
     const contract = await localHelpers.getContractAt(
       "Sample",
       contractAddress
@@ -434,7 +434,7 @@ describe("QRL runtime helpers", () => {
     const localHelpers = createQrlRuntimeHelpers(({
       config: { paths: { artifacts: this.tmpDir } },
       network: { provider, config: { from: configuredFrom }, name: "qrl" },
-    } as any) as HardhatRuntimeEnvironment);
+    } as any) as KorythosRuntimeEnvironment);
     const contract = await localHelpers.getContractAt(
       "Sample",
       contractAddress
@@ -466,7 +466,7 @@ describe("QRL runtime helpers", () => {
     provider.setReturnValue("qrl_accounts", []);
     const contract = await helpers.getContractAt("Sample", contractAddress);
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => contract.store(42),
       ERRORS.NETWORK.MISSING_QRL_SENDER
     );
@@ -486,13 +486,13 @@ describe("QRL runtime helpers", () => {
   it("rejects ethers-style deploy argument order with a clear error", async () => {
     const factory = await helpers.getContractFactory("Sample");
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => (factory.deploy as any)("Hello", { from: contractAddress }),
       ERRORS.NETWORK.INVALID_QRL_ABI,
       "transaction overrides as its first argument"
     );
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () =>
         (factory.deploy as any)([42, contractAddress], {
           from: contractAddress,
@@ -501,7 +501,7 @@ describe("QRL runtime helpers", () => {
       "transaction overrides as its first argument"
     );
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => (factory.deploy as any)({ from: contractAddress }, { gas: 1 }),
       ERRORS.NETWORK.INVALID_QRL_ABI,
       "constructor arguments as an array"
@@ -513,7 +513,7 @@ describe("QRL runtime helpers", () => {
     const localHelpers = createQrlRuntimeHelpers(({
       config: { paths: { artifacts: this.tmpDir } },
       network: { provider, config: { from: configuredFrom }, name: "qrl" },
-    } as any) as HardhatRuntimeEnvironment);
+    } as any) as KorythosRuntimeEnvironment);
 
     provider.setReturnValue("qrl_sendTransaction", txHash);
     provider.setReturnValue("qrl_getTransactionReceipt", {
@@ -530,7 +530,7 @@ describe("QRL runtime helpers", () => {
   });
 
   it("rejects invalid constructor data", async () => {
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => helpers.deployContract("Sample", {}, "0xz"),
       ERRORS.NETWORK.INVALID_HEX_DATA,
       "0xz"
@@ -541,7 +541,7 @@ describe("QRL runtime helpers", () => {
     artifact.bytecode = "0x123";
     await saveArtifact(this.tmpDir, artifact);
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => helpers.deployContract("Sample"),
       ERRORS.NETWORK.INVALID_HEX_DATA,
       "0x123"
@@ -555,7 +555,7 @@ describe("QRL runtime helpers", () => {
       status: "0x0",
     });
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => helpers.deployContract("Sample"),
       ERRORS.NETWORK.DEPLOYMENT_FAILED,
       txHash
@@ -568,7 +568,7 @@ describe("QRL runtime helpers", () => {
       status: "0x1",
     });
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => helpers.deployContract("Sample"),
       ERRORS.NETWORK.MISSING_CONTRACT_ADDRESS,
       txHash
@@ -582,7 +582,7 @@ describe("QRL runtime helpers", () => {
       status: "0x1",
     });
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => helpers.deployContract("Sample"),
       ERRORS.NETWORK.INVALID_QRL_ADDRESS
     );
@@ -591,7 +591,7 @@ describe("QRL runtime helpers", () => {
   it("times out while waiting for a missing transaction receipt", async () => {
     provider.setReturnValue("qrl_getTransactionReceipt", null);
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => helpers.waitForTransaction(txHash, 1, 1),
       ERRORS.NETWORK.NETWORK_TIMEOUT
     );
@@ -603,7 +603,7 @@ describe("QRL runtime helpers", () => {
       transactionHash: `0x${"2".repeat(128)}`,
     });
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => helpers.waitForTransaction(txHash, 1, 1),
       ERRORS.NETWORK.TRANSACTION_RECEIPT_MISMATCH,
       txHash
@@ -657,7 +657,7 @@ describe("QRL runtime helpers", () => {
       helpers.waitForTransaction
     );
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => response.wait(1, 1),
       ERRORS.NETWORK.NETWORK_TIMEOUT
     );
@@ -674,7 +674,7 @@ describe("QRL runtime helpers", () => {
       helpers.waitForTransaction
     );
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => response.wait(1, 1),
       ERRORS.NETWORK.TRANSACTION_RECEIPT_MISMATCH,
       txHash
@@ -806,7 +806,7 @@ describe("QRL runtime helpers", () => {
   it("rejects unknown transaction override keys in direct aliases", async () => {
     const contract = await helpers.getContractAt("Sample", contractAddress);
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => contract.store(42, { form: contractAddress }),
       ERRORS.NETWORK.INVALID_QRL_ABI,
       'Unknown transaction override "form"'
@@ -816,13 +816,13 @@ describe("QRL runtime helpers", () => {
   it("rejects direct alias calls with a wrong argument count", async () => {
     const contract = await helpers.getContractAt("Sample", contractAddress);
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => contract.store(),
       ERRORS.NETWORK.INVALID_QRL_ABI,
       "expects 1 ABI arguments"
     );
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => contract.store(42, { from: contractAddress }, "extra"),
       ERRORS.NETWORK.INVALID_QRL_ABI,
       "got 3 arguments"
@@ -913,7 +913,7 @@ describe("QRL runtime helpers", () => {
     const invalidMixedCaseAddress =
       "Qa73C065F7018CC0cFFf98028D8Ef1Ff746f5Cb425bC8840A4CDC2A6Eb717faa121A2e959A6A0Dac2D7C38252d70E4541397b0967880f00b9bD0c4C5d0FC46b2D";
 
-    expectHardhatError(
+    expectKorythosError(
       () => contract.encodeFunctionData("setOwner", [invalidMixedCaseAddress]),
       ERRORS.NETWORK.INVALID_QRL_ABI,
       "Invalid QRL address"
@@ -1269,22 +1269,22 @@ describe("QRL runtime helpers", () => {
 
     assert.equal(contract.functions.setAddr, undefined);
     assert.equal(contract.callStatic.addr, undefined);
-    expectHardhatError(
+    expectKorythosError(
       () => contract.encodeFunctionData("setAddr", []),
       ERRORS.NETWORK.INVALID_QRL_ABI,
       "Function setAddr is overloaded. Use a full signature like setAddr(bytes32,address)."
     );
-    expectHardhatError(
+    expectKorythosError(
       () => contract.decodeFunctionResult("addr", "0x"),
       ERRORS.NETWORK.INVALID_QRL_ABI,
       "Function addr is overloaded. Use a full signature like addr(bytes32)."
     );
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => contract.callFunction("addr"),
       ERRORS.NETWORK.INVALID_QRL_ABI,
       "Function addr is overloaded. Use a full signature like addr(bytes32)."
     );
-    expectHardhatError(
+    expectKorythosError(
       () => contract.sendFunction("setAddr"),
       ERRORS.NETWORK.INVALID_QRL_ABI,
       "Function setAddr is overloaded. Use a full signature like setAddr(bytes32,address)."
@@ -1382,7 +1382,7 @@ describe("QRL runtime helpers", () => {
   it("rejects overloaded QRL event lookup by bare name", async () => {
     const contract = await helpers.getContractAt("Sample", contractAddress);
 
-    expectHardhatError(
+    expectKorythosError(
       () =>
         contract.decodeEventLog("AddrChanged", {
           address: contractAddress,
@@ -1468,7 +1468,7 @@ describe("QRL runtime helpers", () => {
   it("rejects invalid contract call data", async () => {
     const contract = await helpers.getContractAt("Sample", contractAddress);
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => contract.call("0xz"),
       ERRORS.NETWORK.INVALID_HEX_DATA,
       "0xz"
@@ -1476,7 +1476,7 @@ describe("QRL runtime helpers", () => {
   });
 
   it("rejects attaching a contract with an invalid QRL address", async () => {
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () => helpers.getContractAt("Sample", `Q${"a".repeat(96)}`),
       ERRORS.NETWORK.INVALID_QRL_ADDRESS
     );

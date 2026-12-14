@@ -1,5 +1,5 @@
 import { Artifact } from "../../types";
-import { HardhatError } from "../core/errors";
+import { KorythosError } from "../core/errors";
 import { ERRORS } from "../core/errors-list";
 
 import { isValidQrlAddress } from "./address";
@@ -75,7 +75,7 @@ export function linkQrlBytecode(
     );
 
     if (matchedNames.size === 0) {
-      throw new HardhatError(ERRORS.NETWORK.LINKING_UNKNOWN_LIBRARY, {
+      throw new KorythosError(ERRORS.NETWORK.LINKING_UNKNOWN_LIBRARY, {
         contractName: artifact.contractName,
         library: providedName,
         libraries: formatLibraryList(getNeededLibraryNames(artifact)),
@@ -83,7 +83,7 @@ export function linkQrlBytecode(
     }
 
     if (matchedNames.size > 1) {
-      throw new HardhatError(ERRORS.NETWORK.LINKING_AMBIGUOUS_LIBRARY, {
+      throw new KorythosError(ERRORS.NETWORK.LINKING_AMBIGUOUS_LIBRARY, {
         contractName: artifact.contractName,
         library: providedName,
         candidates: formatLibraryList(Array.from(matchedNames).sort()),
@@ -92,7 +92,7 @@ export function linkQrlBytecode(
 
     const address = libraries[providedName];
     if (typeof address !== "string" || !isValidQrlAddress(address)) {
-      throw new HardhatError(ERRORS.NETWORK.LINKING_INVALID_ADDRESS, {
+      throw new KorythosError(ERRORS.NETWORK.LINKING_INVALID_ADDRESS, {
         contractName: artifact.contractName,
         library: providedName,
         address: String(address),
@@ -103,7 +103,7 @@ export function linkQrlBytecode(
     const normalizedAddress = address.slice(1).toLowerCase();
     const existing = resolved.get(fullyQualifiedName);
     if (existing !== undefined && existing.address !== normalizedAddress) {
-      throw new HardhatError(ERRORS.NETWORK.LINKING_CONFLICTING_ADDRESSES, {
+      throw new KorythosError(ERRORS.NETWORK.LINKING_CONFLICTING_ADDRESSES, {
         contractName: artifact.contractName,
         library: fullyQualifiedName,
       });
@@ -126,7 +126,7 @@ export function linkQrlBytecode(
     const offset = ref.start * 2;
     const segment = bytecodeBody.slice(offset, offset + PLACEHOLDER_HEX_LENGTH);
     if (!PLACEHOLDER_PATTERN.test(segment)) {
-      throw new HardhatError(ERRORS.NETWORK.LINKING_PLACEHOLDER_MISMATCH, {
+      throw new KorythosError(ERRORS.NETWORK.LINKING_PLACEHOLDER_MISMATCH, {
         contractName: artifact.contractName,
         library: fullyQualifiedName,
         offset: ref.start,
@@ -178,7 +178,7 @@ export function assertDeployableBytecode(
 ): void {
   const unresolved = getUnresolvedLibraries(artifact, bytecode);
   if (unresolved.length > 0) {
-    throw new HardhatError(ERRORS.NETWORK.UNLINKED_BYTECODE, {
+    throw new KorythosError(ERRORS.NETWORK.UNLINKED_BYTECODE, {
       contractName: artifact.contractName,
       libraries: formatLibraryList(unresolved),
     });

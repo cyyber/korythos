@@ -1,7 +1,7 @@
 # Building plugins
 
-Plugins are reusable QRL Hardhat configuration. Anything you can do in a plugin
-can usually be prototyped in `hardhat.config.js` first and moved into a package
+Plugins are reusable QRL Korythos configuration. Anything you can do in a plugin
+can usually be prototyped in `korythos.config.js` first and moved into a package
 when it becomes reusable.
 
 The main things a plugin can do are:
@@ -9,7 +9,7 @@ The main things a plugin can do are:
 - define tasks,
 - override existing tasks,
 - extend the resolved config,
-- extend the Hardhat Runtime Environment,
+- extend the Korythos Runtime Environment,
 - read or write artifacts,
 - throw plugin-specific errors.
 
@@ -27,10 +27,10 @@ module.exports = function qrlExamplePlugin() {
 };
 ~~~
 
-When loaded, QRL Hardhat calls the exported function while processing
-`hardhat.config.js`.
+When loaded, QRL Korythos calls the exported function while processing
+`korythos.config.js`.
 
-During development, you can put the same code directly in `hardhat.config.js`.
+During development, you can put the same code directly in `korythos.config.js`.
 Move it to a package once the behavior is stable.
 
 ## Defining tasks
@@ -51,7 +51,7 @@ task("qrl-chain-id", "Prints the selected QRL chain id").setAction(
 Task actions receive `(taskArgs, hre, runSuper)`. The `hre` object includes:
 
 - `config`
-- `hardhatArguments`
+- `korythosArguments`
 - `network`
 - `run`
 - `tasks`
@@ -148,10 +148,10 @@ extendEnvironment((hre) => {
 });
 ~~~
 
-The extender runs after the Hardhat Runtime Environment is initialized.
+The extender runs after the Korythos Runtime Environment is initialized.
 
 If you write the plugin in TypeScript, add module augmentation for
-`HardhatRuntimeEnvironment` and any config fields your plugin adds. Keep the
+`KorythosRuntimeEnvironment` and any config fields your plugin adds. Keep the
 runtime behavior and type declarations in sync.
 
 ## Reading artifacts
@@ -194,13 +194,13 @@ This keeps startup time low when users run unrelated tasks.
 
 ## Throwing plugin errors
 
-Use `HardhatPluginError` for user-facing plugin failures:
+Use `KorythosPluginError` for user-facing plugin failures:
 
 ~~~js
-const { HardhatPluginError } = require("@theqrl/korythos/plugins");
+const { KorythosPluginError } = require("@theqrl/korythos/plugins");
 
-throw new HardhatPluginError(
-  "qrl-hardhat-example-plugin",
+throw new KorythosPluginError(
+  "qrl-korythos-example-plugin",
   "QRL_RPC_URL must be set for this task"
 );
 ~~~
@@ -209,7 +209,7 @@ This gives users cleaner error messages than throwing arbitrary errors.
 
 ## Dependencies
 
-Plugin packages should treat QRL Hardhat as a peer dependency:
+Plugin packages should treat QRL Korythos as a peer dependency:
 
 ~~~json
 {
@@ -228,13 +228,13 @@ consider making that library a peer dependency so users control the version.
 
 ## QRL-only assumptions
 
-QRL Hardhat plugins should not assume Ethereum-only APIs. Prefer:
+QRL Korythos plugins should not assume Ethereum-only APIs. Prefer:
 
 - `qrl_*` JSON-RPC methods,
 - `hre.qrl` contract helpers,
 - QRL addresses,
 - Hyperion artifacts,
-- hardhatqrvm or HTTP go-qrl networks.
+- korythosqrvm or HTTP go-qrl networks.
 
 Avoid depending on `eth_*` RPC methods, Ethereum private keys, Ethers.js
 signers, upstream Ethereum `web3` providers, Ganache, Truffle, Waffle,

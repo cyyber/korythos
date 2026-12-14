@@ -5,7 +5,7 @@
     "rootDirs": ["./test"]
   },
   "include": ["./test/**/*.ts"],
-  "exclude": ["./test/**/hardhat.config.ts"],
+  "exclude": ["./test/**/korythos.config.ts"],
   "references": [
     {
       "path": "./src"

@@ -15,8 +15,8 @@ const RECIPIENT_ACCOUNT_SEED =
   "0x010000111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111";
 
 const PACKAGE_ROOT = path.join(__dirname, "..", "..");
-const HARDHAT_ROOT = path.join(PACKAGE_ROOT, "..", "..");
-const ZOND_ROOT = path.dirname(HARDHAT_ROOT);
+const KORYTHOS_ROOT = path.join(PACKAGE_ROOT, "..", "..");
+const ZOND_ROOT = path.dirname(KORYTHOS_ROOT);
 const LOCAL_HYPC_PATH = path.join(
   ZOND_ROOT,
   "hyperion",
@@ -29,7 +29,7 @@ describe("QRL basic e2e", function () {
   useTmpDir("qrl-basic-e2e");
 
   before(function () {
-    if (process.env.QRL_HARDHAT_E2E !== "1") {
+    if (process.env.QRL_KORYTHOS_E2E !== "1") {
       this.skip();
       return;
     }
@@ -52,12 +52,12 @@ describe("QRL basic e2e", function () {
       env: {
         ...process.env,
         HYPERION_HYPC_PATH: hypcPath!,
-        QRL_HARDHAT_E2E_ACCOUNT_SEED:
-          process.env.QRL_HARDHAT_E2E_ACCOUNT_SEED ?? LOCAL_ACCOUNT_SEED,
-        QRL_HARDHAT_E2E_RECIPIENT_SEED:
-          process.env.QRL_HARDHAT_E2E_RECIPIENT_SEED ?? RECIPIENT_ACCOUNT_SEED,
-        QRL_HARDHAT_E2E_RPC_URL:
-          process.env.QRL_HARDHAT_E2E_RPC_URL ?? DEFAULT_RPC_URL,
+        QRL_KORYTHOS_E2E_ACCOUNT_SEED:
+          process.env.QRL_KORYTHOS_E2E_ACCOUNT_SEED ?? LOCAL_ACCOUNT_SEED,
+        QRL_KORYTHOS_E2E_RECIPIENT_SEED:
+          process.env.QRL_KORYTHOS_E2E_RECIPIENT_SEED ?? RECIPIENT_ACCOUNT_SEED,
+        QRL_KORYTHOS_E2E_RPC_URL:
+          process.env.QRL_KORYTHOS_E2E_RPC_URL ?? DEFAULT_RPC_URL,
       },
       maxBuffer: 1024 * 1024 * 20,
     });
@@ -88,7 +88,7 @@ async function prepareProject(projectRoot: string) {
     getStorageContractSource()
   );
   await fsExtra.writeFile(
-    path.join(projectRoot, "hardhat.config.js"),
+    path.join(projectRoot, "korythos.config.js"),
     getConfigSource()
   );
   await fsExtra.writeFile(
@@ -135,8 +135,8 @@ module.exports = {
   },
   networks: {
     qrlBasicE2E: {
-      url: process.env.QRL_HARDHAT_E2E_RPC_URL,
-      accounts: [process.env.QRL_HARDHAT_E2E_ACCOUNT_SEED],
+      url: process.env.QRL_KORYTHOS_E2E_RPC_URL,
+      accounts: [process.env.QRL_KORYTHOS_E2E_ACCOUNT_SEED],
     },
   },
 };
@@ -256,7 +256,7 @@ async function checkStorageContract(from) {
 
 async function main() {
   const [from] = await rpc("qrl_accounts");
-  const recipient = seedToAccount(process.env.QRL_HARDHAT_E2E_RECIPIENT_SEED).address;
+  const recipient = seedToAccount(process.env.QRL_KORYTHOS_E2E_RECIPIENT_SEED).address;
 
   await checkNativeTransfer(from, recipient);
   await checkStorageContract(from);

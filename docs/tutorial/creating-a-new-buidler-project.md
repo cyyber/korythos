@@ -1,23 +1,23 @@
-# 3. Creating a new QRL Hardhat project
+# 3. Creating a new QRL Korythos project
 
-We will install QRL Hardhat using the npm CLI. The Node.js package manager is
+We will install QRL Korythos using the npm CLI. The Node.js package manager is
 used to create the project and install JavaScript dependencies.
 
 Open a new terminal and run these commands:
 
 ```sh
-mkdir qrl-hardhat-tutorial
-cd qrl-hardhat-tutorial
+mkdir qrl-korythos-tutorial
+cd qrl-korythos-tutorial
 npm init --yes
 npm install --save-dev @theqrl/korythos
 ```
 
 ::: tip
-Installing QRL Hardhat may install native and QRL JavaScript dependencies, so be
+Installing QRL Korythos may install native and QRL JavaScript dependencies, so be
 patient.
 :::
 
-Create a `hardhat.config.js` file in the project root:
+Create a `korythos.config.js` file in the project root:
 
 ```js
 task("accounts", "Prints QRL accounts", async (_, { network }) => {
@@ -39,9 +39,9 @@ const localAccounts = [
 ];
 
 module.exports = {
-  defaultNetwork: process.env.HARDHAT_DEFAULT_NETWORK || "hardhatqrvm",
+  defaultNetwork: process.env.KORYTHOS_DEFAULT_NETWORK || "korythosqrvm",
   networks: {
-    hardhatqrvm: {
+    korythosqrvm: {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccounts[0].address,
@@ -56,30 +56,30 @@ module.exports = {
 };
 ```
 
-When QRL Hardhat is run, it searches for the closest `hardhat.config.js` file
+When QRL Korythos is run, it searches for the closest `korythos.config.js` file
 starting from the current working directory. This file normally lives in the
 root of your project and contains your tasks, compiler settings, and network
 configuration.
 
-## QRL Hardhat's architecture
+## QRL Korythos's architecture
 
-QRL Hardhat is designed around the concepts of **tasks**, the **Hardhat Runtime
+QRL Korythos is designed around the concepts of **tasks**, the **Korythos Runtime
 Environment**, and QRL network providers.
 
 ### Tasks
 
-Every time you run QRL Hardhat from the CLI you are running a task. For example,
-`npx hardhat compile` runs the `compile` task. To see the currently available
+Every time you run QRL Korythos from the CLI you are running a task. For example,
+`npx korythos compile` runs the `compile` task. To see the currently available
 tasks in your project, run:
 
 ```sh
-npx hardhat
+npx korythos
 ```
 
 You can inspect a task with:
 
 ```sh
-npx hardhat help compile
+npx korythos help compile
 ```
 
 ::: tip
@@ -89,7 +89,7 @@ You can create your own tasks. Check out the
 
 ### Runtime helpers
 
-QRL Hardhat exposes QRL-specific helpers through the Hardhat Runtime
+QRL Korythos exposes QRL-specific helpers through the Korythos Runtime
 Environment. In tests, scripts, and tasks you will use `qrl` to deploy
 contracts, get contract instances, encode calls, and wait for transaction
 receipts.

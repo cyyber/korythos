@@ -6,13 +6,13 @@
   "homepage": "https://theqrl.org",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "description": "QRL Hardhat plugin for using @theqrl/web3",
+  "description": "QRL Korythos plugin for using @theqrl/web3",
   "keywords": [
     "qrl",
     "post-quantum",
     "smart-contracts",
-    "hardhat",
-    "hardhat-plugin",
+    "korythos",
+    "korythos-plugin",
     "web3",
     "web3.js",
     "hyperion"

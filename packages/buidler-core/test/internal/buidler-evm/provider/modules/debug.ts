@@ -9,7 +9,7 @@ import {
   DebugModule,
   DebugModuleConfig,
 } from "../../../../../src/internal/buidler-evm/provider/modules/debug";
-import { HardhatNode } from "../../../../../src/internal/buidler-evm/provider/node";
+import { KorythosNode } from "../../../../../src/internal/buidler-evm/provider/node";
 
 const bigint = (value: string | number): bigint =>
   (global as any).BigInt(value);
@@ -147,7 +147,7 @@ function createModule(calls: any[]): DebugModule {
       calls.push({ method: "transaction", hash, config: traceConfig });
       return { kind: "transaction-trace" };
     },
-  } as any) as HardhatNode;
+  } as any) as KorythosNode;
   const config: DebugModuleConfig = {
     chainId: bigint(1337),
     addressFromBytes: (value) => (value[0] === 1 ? fromAddress : toAddress),

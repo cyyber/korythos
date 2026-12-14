@@ -1,13 +1,13 @@
 import {
-  HardhatQrvmNetworkConfig,
   HttpNetworkConfig,
   IQrlProvider,
+  KorythosQrvmNetworkConfig,
   NetworkConfig,
   ProjectPaths,
   QrlProvider,
 } from "../../../types";
-import { HardhatQrvmProvider } from "../../buidler-evm/provider/provider";
-import { HARDHAT_QRVM_NETWORK_NAME } from "../../constants";
+import { KorythosQrvmProvider } from "../../buidler-evm/provider/provider";
+import { KORYTHOS_QRVM_NETWORK_NAME } from "../../constants";
 
 import { HttpProvider } from "./http";
 
@@ -18,9 +18,9 @@ export function createProvider(
 ): IQrlProvider {
   let provider: QrlProvider;
 
-  if (networkName === HARDHAT_QRVM_NETWORK_NAME) {
-    const hardhatQrvmConfig = networkConfig as HardhatQrvmNetworkConfig;
-    provider = new HardhatQrvmProvider(hardhatQrvmConfig, paths);
+  if (networkName === KORYTHOS_QRVM_NETWORK_NAME) {
+    const korythosQrvmConfig = networkConfig as KorythosQrvmNetworkConfig;
+    provider = new KorythosQrvmProvider(korythosQrvmConfig, paths);
   } else {
     const httpNetConfig = networkConfig as HttpNetworkConfig;
 

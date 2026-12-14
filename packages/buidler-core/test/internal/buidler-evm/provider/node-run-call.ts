@@ -3,7 +3,7 @@ import { keccak_512 } from "js-sha3";
 
 import {
   CallParams,
-  HardhatNode,
+  KorythosNode,
   QrlNodeRuntime,
 } from "../../../../src/internal/buidler-evm/provider/node";
 
@@ -14,7 +14,7 @@ const keccak512 = (bytes: Uint8Array): Uint8Array =>
 const bytesToBigInt = (bytes: Uint8Array): bigint =>
   bigint(`0x${Buffer.from(bytes).toString("hex")}`);
 
-describe("Hardhat QRL node calls", function () {
+describe("Korythos QRL node calls", function () {
   it("Runs a call in the latest block context and reverts its state changes", async function () {
     let receivedCall: any;
     const runtime = createRuntime(async (call, callStateManager) => {
@@ -22,7 +22,7 @@ describe("Hardhat QRL node calls", function () {
       await callStateManager.addBalance(call.to, bigint(5));
       return executionResult(42);
     });
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       context: { chainId: bigint(7) },
       genesisHeader: {
         timestamp: bigint(10),
@@ -59,7 +59,7 @@ describe("Hardhat QRL node calls", function () {
       usedStateManager = callStateManager;
       return executionResult(7);
     });
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       genesisHeader: { timestamp: bigint(10) },
     });
     const pendingStateManager = new StateManager({});
@@ -82,7 +82,7 @@ describe("Hardhat QRL node calls", function () {
       contexts.push(call.context);
       return executionResult(1);
     });
-    const node = await HardhatNode.create(runtime);
+    const node = await KorythosNode.create(runtime);
     const genesis = await node.getLatestBlock();
 
     await node.runCall(callParams());
@@ -102,7 +102,7 @@ describe("Hardhat QRL node calls", function () {
       contexts.push(call.context);
       return executionResult(1);
     });
-    const node = await HardhatNode.create(runtime);
+    const node = await KorythosNode.create(runtime);
     const genesis = await node.getLatestBlock();
 
     await node.runCall(callParams());
@@ -123,7 +123,7 @@ describe("Hardhat QRL node calls", function () {
         exceptionError: failure,
       };
     });
-    const node = await HardhatNode.create(runtime);
+    const node = await KorythosNode.create(runtime);
     const stateManager = (node as any)._stateManager;
     await stateManager.setBalance("sender", bigint(100));
 
@@ -146,7 +146,7 @@ describe("Hardhat QRL node calls", function () {
         };
       }
     );
-    const node = await HardhatNode.create(runtime);
+    const node = await KorythosNode.create(runtime);
     const stateManager = (node as any)._stateManager;
     await stateManager.setBalance("sender", bigint(100));
 
@@ -174,7 +174,7 @@ describe("Hardhat QRL node calls", function () {
       await callStateManager.addBalance(call.to, bigint(9));
       throw new Error("call failed");
     });
-    const node = await HardhatNode.create(runtime);
+    const node = await KorythosNode.create(runtime);
     const stateManager = (node as any)._stateManager;
     await stateManager.setBalance("sender", bigint(100));
 

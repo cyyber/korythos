@@ -2,9 +2,9 @@ import * as t from "io-ts";
 import { Context, getFunctionName, ValidationError } from "io-ts/lib";
 import { Reporter } from "io-ts/lib/Reporter";
 
-import { HARDHAT_QRVM_NETWORK_NAME } from "../../constants";
+import { KORYTHOS_QRVM_NETWORK_NAME } from "../../constants";
 import { isValidQrlAddress } from "../../qrl/address";
-import { HardhatError } from "../errors";
+import { KorythosError } from "../errors";
 import { ERRORS } from "../errors-list";
 
 function stringify(v: any): string {
@@ -84,7 +84,7 @@ const NetworkConfigAccounts = t.union([
 ]);
 
 const QRL_EXTENDED_SEED_REGEX = /^0x[0-9a-fA-F]{102}$/;
-const HARDHAT_QRVM_BALANCE_REGEX = /^(0x[0-9a-fA-F]+|[0-9]+)$/;
+const KORYTHOS_QRVM_BALANCE_REGEX = /^(0x[0-9a-fA-F]+|[0-9]+)$/;
 
 const HttpHeaders = t.record(t.string, t.string, "httpHeaders");
 
@@ -100,20 +100,20 @@ const HttpNetworkConfig = t.type({
   httpHeaders: optional(HttpHeaders),
 });
 
-const HardhatQrvmAccountConfig = t.type({
+const KorythosQrvmAccountConfig = t.type({
   address: t.string,
   balance: optional(t.union([t.string, t.number])),
   seed: optional(t.string),
   nonce: optional(t.number),
 });
 
-const HardhatQrvmNetworkConfig = t.type({
+const KorythosQrvmNetworkConfig = t.type({
   chainId: optional(t.number),
   from: optional(t.string),
   gas: optional(t.union([t.literal("auto"), t.number])),
   gasPrice: optional(t.union([t.literal("auto"), t.number])),
   gasMultiplier: optional(t.number),
-  accounts: optional(t.array(HardhatQrvmAccountConfig)),
+  accounts: optional(t.array(KorythosQrvmAccountConfig)),
   automine: optional(t.boolean),
   loggingEnabled: optional(t.boolean),
   consoleLog: optional(t.boolean),
@@ -126,7 +126,7 @@ const HardhatQrvmNetworkConfig = t.type({
   qrlJsMonorepoPath: optional(t.string),
 });
 
-const NetworkConfig = t.union([HttpNetworkConfig, HardhatQrvmNetworkConfig]);
+const NetworkConfig = t.union([HttpNetworkConfig, KorythosQrvmNetworkConfig]);
 
 const Networks = t.record(t.string, NetworkConfig);
 
@@ -150,18 +150,18 @@ const HyperionConfig = t.type({
   optimizer: optional(HyperionOptimizerConfig),
 });
 
-const HardhatConfig = t.type(
+const KorythosConfig = t.type(
   {
     defaultNetwork: optional(t.string),
     networks: optional(Networks),
     paths: optional(ProjectPaths),
     hyperion: optional(HyperionConfig),
   },
-  "HardhatConfig"
+  "KorythosConfig"
 );
 
 /**
- * Validates the config, throwing a HardhatError if invalid.
+ * Validates the config, throwing a KorythosError if invalid.
  * @param config
  */
 export function validateConfig(config: any) {
@@ -174,7 +174,7 @@ export function validateConfig(config: any) {
   let errorList = errors.join("\n  * ");
   errorList = `  * ${errorList}`;
 
-  throw new HardhatError(ERRORS.GENERAL.INVALID_CONFIG, { errors: errorList });
+  throw new KorythosError(ERRORS.GENERAL.INVALID_CONFIG, { errors: errorList });
 }
 
 export function getValidationErrors(config: any): string[] {
@@ -185,11 +185,11 @@ export function getValidationErrors(config: any): string[] {
     for (const [networkName, netConfig] of Object.entries<any>(
       config.networks
     )) {
-      if (networkName === HARDHAT_QRVM_NETWORK_NAME) {
+      if (networkName === KORYTHOS_QRVM_NETWORK_NAME) {
         if (netConfig.url !== undefined) {
           errors.push(
             getErrorMessage(
-              `HardhatConfig.networks.${networkName}.url`,
+              `KorythosConfig.networks.${networkName}.url`,
               netConfig.url,
               "undefined"
             )
@@ -200,9 +200,9 @@ export function getValidationErrors(config: any): string[] {
           if (!Array.isArray(netConfig.accounts)) {
             errors.push(
               getErrorMessage(
-                `HardhatConfig.networks.${networkName}.accounts`,
+                `KorythosConfig.networks.${networkName}.accounts`,
                 netConfig.accounts,
-                "Hardhat QRVM account array"
+                "Korythos QRVM account array"
               )
             );
           } else {
@@ -217,9 +217,9 @@ export function getValidationErrors(config: any): string[] {
               ) {
                 errors.push(
                   getErrorMessage(
-                    `HardhatConfig.networks.${networkName}.accounts.${accountIndex}`,
+                    `KorythosConfig.networks.${networkName}.accounts.${accountIndex}`,
                     account,
-                    "Hardhat QRVM account"
+                    "Korythos QRVM account"
                   )
                 );
                 continue;
@@ -231,7 +231,7 @@ export function getValidationErrors(config: any): string[] {
               ) {
                 errors.push(
                   getErrorMessage(
-                    `HardhatConfig.networks.${networkName}.accounts.${accountIndex}.address`,
+                    `KorythosConfig.networks.${networkName}.accounts.${accountIndex}.address`,
                     account.address,
                     "64-byte QRL address"
                   )
@@ -243,14 +243,14 @@ export function getValidationErrors(config: any): string[] {
                 ((typeof account.balance !== "string" &&
                   typeof account.balance !== "number") ||
                   (typeof account.balance === "string" &&
-                    !HARDHAT_QRVM_BALANCE_REGEX.test(account.balance)) ||
+                    !KORYTHOS_QRVM_BALANCE_REGEX.test(account.balance)) ||
                   (typeof account.balance === "number" &&
                     (!Number.isSafeInteger(account.balance) ||
                       account.balance < 0)))
               ) {
                 errors.push(
                   getErrorMessage(
-                    `HardhatConfig.networks.${networkName}.accounts.${accountIndex}.balance`,
+                    `KorythosConfig.networks.${networkName}.accounts.${accountIndex}.balance`,
                     account.balance,
                     "non-negative integer balance"
                   )
@@ -264,7 +264,7 @@ export function getValidationErrors(config: any): string[] {
               ) {
                 errors.push(
                   getErrorMessage(
-                    `HardhatConfig.networks.${networkName}.accounts.${accountIndex}.seed`,
+                    `KorythosConfig.networks.${networkName}.accounts.${accountIndex}.seed`,
                     account.seed,
                     "51-byte QRL extended seed hex string"
                   )
@@ -277,7 +277,7 @@ export function getValidationErrors(config: any): string[] {
               ) {
                 errors.push(
                   getErrorMessage(
-                    `HardhatConfig.networks.${networkName}.accounts.${accountIndex}.nonce`,
+                    `KorythosConfig.networks.${networkName}.accounts.${accountIndex}.nonce`,
                     account.nonce,
                     "non-negative safe integer"
                   )
@@ -293,7 +293,7 @@ export function getValidationErrors(config: any): string[] {
         ) {
           errors.push(
             getErrorMessage(
-              `HardhatConfig.networks.${networkName}.from`,
+              `KorythosConfig.networks.${networkName}.from`,
               netConfig.from,
               "64-byte QRL address"
             )
@@ -306,7 +306,7 @@ export function getValidationErrors(config: any): string[] {
       if (typeof netConfig.url !== "string") {
         errors.push(
           getErrorMessage(
-            `HardhatConfig.networks.${networkName}.url`,
+            `KorythosConfig.networks.${networkName}.url`,
             netConfig.url,
             "string"
           )
@@ -317,7 +317,7 @@ export function getValidationErrors(config: any): string[] {
       if (netConfigResult.isLeft()) {
         errors.push(
           getErrorMessage(
-            `HardhatConfig.networks.${networkName}`,
+            `KorythosConfig.networks.${networkName}`,
             netConfig,
             "HttpNetworkConfig"
           )
@@ -332,7 +332,7 @@ export function getValidationErrors(config: any): string[] {
           ) {
             errors.push(
               getErrorMessage(
-                `HardhatConfig.networks.${networkName}.accounts.${accountIndex}`,
+                `KorythosConfig.networks.${networkName}.accounts.${accountIndex}`,
                 account,
                 "51-byte QRL extended seed hex string"
               )
@@ -347,7 +347,7 @@ export function getValidationErrors(config: any): string[] {
       ) {
         errors.push(
           getErrorMessage(
-            `HardhatConfig.networks.${networkName}.from`,
+            `KorythosConfig.networks.${networkName}.from`,
             netConfig.from,
             "64-byte QRL address"
           )
@@ -362,7 +362,7 @@ export function getValidationErrors(config: any): string[] {
     return errors;
   }
 
-  const result = HardhatConfig.decode(config);
+  const result = KorythosConfig.decode(config);
 
   if (result.isRight()) {
     return errors;

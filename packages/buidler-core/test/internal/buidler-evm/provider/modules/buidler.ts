@@ -5,16 +5,16 @@ import {
   MethodNotFoundError,
 } from "../../../../../src/internal/buidler-evm/provider/errors";
 import { BuidlerModule } from "../../../../../src/internal/buidler-evm/provider/modules/buidler";
-import { HardhatNode } from "../../../../../src/internal/buidler-evm/provider/node";
+import { KorythosNode } from "../../../../../src/internal/buidler-evm/provider/node";
 
 describe("Buidler module", function () {
-  const node: HardhatNode = Object.assign(
-    Object.create(HardhatNode.prototype),
+  const node: KorythosNode = Object.assign(
+    Object.create(KorythosNode.prototype),
     { getStackTraceFailuresCount: async () => 3 }
   );
   const module = new BuidlerModule(node);
 
-  it("returns the Hardhat QRL stack trace failure count", async function () {
+  it("returns the Korythos QRL stack trace failure count", async function () {
     assert.equal(
       await module.processRequest("qrl_getStackTraceFailuresCount"),
       3

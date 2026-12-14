@@ -2,7 +2,7 @@ import { MethodNotFoundError } from "../errors";
 import { validateParams } from "../input";
 import { numberToRpcQuantity } from "../output";
 
-// tslint:disable only-hardhat-error
+// tslint:disable only-korythos-error
 
 export class NetModule {
   constructor(private readonly _networkId: bigint) {}

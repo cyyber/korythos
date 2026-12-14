@@ -90,7 +90,7 @@ describe("Hyperion compiler", function () {
       captured.args[includePathIndex + 1],
       path.join(this.tmpDir, "node_modules")
     );
-    assert.isTrue(captured.hasHardhatPackage);
+    assert.isTrue(captured.hasKorythosPackage);
     assert.isFalse(captured.hasDuplicateQrlContractsPackage);
   });
 
@@ -200,7 +200,7 @@ describe("Hyperion compiler", function () {
 
 interface CapturedHypcArgs {
   args: string[];
-  hasHardhatPackage: boolean;
+  hasKorythosPackage: boolean;
   hasDuplicateQrlContractsPackage: boolean;
 }
 
@@ -261,7 +261,7 @@ const includePathIndex = args.indexOf("--include-path");
 const includePath = includePathIndex === -1 ? undefined : args[includePathIndex + 1];
 fs.writeFileSync(${JSON.stringify(argsPath)}, JSON.stringify({
   args,
-  hasHardhatPackage: includePath !== undefined && fs.existsSync(path.join(includePath, "@theqrl", "korythos")),
+  hasKorythosPackage: includePath !== undefined && fs.existsSync(path.join(includePath, "@theqrl", "korythos")),
   hasDuplicateQrlContractsPackage: includePath !== undefined && fs.existsSync(path.join(includePath, "@theqrl", "qrl-contracts")),
 }));
 process.stdout.write(${JSON.stringify(output)});

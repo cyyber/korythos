@@ -1,28 +1,28 @@
 import ProcessEnv = NodeJS.ProcessEnv;
 
-import { HardhatArguments, HardhatParamDefinitions } from "../../../types";
+import { KorythosArguments, KorythosParamDefinitions } from "../../../types";
 import { ArgumentsParser } from "../../cli/ArgumentsParser";
 import { unsafeObjectKeys } from "../../util/unsafe";
-import { HardhatError } from "../errors";
+import { KorythosError } from "../errors";
 import { ERRORS } from "../errors-list";
 
-const HARDHAT_ENV_ARGUMENT_PREFIX = "HARDHAT_";
+const KORYTHOS_ENV_ARGUMENT_PREFIX = "KORYTHOS_";
 
 export function paramNameToEnvVariable(paramName: string): string {
   // We create it starting from the result of ArgumentsParser.paramNameToCLA
   // so it's easier to explain and understand their equivalences.
   return ArgumentsParser.paramNameToCLA(paramName)
-    .replace(ArgumentsParser.PARAM_PREFIX, HARDHAT_ENV_ARGUMENT_PREFIX)
+    .replace(ArgumentsParser.PARAM_PREFIX, KORYTHOS_ENV_ARGUMENT_PREFIX)
     .replace(/-/g, "_")
     .toUpperCase();
 }
 
 export function getEnvVariablesMap(
-  hardhatArguments: HardhatArguments
+  korythosArguments: KorythosArguments
 ): { [envVar: string]: string } {
   const values: { [envVar: string]: string } = {};
 
-  for (const [name, value] of Object.entries(hardhatArguments)) {
+  for (const [name, value] of Object.entries(korythosArguments)) {
     if (value === undefined) {
       continue;
     }
@@ -33,10 +33,10 @@ export function getEnvVariablesMap(
   return values;
 }
 
-export function getEnvHardhatArguments(
-  paramDefinitions: HardhatParamDefinitions,
+export function getEnvKorythosArguments(
+  paramDefinitions: KorythosParamDefinitions,
   envVariables: ProcessEnv
-): HardhatArguments {
+): KorythosArguments {
   const envArgs: any = {};
 
   for (const paramName of unsafeObjectKeys(paramDefinitions)) {
@@ -48,7 +48,7 @@ export function getEnvHardhatArguments(
       try {
         envArgs[paramName] = definition.type.parse(paramName, rawValue);
       } catch (error) {
-        throw new HardhatError(
+        throw new KorythosError(
           ERRORS.ARGUMENTS.INVALID_ENV_VAR_VALUE,
           {
             varName: envVarName,
@@ -63,5 +63,5 @@ export function getEnvHardhatArguments(
   }
 
   // TODO: This is a little type-unsafe, but we know we have all the needed arguments
-  return envArgs as HardhatArguments;
+  return envArgs as KorythosArguments;
 }

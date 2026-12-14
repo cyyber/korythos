@@ -1,6 +1,6 @@
 import { assert, AssertionError, expect } from "chai";
 
-import { HardhatError } from "../../src/internal/core/errors";
+import { KorythosError } from "../../src/internal/core/errors";
 import { ErrorDescriptor } from "../../src/internal/core/errors-list";
 
 export async function expectErrorAsync(
@@ -41,7 +41,7 @@ export async function expectErrorAsync(
   throw noError;
 }
 
-export function expectHardhatError(
+export function expectKorythosError(
   f: () => any,
   errorDescriptor: ErrorDescriptor,
   errorMessage?: string | RegExp
@@ -49,17 +49,17 @@ export function expectHardhatError(
   try {
     f();
   } catch (error) {
-    assert.instanceOf(error, HardhatError);
+    assert.instanceOf(error, KorythosError);
     assert.equal(error.number, errorDescriptor.number);
     assert.notInclude(
       error.message,
       "%s",
-      "HardhatError has old-style format tag"
+      "KorythosError has old-style format tag"
     );
     assert.notMatch(
       error.message,
       /%[a-zA-Z][a-zA-Z0-9]*%/,
-      "HardhatError has an non-replaced variable tag"
+      "KorythosError has an non-replaced variable tag"
     );
 
     if (typeof errorMessage === "string") {
@@ -72,11 +72,11 @@ export function expectHardhatError(
   }
 
   throw new AssertionError(
-    `HardhatError number ${errorDescriptor.number} expected, but no Error was thrown`
+    `KorythosError number ${errorDescriptor.number} expected, but no Error was thrown`
   );
 }
 
-export async function expectHardhatErrorAsync(
+export async function expectKorythosErrorAsync(
   f: () => Promise<any>,
   errorDescriptor: ErrorDescriptor,
   errorMessage?: string | RegExp
@@ -85,31 +85,31 @@ export async function expectHardhatErrorAsync(
   // This makes things easier, at least as long as we don't have async stack
   // traces. This may change in the near-ish future.
   const error = new AssertionError(
-    `HardhatError number ${errorDescriptor.number} expected, but no Error was thrown`
+    `KorythosError number ${errorDescriptor.number} expected, but no Error was thrown`
   );
 
   const notExactMatch = new AssertionError(
-    `HardhatError was correct, but should have include "${errorMessage}" but got "`
+    `KorythosError was correct, but should have include "${errorMessage}" but got "`
   );
 
   const notRegexpMatch = new AssertionError(
-    `HardhatError was correct, but should have matched regex ${errorMessage} but got "`
+    `KorythosError was correct, but should have matched regex ${errorMessage} but got "`
   );
 
   try {
     await f();
   } catch (error) {
-    assert.instanceOf(error, HardhatError);
+    assert.instanceOf(error, KorythosError);
     assert.equal(error.number, errorDescriptor.number);
     assert.notInclude(
       error.message,
       "%s",
-      "HardhatError has old-style format tag"
+      "KorythosError has old-style format tag"
     );
     assert.notMatch(
       error.message,
       /%[a-zA-Z][a-zA-Z0-9]*%/,
-      "HardhatError has an non-replaced variable tag"
+      "KorythosError has an non-replaced variable tag"
     );
 
     if (errorMessage !== undefined) {

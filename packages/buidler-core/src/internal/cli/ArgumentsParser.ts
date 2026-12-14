@@ -1,12 +1,12 @@
 import {
-  HardhatArguments,
-  HardhatParamDefinitions,
+  KorythosArguments,
+  KorythosParamDefinitions,
   ParamDefinition,
   ParamDefinitionsMap,
   TaskArguments,
   TaskDefinition,
 } from "../../types";
-import { HardhatError } from "../core/errors";
+import { KorythosError } from "../core/errors";
 import { ERRORS } from "../core/errors-list";
 
 export class ArgumentsParser {
@@ -24,7 +24,7 @@ export class ArgumentsParser {
 
   public static cLAToParamName(cLA: string): string {
     if (cLA.toLowerCase() !== cLA) {
-      throw new HardhatError(ERRORS.ARGUMENTS.PARAM_NAME_INVALID_CASING, {
+      throw new KorythosError(ERRORS.ARGUMENTS.PARAM_NAME_INVALID_CASING, {
         param: cLA,
       });
     }
@@ -40,16 +40,16 @@ export class ArgumentsParser {
     );
   }
 
-  public parseHardhatArguments(
-    hardhatParamDefinitions: HardhatParamDefinitions,
-    envVariableArguments: HardhatArguments,
+  public parseKorythosArguments(
+    korythosParamDefinitions: KorythosParamDefinitions,
+    envVariableArguments: KorythosArguments,
     rawCLAs: string[]
   ): {
-    hardhatArguments: HardhatArguments;
+    korythosArguments: KorythosArguments;
     taskName?: string;
     unparsedCLAs: string[];
   } {
-    const hardhatArguments: Partial<HardhatArguments> = {};
+    const korythosArguments: Partial<KorythosArguments> = {};
     let taskName: string | undefined;
     const unparsedCLAs: string[] = [];
 
@@ -62,8 +62,8 @@ export class ArgumentsParser {
           continue;
         }
 
-        if (!this._isCLAParamName(arg, hardhatParamDefinitions)) {
-          throw new HardhatError(
+        if (!this._isCLAParamName(arg, korythosParamDefinitions)) {
+          throw new KorythosError(
             ERRORS.ARGUMENTS.UNRECOGNIZED_COMMAND_LINE_ARG,
             { argument: arg }
           );
@@ -72,11 +72,11 @@ export class ArgumentsParser {
         i = this._parseArgumentAt(
           rawCLAs,
           i,
-          hardhatParamDefinitions,
-          hardhatArguments
+          korythosParamDefinitions,
+          korythosArguments
         );
       } else {
-        if (!this._isCLAParamName(arg, hardhatParamDefinitions)) {
+        if (!this._isCLAParamName(arg, korythosParamDefinitions)) {
           unparsedCLAs.push(arg);
           continue;
         }
@@ -84,17 +84,17 @@ export class ArgumentsParser {
         i = this._parseArgumentAt(
           rawCLAs,
           i,
-          hardhatParamDefinitions,
-          hardhatArguments
+          korythosParamDefinitions,
+          korythosArguments
         );
       }
     }
 
     return {
-      hardhatArguments: this._addHardhatDefaultArguments(
-        hardhatParamDefinitions,
+      korythosArguments: this._addKorythosDefaultArguments(
+        korythosParamDefinitions,
         envVariableArguments,
-        hardhatArguments
+        korythosArguments
       ),
       taskName,
       unparsedCLAs,
@@ -134,7 +134,7 @@ export class ArgumentsParser {
       }
 
       if (!this._isCLAParamName(arg, taskDefinition.paramDefinitions)) {
-        throw new HardhatError(ERRORS.ARGUMENTS.UNRECOGNIZED_PARAM_NAME, {
+        throw new KorythosError(ERRORS.ARGUMENTS.UNRECOGNIZED_PARAM_NAME, {
           param: arg,
         });
       }
@@ -152,14 +152,14 @@ export class ArgumentsParser {
     return { paramArguments, rawPositionalArguments };
   }
 
-  private _addHardhatDefaultArguments(
-    hardhatParamDefinitions: HardhatParamDefinitions,
-    envVariableArguments: HardhatArguments,
-    hardhatArguments: Partial<HardhatArguments>
-  ): HardhatArguments {
+  private _addKorythosDefaultArguments(
+    korythosParamDefinitions: KorythosParamDefinitions,
+    envVariableArguments: KorythosArguments,
+    korythosArguments: Partial<KorythosArguments>
+  ): KorythosArguments {
     return {
       ...envVariableArguments,
-      ...hardhatArguments,
+      ...korythosArguments,
     };
   }
 
@@ -174,7 +174,7 @@ export class ArgumentsParser {
         continue;
       }
       if (!definition.isOptional) {
-        throw new HardhatError(ERRORS.ARGUMENTS.MISSING_TASK_ARGUMENT, {
+        throw new KorythosError(ERRORS.ARGUMENTS.MISSING_TASK_ARGUMENT, {
           param: ArgumentsParser.paramNameToCLA(paramName),
         });
       }
@@ -207,7 +207,7 @@ export class ArgumentsParser {
     const definition = paramDefinitions[paramName];
 
     if (parsedArguments[paramName] !== undefined) {
-      throw new HardhatError(ERRORS.ARGUMENTS.REPEATED_PARAM, {
+      throw new KorythosError(ERRORS.ARGUMENTS.REPEATED_PARAM, {
         param: claArg,
       });
     }
@@ -219,7 +219,7 @@ export class ArgumentsParser {
       const value = rawCLAs[index];
 
       if (value === undefined) {
-        throw new HardhatError(ERRORS.ARGUMENTS.MISSING_TASK_ARGUMENT, {
+        throw new KorythosError(ERRORS.ARGUMENTS.MISSING_TASK_ARGUMENT, {
           param: ArgumentsParser.paramNameToCLA(paramName),
         });
       }
@@ -243,7 +243,7 @@ export class ArgumentsParser {
 
       if (rawArg === undefined) {
         if (!definition.isOptional) {
-          throw new HardhatError(ERRORS.ARGUMENTS.MISSING_POSITIONAL_ARG, {
+          throw new KorythosError(ERRORS.ARGUMENTS.MISSING_POSITIONAL_ARG, {
             param: definition.name,
           });
         }
@@ -268,7 +268,7 @@ export class ArgumentsParser {
       !hasVariadicParam &&
       rawPositionalParamArgs.length > positionalParamDefinitions.length
     ) {
-      throw new HardhatError(ERRORS.ARGUMENTS.UNRECOGNIZED_POSITIONAL_ARG, {
+      throw new KorythosError(ERRORS.ARGUMENTS.UNRECOGNIZED_POSITIONAL_ARG, {
         argument: rawPositionalParamArgs[positionalParamDefinitions.length],
       });
     }

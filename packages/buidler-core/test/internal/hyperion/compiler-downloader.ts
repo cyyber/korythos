@@ -22,7 +22,7 @@ import {
   ResolvedHyperionCompiler,
 } from "../../../src/internal/hyperion/compiler-types";
 import { HyperionConfig } from "../../../src/types";
-import { expectHardhatErrorAsync } from "../../helpers/errors";
+import { expectKorythosErrorAsync } from "../../helpers/errors";
 import { useTmpDir } from "../../helpers/fs";
 
 const execFileAsync = promisify(execFile);
@@ -226,7 +226,7 @@ describe("Hyperion compiler resolver and downloader", function () {
   it("removes a download that doesn't match the manifest checksum", async function () {
     manifest = createManifest(COMPILER, "0".repeat(64));
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () =>
         resolveHyperionCompiler(
           createConfig(repositoryUrl),
@@ -267,7 +267,7 @@ describe("Hyperion compiler resolver and downloader", function () {
     );
     assert.equal(manifestRequests, 1);
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () =>
         resolveHyperionCompiler(
           { ...config, version: "9.9.9" },
@@ -280,7 +280,7 @@ describe("Hyperion compiler resolver and downloader", function () {
   });
 
   it("reports a version missing from the repository", async function () {
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () =>
         resolveHyperionCompiler(
           { ...createConfig(repositoryUrl), version: "9.9.9" },
@@ -296,7 +296,7 @@ describe("Hyperion compiler resolver and downloader", function () {
   it("reports a release that references a missing build as a repository error", async function () {
     manifest.builds = [];
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () =>
         resolveHyperionCompiler(
           createConfig(repositoryUrl),
@@ -313,7 +313,7 @@ describe("Hyperion compiler resolver and downloader", function () {
     build.path = "../outside/hypc";
     manifest.releases[VERSION] = build.path;
 
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () =>
         resolveHyperionCompiler(
           createConfig(repositoryUrl),
@@ -326,7 +326,7 @@ describe("Hyperion compiler resolver and downloader", function () {
   });
 
   it("rejects repository URLs containing a query", async function () {
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () =>
         resolveHyperionCompiler(
           createConfig(`${repositoryUrl}?channel=nightly`),
@@ -382,7 +382,7 @@ describe("Hyperion compiler resolver and downloader", function () {
   });
 
   it("reports a missing local compiler separately from download errors", async function () {
-    await expectHardhatErrorAsync(
+    await expectKorythosErrorAsync(
       () =>
         resolveHyperionCompiler(
           {

@@ -4,7 +4,7 @@ import sinon from "sinon";
 
 import { QRL_FILTER_DEADLINE_MS } from "../../../../src/internal/buidler-evm/provider/filter";
 import {
-  HardhatNode,
+  KorythosNode,
   QrlNodeRuntime,
   QrlNodeSigner,
 } from "../../../../src/internal/buidler-evm/provider/node";
@@ -16,7 +16,7 @@ const keccak512 = (bytes: Uint8Array): Uint8Array =>
 const bytesToBigInt = (bytes: Uint8Array): bigint =>
   bigint(`0x${Buffer.from(bytes).toString("hex")}`);
 
-describe("Hardhat QRL node transactions", function () {
+describe("Korythos QRL node transactions", function () {
   it("Executes a transaction and stores its state, receipt, and block", async function () {
     let receivedOptions: any;
     const runtime = createRuntime(async (options, stateManager) => {
@@ -24,7 +24,7 @@ describe("Hardhat QRL node transactions", function () {
       await stateManager.setBalance("receiver", bigint(25));
       return runTxResult();
     });
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       context: { chainId: bigint(7) },
       accounts: [{ address: "sender" }],
       genesisHeader: {
@@ -95,7 +95,7 @@ describe("Hardhat QRL node transactions", function () {
 
   it("Executes transactions using the configured block time", async function () {
     const runtime = createRuntime(async () => runTxResult());
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       accounts: [{ address: "sender" }],
       genesisHeader: { timestamp: bigint(10) },
     });
@@ -118,7 +118,7 @@ describe("Hardhat QRL node transactions", function () {
       contexts.push(options.context);
       return runTxResult();
     });
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       accounts: [{ address: "sender" }],
     });
     const genesis = await node.getLatestBlock();
@@ -150,7 +150,7 @@ describe("Hardhat QRL node transactions", function () {
       contexts.push(options.context);
       return { ...runTxResult(), gasUsed: options.tx.gasUsed };
     });
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       automine: false,
       accounts: [{ address: "sender" }],
     });
@@ -170,7 +170,7 @@ describe("Hardhat QRL node transactions", function () {
       contexts.push(options.context);
       return runTxResult();
     });
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       accounts: [{ address: "sender" }],
     });
     const genesis = await node.getLatestBlock();
@@ -194,7 +194,7 @@ describe("Hardhat QRL node transactions", function () {
       context = options.context;
       return runTxResult();
     });
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       accounts: [{ address: "sender" }],
     });
     for (let mined = 0; mined < 300; mined++) {
@@ -217,7 +217,7 @@ describe("Hardhat QRL node transactions", function () {
       await stateManager.setBalance("receiver", bigint(25));
       return runTxResult();
     }, true);
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       accounts: [{ address: "sender" }],
     });
 
@@ -241,7 +241,7 @@ describe("Hardhat QRL node transactions", function () {
 
   it("Rejects transactions from accounts not managed by the node", async function () {
     const runtime = createRuntime(async () => runTxResult());
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       accounts: [{ address: "sender" }],
     });
 
@@ -253,7 +253,7 @@ describe("Hardhat QRL node transactions", function () {
   });
 
   it("Returns undefined for unknown transaction hashes", async function () {
-    const node = await HardhatNode.create(
+    const node = await KorythosNode.create(
       createRuntime(async () => runTxResult())
     );
     const unknownHash = new Uint8Array(64).fill(99);
@@ -270,7 +270,7 @@ describe("Hardhat QRL node transactions", function () {
       receivedOptions = options;
       return runTxResult();
     });
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       rawTransactionSigner: signer(),
     });
 
@@ -287,7 +287,7 @@ describe("Hardhat QRL node transactions", function () {
 
   it("Rejects raw transactions with an invalid signature", async function () {
     const runtime = createRuntime(async () => runTxResult());
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       rawTransactionSigner: signer({ valid: false }),
     });
 
@@ -300,7 +300,7 @@ describe("Hardhat QRL node transactions", function () {
 
   it("Rejects raw transactions for another chain", async function () {
     const runtime = createRuntime(async () => runTxResult());
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       context: { chainId: bigint(2) },
       rawTransactionSigner: signer(),
     });
@@ -314,7 +314,7 @@ describe("Hardhat QRL node transactions", function () {
 
   it("Rejects raw transactions when sender derivation fails", async function () {
     const runtime = createRuntime(async () => runTxResult());
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       rawTransactionSigner: signer({ senderError: true }),
     });
 
@@ -327,7 +327,7 @@ describe("Hardhat QRL node transactions", function () {
 
   it("Rejects raw transactions when no signer is configured", async function () {
     const runtime = createRuntime(async () => runTxResult());
-    const node = await HardhatNode.create(runtime);
+    const node = await KorythosNode.create(runtime);
 
     await assertRejects(
       () => node.runRawTransactionInNewBlock(tx()),
@@ -342,7 +342,7 @@ describe("Hardhat QRL node transactions", function () {
       await stateManager.setBalance("receiver", currentBalance + value);
       return { ...runTxResult(), gasUsed: options.tx.gasUsed };
     });
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       automine: false,
       accounts: [{ address: "sender" }],
       genesisHeader: { timestamp: bigint(10) },
@@ -391,7 +391,7 @@ describe("Hardhat QRL node transactions", function () {
       ...runTxResult(),
       gasUsed: options.tx.gasUsed,
     }));
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       automine: false,
       accounts: [{ address: "sender" }],
     });
@@ -413,7 +413,7 @@ describe("Hardhat QRL node transactions", function () {
   });
 
   it("Freezes pending block time and applies later controls to the following block", async function () {
-    const node = await HardhatNode.create(
+    const node = await KorythosNode.create(
       createRuntime(async () => runTxResult()),
       {
         automine: false,
@@ -448,7 +448,7 @@ describe("Hardhat QRL node transactions", function () {
       await stateManager.setBalance("receiver", currentBalance + value);
       return runTxResult();
     });
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       automine: false,
       accounts: [{ address: "sender" }],
     });
@@ -479,7 +479,7 @@ describe("Hardhat QRL node transactions", function () {
       }
       return runTxResult();
     });
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       automine: false,
       accounts: [{ address: "sender" }],
     });
@@ -514,7 +514,7 @@ describe("Hardhat QRL node transactions", function () {
       });
       return { ...runTxResult(), gasUsed: bigint(21_000) };
     });
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       context: { gasLimit: bigint(100_000) },
       consoleLogListener: () => consoleLogs++,
       genesisHeader: { timestamp: bigint(0), gasLimit: bigint(100_000) },
@@ -555,7 +555,7 @@ describe("Hardhat QRL node transactions", function () {
       }
       return { ...runTxResult(), gasUsed: bigint(21_000) };
     });
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       genesisHeader: { gasLimit: bigint(100_000) },
     });
 
@@ -575,7 +575,7 @@ describe("Hardhat QRL node transactions", function () {
         executionError: new Error("execution failed"),
       };
     });
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       genesisHeader: { gasLimit: bigint(100_000) },
     });
 
@@ -607,7 +607,7 @@ describe("Hardhat QRL node transactions", function () {
       }
       return { ...runTxResult(), gasUsed: requiredGas };
     });
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       automine: false,
       accounts: [{ address: "sender" }],
       genesisHeader: { gasLimit: bigint(100_000) },
@@ -631,7 +631,7 @@ describe("Hardhat QRL node transactions", function () {
   });
 
   it("Rejects a zero gas upper bound", async function () {
-    const node = await HardhatNode.create(
+    const node = await KorythosNode.create(
       createRuntime(async () => runTxResult())
     );
 
@@ -656,7 +656,7 @@ describe("Hardhat QRL node transactions", function () {
         },
       ],
     }));
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       accounts: [{ address: "sender" }],
     });
     const filterId = await node.newFilter({
@@ -680,7 +680,7 @@ describe("Hardhat QRL node transactions", function () {
   });
 
   it("Polls new block hashes and resets the cursor after a revert", async function () {
-    const node = await HardhatNode.create(
+    const node = await KorythosNode.create(
       createRuntime(async () => runTxResult())
     );
     const filterId = await node.newBlockFilter();
@@ -704,7 +704,7 @@ describe("Hardhat QRL node transactions", function () {
 
   it("Polls pending hashes once, resets them on revert, and expires filters", async function () {
     const now = { value: 1_000 };
-    const node = await HardhatNode.create(
+    const node = await KorythosNode.create(
       createRuntime(async () => runTxResult()),
       {
         automine: false,
@@ -734,7 +734,7 @@ describe("Hardhat QRL node transactions", function () {
   it("Releases abandoned filters when their inactivity timer expires", async function () {
     const clock = sinon.useFakeTimers();
     try {
-      const node = await HardhatNode.create(
+      const node = await KorythosNode.create(
         createRuntime(async () => runTxResult())
       );
       await node.newBlockFilter();
@@ -751,7 +751,7 @@ describe("Hardhat QRL node transactions", function () {
   });
 
   it("Uninstalls filters and rejects getFilterLogs for non-log filters", async function () {
-    const node = await HardhatNode.create(
+    const node = await KorythosNode.create(
       createRuntime(async () => runTxResult())
     );
     const blockFilter = await node.newBlockFilter();
@@ -791,7 +791,7 @@ describe("Hardhat QRL node transactions", function () {
         returnValue: new Uint8Array([options.tx.hash()[0]]),
       };
     });
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       automine: false,
       accounts: [{ address: "sender" }],
     });
@@ -826,7 +826,7 @@ describe("Hardhat QRL node transactions", function () {
       contexts.push(options.context);
       return { ...runTxResult(), txHash: options.tx.hash() };
     });
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       accounts: [{ address: "sender" }],
     });
     const genesis = await node.getLatestBlock();
@@ -863,7 +863,7 @@ describe("Hardhat QRL node transactions", function () {
       listener: {},
       lastError: new Error("collector failed"),
     });
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       accounts: [{ address: "sender" }],
     });
     const transaction = estimationTx(100_000);
@@ -885,7 +885,7 @@ describe("Hardhat QRL node transactions", function () {
   });
 
   it("Rejects replay of a transaction that has not been mined", async function () {
-    const node = await HardhatNode.create(
+    const node = await KorythosNode.create(
       createRuntime(async () => runTxResult()),
       { automine: false, accounts: [{ address: "sender" }] }
     );
@@ -899,7 +899,7 @@ describe("Hardhat QRL node transactions", function () {
   });
 
   it("Emits new heads and stops after unsubscribe", async function () {
-    const node = await HardhatNode.create(
+    const node = await KorythosNode.create(
       createRuntime(async () => runTxResult())
     );
     const events: any[] = [];
@@ -927,7 +927,7 @@ describe("Hardhat QRL node transactions", function () {
 
   it("Emits pending transaction hashes and full objects", async function () {
     const now = { value: 1_000 };
-    const node = await HardhatNode.create(
+    const node = await KorythosNode.create(
       createRuntime(async () => runTxResult()),
       {
         automine: false,
@@ -971,7 +971,7 @@ describe("Hardhat QRL node transactions", function () {
         },
       ],
     }));
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       accounts: [{ address: "sender" }],
     });
     const events: any[] = [];
@@ -1007,7 +1007,7 @@ describe("Hardhat QRL node transactions", function () {
         },
       ],
     }));
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       accounts: [{ address: "sender" }],
     });
     const events: any[] = [];
@@ -1029,7 +1029,7 @@ describe("Hardhat QRL node transactions", function () {
   });
 
   it("Does not let a faulty subscription listener interrupt mining", async function () {
-    const node = await HardhatNode.create(
+    const node = await KorythosNode.create(
       createRuntime(async () => runTxResult())
     );
     node.newHeadsSubscription();
@@ -1044,7 +1044,7 @@ describe("Hardhat QRL node transactions", function () {
   });
 
   it("Queues verified raw transactions with their derived sender", async function () {
-    const node = await HardhatNode.create(
+    const node = await KorythosNode.create(
       createRuntime(async (options) => ({
         ...runTxResult(),
         sender: options.sender,

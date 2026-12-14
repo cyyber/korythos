@@ -2,12 +2,12 @@ import { assert } from "chai";
 import path from "path";
 
 import { TASK_CLEAN } from "../../../../src/builtin-tasks/task-names";
-import { HardhatContext } from "../../../../src/internal/context";
+import { KorythosContext } from "../../../../src/internal/context";
 import { loadConfigAndTasks } from "../../../../src/internal/core/config/config-loading";
 import { ERRORS } from "../../../../src/internal/core/errors-list";
-import { resetHardhatContext } from "../../../../src/internal/reset";
+import { resetKorythosContext } from "../../../../src/internal/reset";
 import { useEnvironment } from "../../../helpers/environment";
-import { expectHardhatError } from "../../../helpers/errors";
+import { expectKorythosError } from "../../../helpers/errors";
 import {
   getFixtureProjectPath,
   useFixtureProject,
@@ -33,15 +33,15 @@ describe("config loading", function () {
       useFixtureProject("invalid-config");
 
       beforeEach(function () {
-        HardhatContext.createHardhatContext();
+        KorythosContext.createKorythosContext();
       });
 
       afterEach(function () {
-        resetHardhatContext();
+        resetKorythosContext();
       });
 
       it("Should throw the right error", function () {
-        expectHardhatError(
+        expectKorythosError(
           () => loadConfigAndTasks(),
           ERRORS.GENERAL.INVALID_CONFIG
         );
@@ -53,11 +53,11 @@ describe("config loading", function () {
     useFixtureProject("custom-config-file");
 
     beforeEach(function () {
-      HardhatContext.createHardhatContext();
+      KorythosContext.createKorythosContext();
     });
 
     afterEach(function () {
-      resetHardhatContext();
+      resetKorythosContext();
     });
 
     it("should accept a relative path from the CWD", function () {
@@ -106,13 +106,13 @@ describe("config loading", function () {
     useFixtureProject("config-project");
 
     afterEach(function () {
-      resetHardhatContext();
+      resetKorythosContext();
     });
 
     it("should remove everything from global state after loading", function () {
       const globalAsAny: any = global;
 
-      HardhatContext.createHardhatContext();
+      KorythosContext.createKorythosContext();
       loadConfigAndTasks();
 
       assert.isUndefined(globalAsAny.internalTask);
@@ -121,9 +121,9 @@ describe("config loading", function () {
       assert.isUndefined(globalAsAny.extendEnvironment);
       assert.isUndefined(globalAsAny.usePlugin);
 
-      resetHardhatContext();
+      resetKorythosContext();
 
-      HardhatContext.createHardhatContext();
+      KorythosContext.createKorythosContext();
       loadConfigAndTasks();
 
       assert.isUndefined(globalAsAny.internalTask);
@@ -131,7 +131,7 @@ describe("config loading", function () {
       assert.isUndefined(globalAsAny.types);
       assert.isUndefined(globalAsAny.extendEnvironment);
       assert.isUndefined(globalAsAny.usePlugin);
-      resetHardhatContext();
+      resetKorythosContext();
     });
   });
 
@@ -139,15 +139,15 @@ describe("config loading", function () {
     useFixtureProject("config-imports-lib-project");
 
     beforeEach(function () {
-      HardhatContext.createHardhatContext();
+      KorythosContext.createKorythosContext();
     });
 
     afterEach(function () {
-      resetHardhatContext();
+      resetKorythosContext();
     });
 
     it("should accept a relative path from the CWD", function () {
-      expectHardhatError(
+      expectKorythosError(
         () => loadConfigAndTasks(),
         ERRORS.GENERAL.LIB_IMPORTED_FROM_THE_CONFIG
       );

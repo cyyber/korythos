@@ -11,8 +11,8 @@ import { useTmpDir } from "../helpers/fs";
 const execFileAsync = promisify(execFile);
 
 const PACKAGE_ROOT = path.join(__dirname, "..", "..");
-const HARDHAT_ROOT = path.join(PACKAGE_ROOT, "..", "..");
-const ZOND_ROOT = path.dirname(HARDHAT_ROOT);
+const KORYTHOS_ROOT = path.join(PACKAGE_ROOT, "..", "..");
+const ZOND_ROOT = path.dirname(KORYTHOS_ROOT);
 const LOCAL_HYPC_PATH = path.join(
   ZOND_ROOT,
   "hyperion",
@@ -135,16 +135,16 @@ contract Probe {
   );
 
   await fsExtra.writeFile(
-    path.join(projectRoot, "hardhat.config.js"),
+    path.join(projectRoot, "korythos.config.js"),
     `const localAccountAddress = process.env.QRL_NODE_E2E_ADDRESS;
 
 module.exports = {
-  defaultNetwork: "hardhatqrvm",
+  defaultNetwork: "korythosqrvm",
   hyperion: {
     compilerPath: process.env.HYPERION_HYPC_PATH,
   },
   networks: {
-    hardhatqrvm: {
+    korythosqrvm: {
       chainId: 1337,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
@@ -304,7 +304,7 @@ describe("QRL node e2e", function () {
       { cwd: this.tmpDir, env, maxBuffer: 1024 * 1024 * 20 }
     );
 
-    // The node refuses to serve non-hardhatqrvm networks.
+    // The node refuses to serve non-korythosqrvm networks.
     try {
       await execFileAsync(
         process.execPath,
@@ -393,7 +393,7 @@ describe("QRL node e2e", function () {
       assert.equal(batch[0].result, "1337");
       assert.equal(batch[1].error.code, -32601);
 
-      // Full workflow from a SECOND hardhat process over plain HTTP.
+      // Full workflow from a SECOND korythos process over plain HTTP.
       const scriptResult = await execFileAsync(
         process.execPath,
         [

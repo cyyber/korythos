@@ -5,34 +5,34 @@ import {
   JsonRpcServer,
   JsonRpcServerConfig,
 } from "../internal/buidler-evm/jsonrpc/server";
-import { HARDHAT_QRVM_NETWORK_NAME } from "../internal/constants";
+import { KORYTHOS_QRVM_NETWORK_NAME } from "../internal/constants";
 import { task, types } from "../internal/core/config/config-env";
-import { HardhatError } from "../internal/core/errors";
+import { KorythosError } from "../internal/core/errors";
 import { ERRORS } from "../internal/core/errors-list";
 import { createProvider } from "../internal/core/providers/construction";
 import { lazyObject } from "../internal/util/lazy";
 import {
-  HardhatQrvmNetworkConfig,
   IQrlProvider,
-  ResolvedHardhatConfig,
+  KorythosQrvmNetworkConfig,
+  ResolvedKorythosConfig,
 } from "../types";
 
 import { TASK_NODE } from "./task-names";
 
 const log = debug("buidler:core:tasks:node");
 
-function _createHardhatQrvmProvider(
-  config: ResolvedHardhatConfig
+function _createKorythosQrvmProvider(
+  config: ResolvedKorythosConfig
 ): IQrlProvider {
-  log("Creating Hardhat QRVM Provider");
+  log("Creating Korythos QRVM Provider");
 
-  const networkName = HARDHAT_QRVM_NETWORK_NAME;
+  const networkName = KORYTHOS_QRVM_NETWORK_NAME;
   const networkConfig = config.networks[
     networkName
-  ] as HardhatQrvmNetworkConfig;
+  ] as KorythosQrvmNetworkConfig;
 
   return lazyObject(() => {
-    log("Creating hardhatqrvm provider for JSON-RPC server");
+    log("Creating korythosqrvm provider for JSON-RPC server");
     return createProvider(
       networkName,
       { loggingEnabled: true, ...networkConfig },
@@ -41,7 +41,7 @@ function _createHardhatQrvmProvider(
   });
 }
 
-function logHardhatQrvmAccounts(networkConfig: HardhatQrvmNetworkConfig) {
+function logKorythosQrvmAccounts(networkConfig: KorythosQrvmNetworkConfig) {
   if (networkConfig.accounts === undefined) {
     return;
   }
@@ -74,17 +74,17 @@ export default function () {
       types.int
     )
     .setAction(
-      async ({ hostname, port }, { network, hardhatArguments, config }) => {
+      async ({ hostname, port }, { network, korythosArguments, config }) => {
         if (
-          network.name !== HARDHAT_QRVM_NETWORK_NAME &&
-          // We normally set the default network as hardhatArguments.network,
+          network.name !== KORYTHOS_QRVM_NETWORK_NAME &&
+          // We normally set the default network as korythosArguments.network,
           // so this check isn't enough, and we add the next one. This has the
           // effect of `--network <defaultNetwork>` being a false negative, but
           // not a big deal.
-          hardhatArguments.network !== undefined &&
-          hardhatArguments.network !== config.defaultNetwork
+          korythosArguments.network !== undefined &&
+          korythosArguments.network !== config.defaultNetwork
         ) {
-          throw new HardhatError(
+          throw new KorythosError(
             ERRORS.BUILTIN_TASKS.JSONRPC_UNSUPPORTED_NETWORK
           );
         }
@@ -93,7 +93,7 @@ export default function () {
           const serverConfig: JsonRpcServerConfig = {
             hostname,
             port,
-            provider: _createHardhatQrvmProvider(config),
+            provider: _createKorythosQrvmProvider(config),
           };
 
           const server = new JsonRpcServer(serverConfig);
@@ -109,9 +109,9 @@ export default function () {
           console.log();
 
           const networkConfig = config.networks[
-            HARDHAT_QRVM_NETWORK_NAME
-          ] as HardhatQrvmNetworkConfig;
-          logHardhatQrvmAccounts(networkConfig);
+            KORYTHOS_QRVM_NETWORK_NAME
+          ] as KorythosQrvmNetworkConfig;
+          logKorythosQrvmAccounts(networkConfig);
 
           // Graceful shutdown: close the HTTP/WS servers and exit cleanly.
           const shutdown = () => {
@@ -125,11 +125,11 @@ export default function () {
 
           await server.waitUntilClosed();
         } catch (error) {
-          if (HardhatError.isHardhatError(error)) {
+          if (KorythosError.isKorythosError(error)) {
             throw error;
           }
 
-          throw new HardhatError(
+          throw new KorythosError(
             ERRORS.BUILTIN_TASKS.JSONRPC_SERVER_ERROR,
             {
               error: error.message,

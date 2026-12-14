@@ -1,16 +1,16 @@
 # Compiling contracts
 
-QRL Hardhat compiles Hyperion contracts with the built-in `compile` task. Source
+QRL Korythos compiles Hyperion contracts with the built-in `compile` task. Source
 files use the `.hyp` extension and are read from `config.paths.sources`, which
 defaults to `./contracts`.
 
 Run compilation with:
 
 ~~~sh
-npx hardhat compile
+npx korythos compile
 ~~~
 
-If the sources and compiler configuration have not changed, QRL Hardhat reuses
+If the sources and compiler configuration have not changed, QRL Korythos reuses
 the cache:
 
 ~~~text
@@ -20,14 +20,14 @@ All contracts have already been compiled, skipping compilation.
 Force recompilation with:
 
 ~~~sh
-npx hardhat compile --force
+npx korythos compile --force
 ~~~
 
 or clear generated files first:
 
 ~~~sh
-npx hardhat clean
-npx hardhat compile
+npx korythos clean
+npx korythos compile
 ~~~
 
 ## Source files
@@ -39,7 +39,7 @@ contracts/**/*.hyp
 ~~~
 
 if `paths.sources` is the default `./contracts`. You can customize the source
-root in `hardhat.config.js`:
+root in `korythos.config.js`:
 
 ~~~js
 module.exports = {
@@ -129,7 +129,7 @@ Downloaded compiler selection uses `list.json` at the repository root:
 The upstream-compatible `keccak256` field is preferred. Repositories may
 alternatively provide `sha256`, or a `checksum` plus a `checksumAlgorithm`
 of `sha256` or `keccak256`. Each build must contain exactly one checksum.
-QRL Hardhat verifies the compiler before every use, deletes a corrupt cached
+QRL Korythos verifies the compiler before every use, deletes a corrupt cached
 file, and downloads it again. A newly downloaded file with an invalid checksum
 is removed and never executed. Build paths must remain below the repository
 URL.
@@ -141,17 +141,17 @@ cache/hyperion-compilers/
 ~~~
 
 A valid cached manifest is reused without a network request when it contains the
-requested version. QRL Hardhat refreshes the manifest only when the cache is
+requested version. QRL Korythos refreshes the manifest only when the cache is
 missing, invalid, or does not contain that version. This also allows a cached
 manifest and compiler to be used while the repository is unavailable.
-`hardhat clean` removes this project-local compiler cache along with other
+`korythos clean` removes this project-local compiler cache along with other
 generated cache data.
 
 A repository can be tested locally without additional infrastructure:
 
 ~~~sh
 python3 -m http.server 8080 --directory ./compiler-repository
-HYPERION_COMPILER_REPOSITORY_URL=http://127.0.0.1:8080/ npx hardhat compile
+HYPERION_COMPILER_REPOSITORY_URL=http://127.0.0.1:8080/ npx korythos compile
 ~~~
 
 `optimizer.enabled` and `optimizer.runs` are passed into the Hyperion standard
@@ -159,14 +159,14 @@ JSON input.
 
 ## Compiler input and output
 
-QRL Hardhat builds a Hyperion standard JSON input with:
+QRL Korythos builds a Hyperion standard JSON input with:
 
 - `language: "Hyperion"`,
 - all `.hyp` source contents,
 - `settings.optimizer` from `config.hyperion.optimizer`.
 
-The compiler output is converted into Hardhat artifacts. During compilation,
-QRL Hardhat also writes the compiler input and output JSON files into the cache
+The compiler output is converted into Korythos artifacts. During compilation,
+QRL Korythos also writes the compiler input and output JSON files into the cache
 directory:
 
 ~~~text
@@ -193,7 +193,7 @@ Each artifact contains:
 - `linkReferences`,
 - `deployedLinkReferences`.
 
-QRL Hardhat writes each contract artifact using its contract name:
+QRL Korythos writes each contract artifact using its contract name:
 
 ~~~text
 artifacts/ContractName.json
@@ -201,7 +201,7 @@ artifacts/ContractName.json
 
 ## Cache invalidation
 
-Compilation is skipped only when all relevant cache checks pass. QRL Hardhat
+Compilation is skipped only when all relevant cache checks pass. QRL Korythos
 recompiles when:
 
 - `compile --force` is used,
@@ -213,9 +213,9 @@ recompiles when:
   detected version differs from the one that produced the cache,
 - a downloaded compiler's version, long version, checksum, checksum algorithm,
   or repository URL differs from the cached identity,
-- the QRL Hardhat package version differs from the cached version.
+- the QRL Korythos package version differs from the cached version.
 
-Use `npx hardhat clean` when you want to remove cache and artifacts explicitly.
+Use `npx korythos clean` when you want to remove cache and artifacts explicitly.
 
 ## No Hyperion sources
 
@@ -235,7 +235,7 @@ use a non-`.hyp` extension.
 Set `hyperion.compilerPath` or `HYPERION_HYPC_PATH` to a valid `hypc` binary:
 
 ~~~sh
-HYPERION_HYPC_PATH=/path/to/hypc npx hardhat compile
+HYPERION_HYPC_PATH=/path/to/hypc npx korythos compile
 ~~~
 
 ### Compiler download fails
@@ -249,8 +249,8 @@ verified project cache or configure `compilerPath`/`HYPERION_HYPC_PATH`.
 Run:
 
 ~~~sh
-npx hardhat clean
-npx hardhat compile
+npx korythos clean
+npx korythos compile
 ~~~
 
 This removes cache and artifacts before compiling again.
@@ -261,6 +261,6 @@ Make sure the contract was compiled and that the name matches its artifact.
 
 ### Solidity or EVM compiler options
 
-QRL Hardhat does not use `solc`, `evmVersion`, Solidity hardfork settings, or
+QRL Korythos does not use `solc`, `evmVersion`, Solidity hardfork settings, or
 multi-version Solidity compiler configuration. Use Hyperion `.hyp` contracts and
 the `hyperion` config field instead.

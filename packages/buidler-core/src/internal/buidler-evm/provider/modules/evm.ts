@@ -1,17 +1,17 @@
 import { InvalidArgumentsError, MethodNotFoundError } from "../errors";
 import { rpcAddress, validateParams } from "../input";
-import { HardhatNode, MineBlockOptions } from "../node";
+import { KorythosNode, MineBlockOptions } from "../node";
 import { bufferToRpcData, numberToRpcQuantity } from "../output";
 
 export interface EvmModuleConfig {
   addressFromBytes: (value: Uint8Array) => any;
 }
 
-// tslint:disable only-hardhat-error
+// tslint:disable only-korythos-error
 
 export class EvmModule {
   constructor(
-    private readonly _node: HardhatNode,
+    private readonly _node: KorythosNode,
     private readonly _config: EvmModuleConfig
   ) {}
 

@@ -1,8 +1,8 @@
-import { HardhatParamDefinitions } from "../../../types";
+import { KorythosParamDefinitions } from "../../../types";
 
 import * as types from "./argumentTypes";
 
-export const HARDHAT_PARAM_DEFINITIONS: HardhatParamDefinitions = {
+export const KORYTHOS_PARAM_DEFINITIONS: KorythosParamDefinitions = {
   network: {
     name: "network",
     defaultValue: undefined,
@@ -24,7 +24,7 @@ export const HARDHAT_PARAM_DEFINITIONS: HardhatParamDefinitions = {
   version: {
     name: "version",
     defaultValue: false,
-    description: "Shows Hardhat's version.",
+    description: "Shows Korythos's version.",
     type: types.boolean,
     isFlag: true,
     isOptional: true,
@@ -51,7 +51,7 @@ export const HARDHAT_PARAM_DEFINITIONS: HardhatParamDefinitions = {
   config: {
     name: "config",
     defaultValue: undefined,
-    description: "A Hardhat config file.",
+    description: "A Korythos config file.",
     type: types.inputFile,
     isFlag: false,
     isOptional: true,
@@ -60,7 +60,7 @@ export const HARDHAT_PARAM_DEFINITIONS: HardhatParamDefinitions = {
   verbose: {
     name: "verbose",
     defaultValue: false,
-    description: "Enables Hardhat verbose logging",
+    description: "Enables Korythos verbose logging",
     type: types.boolean,
     isFlag: true,
     isOptional: true,
@@ -69,7 +69,7 @@ export const HARDHAT_PARAM_DEFINITIONS: HardhatParamDefinitions = {
   maxMemory: {
     name: "maxMemory",
     defaultValue: undefined,
-    description: "The maximum amount of memory that Hardhat can use.",
+    description: "The maximum amount of memory that Korythos can use.",
     type: types.int,
     isOptional: true,
     isFlag: false,

@@ -5,12 +5,12 @@
 
 import { assert } from "chai";
 
-import { HardhatContext } from "../../../../src/internal/context";
+import { KorythosContext } from "../../../../src/internal/context";
 import { loadConfigAndTasks } from "../../../../src/internal/core/config/config-loading";
 import { ERRORS } from "../../../../src/internal/core/errors-list";
-import { resetHardhatContext } from "../../../../src/internal/reset";
+import { resetKorythosContext } from "../../../../src/internal/reset";
 import { useEnvironment } from "../../../helpers/environment";
-import { expectHardhatError } from "../../../helpers/errors";
+import { expectKorythosError } from "../../../helpers/errors";
 import { useFixtureProject } from "../../../helpers/project";
 
 describe("Config extensions", function () {
@@ -33,15 +33,15 @@ describe("Config extensions", function () {
     useFixtureProject("invalid-config-extension");
 
     beforeEach(function () {
-      HardhatContext.createHardhatContext();
+      KorythosContext.createKorythosContext();
     });
 
     afterEach(function () {
-      resetHardhatContext();
+      resetKorythosContext();
     });
 
     it("Should throw the right error when trying to modify the user config", function () {
-      expectHardhatError(
+      expectKorythosError(
         () => loadConfigAndTasks(),
         ERRORS.GENERAL.USER_CONFIG_MODIFIED
       );

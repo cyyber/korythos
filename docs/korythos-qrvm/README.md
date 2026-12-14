@@ -1,25 +1,25 @@
-# hardhatqrvm network
+# korythosqrvm network
 
-`hardhatqrvm` is the in-process QRL VM network used by QRL Hardhat for fast local
+`korythosqrvm` is the in-process QRL VM network used by QRL Korythos for fast local
 tests, scripts, and contract development. It is the QRL replacement for the old
 Ethereum in-memory network docs; it does not emulate `eth_*` JSON-RPC or the old
 Buidler EVM.
 
-Use `hardhatqrvm` when you want local execution without starting a go-qrl node. Use
+Use `korythosqrvm` when you want local execution without starting a go-qrl node. Use
 an HTTP go-qrl network when you need to test node-managed accounts, private
 network behavior, external RPC infrastructure, or raw transaction submission.
 
 ## Requirements
 
 Installed `@theqrl/korythos` packages ship the QRL VM runtime bundled inside
-the artifact, so `hardhatqrvm` works out of the box — no extra repositories or
+the artifact, so `korythosqrvm` works out of the box — no extra repositories or
 environment variables:
 
 ~~~sh
-npx hardhat test --network hardhatqrvm
+npx korythos test --network korythosqrvm
 ~~~
 
-For qrljs or Hardhat development you can override the bundled runtime with a
+For qrljs or Korythos development you can override the bundled runtime with a
 locally built `qrljs-monorepo` checkout:
 
 ~~~sh
@@ -27,26 +27,26 @@ cd /path/to/qrljs-monorepo
 npm install
 npm run build
 
-cd /path/to/qrl-hardhat-project
+cd /path/to/qrl-korythos-project
 export QRLJS_MONOREPO_PATH=/path/to/qrljs-monorepo
-npx hardhat test --network hardhatqrvm
+npx korythos test --network korythosqrvm
 ~~~
 
 A set override is authoritative: when the checkout is missing or unbuilt the
 error surfaces instead of silently falling back to the bundle. The path can
-also be set in `hardhat.config.js` with `networks.hardhatqrvm.qrlJsMonorepoPath`.
+also be set in `korythos.config.js` with `networks.korythosqrvm.qrlJsMonorepoPath`.
 
 ## Configuration
 
-A typical `hardhatqrvm` config looks like this:
+A typical `korythosqrvm` config looks like this:
 
 ~~~js
 const localAccountAddress = "Q" + "01".repeat(64);
 
 module.exports = {
-  defaultNetwork: "hardhatqrvm",
+  defaultNetwork: "korythosqrvm",
   networks: {
-    hardhatqrvm: {
+    korythosqrvm: {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
@@ -67,12 +67,12 @@ module.exports = {
 };
 ~~~
 
-The in-process provider is selected by the reserved network name `hardhatqrvm`.
+The in-process provider is selected by the reserved network name `korythosqrvm`.
 
 `chainId` defaults to `1`.
 
 `qrlJsMonorepoPath` optionally points at a built `qrljs-monorepo` checkout to
-override the bundled runtime (a development feature). If omitted, Hardhat
+override the bundled runtime (a development feature). If omitted, Korythos
 reads `QRLJS_MONOREPO_PATH`; when neither is set, the runtime bundled with
 the package is used.
 
@@ -93,18 +93,18 @@ returns `0x0` for `qrl_gasPrice`.
 
 To expose the local network to external clients (frontends, wallets, other
 processes), run it as a standalone endpoint with
-[`hardhat node`](../guides/node.md).
+[`korythos node`](../guides/node.md).
 
 Run tests against the in-process network:
 
 ~~~sh
-npx hardhat test --network hardhatqrvm
+npx korythos test --network korythosqrvm
 ~~~
 
 Run a script:
 
 ~~~sh
-npx hardhat run scripts/deploy.js --network hardhatqrvm
+npx korythos run scripts/deploy.js --network korythosqrvm
 ~~~
 
 Inside tests and scripts, use the same runtime APIs as with HTTP networks:
@@ -123,12 +123,12 @@ const sample = await Sample.deploy();
 console.log(sample.address);
 ~~~
 
-`deploy()` returns a ready-to-use contract wrapper. On `hardhatqrvm`, the sender
+`deploy()` returns a ready-to-use contract wrapper. On `korythosqrvm`, the sender
 defaults to the network's `from` config field.
 
 ## Contract console logging
 
-`hardhatqrvm` can print debug logs emitted from Hyperion contracts through
+`korythosqrvm` can print debug logs emitted from Hyperion contracts through
 `@theqrl/korythos/console.hyp`:
 
 ~~~solidity
@@ -141,8 +141,8 @@ contract Sample {
 }
 ~~~
 
-Logs are enabled by default on `hardhatqrvm`. Disable them with
-`networks.hardhatqrvm.consoleLog: false`. HTTP go-qrl networks accept the same
+Logs are enabled by default on `korythosqrvm`. Disable them with
+`networks.korythosqrvm.consoleLog: false`. HTTP go-qrl networks accept the same
 config field for shared config compatibility, but they do not print contract
 console logs.
 
@@ -151,8 +151,8 @@ signatures, formatting, and limitations.
 
 ## Supported local RPC behavior
 
-`hardhatqrvm` supports the QRL JSON-RPC methods implemented by the underlying local
-VM provider. Hardhat handles these methods directly:
+`korythosqrvm` supports the QRL JSON-RPC methods implemented by the underlying local
+VM provider. Korythos handles these methods directly:
 
 - `qrl_chainId`
 - `qrl_accounts`
@@ -166,10 +166,10 @@ VM provider. Hardhat handles these methods directly:
 - `qrl_getFilterChanges`, `qrl_getFilterLogs`, `qrl_uninstallFilter`
   (polling filters expire after five minutes of inactivity, as in go-qrl)
 - `qrl_subscribe`, `qrl_unsubscribe` (push notifications; served to
-  WebSocket clients by `hardhat node`)
+  WebSocket clients by `korythos node`)
 
 The provider mirrors the go-qrl node's compatibility surface, so tooling that
-probes the connection on startup works against `hardhatqrvm` too:
+probes the connection on startup works against `korythosqrvm` too:
 
 - `net_version`, `net_listening`, `net_peerCount`
 - `web3_clientVersion`, `web3_sha3` (keccak-256, like go-qrl)
@@ -201,7 +201,7 @@ await network.provider.send("qrl_revert", [snapshot]);
 
 ## Time manipulation
 
-Block timestamps on `hardhatqrvm` are deterministic: the genesis block starts at
+Block timestamps on `korythosqrvm` are deterministic: the genesis block starts at
 `0` (or at the configured `initialDate`) and every mined block gets
 `parent + 1` second. Time-dependent contracts (vesting, timelocks, deadlines)
 are tested with the time helpers:
@@ -224,13 +224,13 @@ To start the chain clock at a real date, set `initialDate` (ISO 8601) on the
 network config:
 
 ~~~js
-hardhatqrvm: {
+korythosqrvm: {
   qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
   initialDate: "2026-01-01T00:00:00Z",
 },
 ~~~
 
-Note that unlike the original Hardhat, `qrl_increaseTime` is not coupled to
+Note that unlike the original Korythos, `qrl_increaseTime` is not coupled to
 the wall clock: the shift is applied to the next mined block on top of the
 deterministic `parent + 1` sequence, which keeps test runs reproducible.
 `qrl_snapshot`/`qrl_revert` also restore pending time state.
@@ -244,8 +244,8 @@ are pending.
 
 ## Transaction failures
 
-By default `hardhatqrvm` throws when a transaction or call reverts, matching the
-original Hardhat in-memory network:
+By default `korythosqrvm` throws when a transaction or call reverts, matching the
+original Korythos in-memory network:
 
 - `qrl_call` throws a provider error with the raw revert payload in
   `error.data`.
@@ -267,7 +267,7 @@ original Hardhat in-memory network:
 Both behaviors can be disabled per network:
 
 ~~~js
-hardhatqrvm: {
+korythosqrvm: {
   qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
   throwOnTransactionFailures: false,
   throwOnCallFailures: false,
@@ -279,24 +279,24 @@ status-`0x0` transaction and `qrl_call` returns the raw revert data.
 
 ## Differences from HTTP go-qrl networks
 
-`hardhatqrvm` does not connect to a go-qrl node and does not use node-managed
-accounts. Accounts are configured in `hardhat.config.js`.
+`korythosqrvm` does not connect to a go-qrl node and does not use node-managed
+accounts. Accounts are configured in `korythos.config.js`.
 
 HTTP networks can use locally signed QRL extended seeds or `accounts: "remote"`.
-`hardhatqrvm` uses configured local account objects instead. A local account can
+`korythosqrvm` uses configured local account objects instead. A local account can
 optionally include a seed to enable `qrl_sign`; the seed must derive the
 configured address.
 
-`hardhatqrvm` rejects `eth_*` RPC methods. Use `qrl_*` methods only.
+`korythosqrvm` rejects `eth_*` RPC methods. Use `qrl_*` methods only.
 
-`hardhatqrvm` accepts signed QRL transactions through `qrl_sendRawTransaction`.
+`korythosqrvm` accepts signed QRL transactions through `qrl_sendRawTransaction`.
 It verifies the ML-DSA signature and public key, then validates the local chain
 id and current account nonce before execution.
 
 Chain id validation is applied to HTTP networks with configured `chainId`.
-`hardhatqrvm` exposes its configured chain id directly from the in-process provider.
+`korythosqrvm` exposes its configured chain id directly from the in-process provider.
 
-go-qrl takes the `prevRandao` of a block from the beacon chain. `hardhatqrvm`
+go-qrl takes the `prevRandao` of a block from the beacon chain. `korythosqrvm`
 has none, so every block derives its own from the block before it:
 `block.prevrandao` differs from block to block, and is the same in every run.
 
@@ -304,24 +304,24 @@ has none, so every block derives its own from the block before it:
 
 ## Common errors
 
-If the QRL runtime cannot be loaded, Hardhat throws `BDLR123`. With installed
+If the QRL runtime cannot be loaded, Korythos throws `BDLR123`. With installed
 packages this normally means the development override (`QRLJS_MONOREPO_PATH`
 / `qrlJsMonorepoPath`) points at a missing or unbuilt checkout — a set
 override never falls back to the bundled runtime. Unset the override or build
 the checkout it points to (see Requirements above).
 
-If a config includes `url` under a `hardhatqrvm` network, config validation fails.
-`hardhatqrvm` is not an HTTP network.
+If a config includes `url` under a `korythosqrvm` network, config validation fails.
+`korythosqrvm` is not an HTTP network.
 
 If a local account address is malformed, config validation fails. Use native QRL
 addresses, not Ethereum-style `0x` addresses.
 
 If deployment fails because the sender is not managed, set `from` to one of the
-addresses in `networks.hardhatqrvm.accounts` or pass `{ from }` explicitly.
+addresses in `networks.korythosqrvm.accounts` or pass `{ from }` explicitly.
 
 ## When to use HTTP instead
 
-Use an HTTP go-qrl network instead of `hardhatqrvm` when you need to validate:
+Use an HTTP go-qrl network instead of `korythosqrvm` when you need to validate:
 
 - private-network ports and connectivity,
 - node-managed accounts,

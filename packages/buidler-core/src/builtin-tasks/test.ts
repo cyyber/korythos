@@ -1,7 +1,7 @@
 import chalk from "chalk";
 import path from "path";
 
-import { HARDHAT_QRVM_NETWORK_NAME } from "../internal/constants";
+import { KORYTHOS_QRVM_NETWORK_NAME } from "../internal/constants";
 import { internalTask, task } from "../internal/core/config/config-env";
 import { isTypescriptSupported } from "../internal/core/typescript-support";
 import { glob } from "../internal/util/glob";
@@ -84,7 +84,7 @@ export default function () {
         await run(TASK_TEST_SETUP_TEST_ENVIRONMENT);
         await run(TASK_TEST_RUN_MOCHA_TESTS, { testFiles: files });
 
-        if (network.name !== HARDHAT_QRVM_NETWORK_NAME) {
+        if (network.name !== KORYTHOS_QRVM_NETWORK_NAME) {
           return;
         }
 
@@ -101,7 +101,7 @@ export default function () {
             `Failed to generate ${failures} ${pluralize(
               failures,
               "stack trace"
-            )}. Run Hardhat with --verbose to learn more.`
+            )}. Run Korythos with --verbose to learn more.`
           )
         );
       }

@@ -8,7 +8,7 @@ import {
   qrlAddressFromSeed,
   qrlAddressToBytes,
 } from "../../qrl/address";
-import { HardhatError } from "../errors";
+import { KorythosError } from "../errors";
 import { ERRORS } from "../errors-list";
 
 import { createChainIdGetter } from "./provider-utils";
@@ -61,7 +61,7 @@ export function createLocalAccountsProvider(
         validateTransactionAddress(address);
 
         if (data === undefined) {
-          throw new HardhatError(ERRORS.NETWORK.QRLSIGN_MISSING_DATA_PARAM);
+          throw new KorythosError(ERRORS.NETWORK.QRLSIGN_MISSING_DATA_PARAM);
         }
 
         validateHexData(data);
@@ -69,7 +69,7 @@ export function createLocalAccountsProvider(
         const seed = getSeed(address);
 
         if (seed === undefined) {
-          throw new HardhatError(ERRORS.NETWORK.NOT_LOCAL_ACCOUNT, {
+          throw new KorythosError(ERRORS.NETWORK.NOT_LOCAL_ACCOUNT, {
             account: address,
           });
         }
@@ -82,21 +82,21 @@ export function createLocalAccountsProvider(
       const tx: JsonRpcTransactionData = params[0];
 
       if (tx.gas === undefined && tx.gasLimit === undefined) {
-        throw new HardhatError(
+        throw new KorythosError(
           ERRORS.NETWORK.MISSING_TX_PARAM_TO_SIGN_LOCALLY,
           { param: "gas" }
         );
       }
 
       if (tx.maxFeePerGas === undefined && tx.gasPrice === undefined) {
-        throw new HardhatError(
+        throw new KorythosError(
           ERRORS.NETWORK.MISSING_TX_PARAM_TO_SIGN_LOCALLY,
           { param: "maxFeePerGas" }
         );
       }
 
       if (tx.maxPriorityFeePerGas === undefined && tx.gasPrice === undefined) {
-        throw new HardhatError(
+        throw new KorythosError(
           ERRORS.NETWORK.MISSING_TX_PARAM_TO_SIGN_LOCALLY,
           { param: "maxPriorityFeePerGas" }
         );
@@ -106,7 +106,7 @@ export function createLocalAccountsProvider(
       validateTransactionAddress(tx.to);
 
       if (tx.from === undefined) {
-        throw new HardhatError(
+        throw new KorythosError(
           ERRORS.NETWORK.MISSING_TX_PARAM_TO_SIGN_LOCALLY,
           { param: "from" }
         );
@@ -122,7 +122,7 @@ export function createLocalAccountsProvider(
       const seed = getSeed(tx.from);
 
       if (seed === undefined) {
-        throw new HardhatError(ERRORS.NETWORK.NOT_LOCAL_ACCOUNT, {
+        throw new KorythosError(ERRORS.NETWORK.NOT_LOCAL_ACCOUNT, {
           account: tx.from,
         });
       }
@@ -155,7 +155,7 @@ export function createSenderProvider(provider: IQrlProvider, from?: string) {
         if (senderAccount !== undefined) {
           tx.from = senderAccount;
         } else if (method === "qrl_sendTransaction") {
-          throw new HardhatError(ERRORS.NETWORK.NO_REMOTE_ACCOUNT_AVAILABLE);
+          throw new KorythosError(ERRORS.NETWORK.NO_REMOTE_ACCOUNT_AVAILABLE);
         }
       }
 
@@ -182,19 +182,19 @@ export function createSenderProvider(provider: IQrlProvider, from?: string) {
 
 function validateTransactionAddress(address: string | undefined) {
   if (address !== undefined && !isValidQrlAddress(address)) {
-    throw new HardhatError(ERRORS.NETWORK.INVALID_QRL_ADDRESS, { address });
+    throw new KorythosError(ERRORS.NETWORK.INVALID_QRL_ADDRESS, { address });
   }
 }
 
 function validateHexData(value: string) {
   if (typeof value !== "string" || !HEX_DATA_REGEX.test(value)) {
-    throw new HardhatError(ERRORS.NETWORK.INVALID_HEX_DATA, { value });
+    throw new KorythosError(ERRORS.NETWORK.INVALID_HEX_DATA, { value });
   }
 
   const normalized =
     value.startsWith("0x") || value.startsWith("0X") ? value.slice(2) : value;
   if (normalized.length % 2 !== 0) {
-    throw new HardhatError(ERRORS.NETWORK.INVALID_HEX_DATA, { value });
+    throw new KorythosError(ERRORS.NETWORK.INVALID_HEX_DATA, { value });
   }
 }
 

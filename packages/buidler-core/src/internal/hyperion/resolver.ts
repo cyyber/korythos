@@ -2,7 +2,7 @@ import fsExtra from "fs-extra";
 import path from "path";
 import slash from "slash";
 
-import { HardhatError } from "../core/errors";
+import { KorythosError } from "../core/errors";
 import { ERRORS } from "../core/errors-list";
 
 export interface ResolvedFilesMap {
@@ -59,7 +59,7 @@ export class Resolver {
     pathToResolve: string
   ): Promise<ResolvedFile> {
     if (!(await fsExtra.pathExists(pathToResolve))) {
-      throw new HardhatError(ERRORS.RESOLVER.FILE_NOT_FOUND, {
+      throw new KorythosError(ERRORS.RESOLVER.FILE_NOT_FOUND, {
         file: pathToResolve,
       });
     }
@@ -67,13 +67,13 @@ export class Resolver {
     const absolutePath = await fsExtra.realpath(pathToResolve);
 
     if (!absolutePath.startsWith(this._projectRoot)) {
-      throw new HardhatError(ERRORS.RESOLVER.FILE_OUTSIDE_PROJECT, {
+      throw new KorythosError(ERRORS.RESOLVER.FILE_OUTSIDE_PROJECT, {
         file: pathToResolve,
       });
     }
 
     if (absolutePath.includes("node_modules")) {
-      throw new HardhatError(ERRORS.RESOLVER.LIBRARY_FILE_NOT_LOCAL, {
+      throw new KorythosError(ERRORS.RESOLVER.LIBRARY_FILE_NOT_LOCAL, {
         file: pathToResolve,
       });
     }
@@ -94,7 +94,7 @@ export class Resolver {
         path.join(libraryName, "package.json")
       );
     } catch (error) {
-      throw new HardhatError(
+      throw new KorythosError(
         ERRORS.RESOLVER.LIBRARY_NOT_INSTALLED,
         {
           library: libraryName,
@@ -107,7 +107,7 @@ export class Resolver {
     try {
       absolutePath = this._resolveFromProjectRoot(globalName);
     } catch (error) {
-      throw new HardhatError(
+      throw new KorythosError(
         ERRORS.RESOLVER.LIBRARY_FILE_NOT_FOUND,
         {
           file: globalName,
@@ -123,12 +123,12 @@ export class Resolver {
       // installations of the library. This can lead to very confusing
       // situations, so we only use the closes installation
       if (absolutePath.includes(path.join("node_modules", libraryName))) {
-        throw new HardhatError(ERRORS.RESOLVER.LIBRARY_FILE_NOT_FOUND, {
+        throw new KorythosError(ERRORS.RESOLVER.LIBRARY_FILE_NOT_FOUND, {
           file: globalName,
         });
       }
 
-      throw new HardhatError(ERRORS.RESOLVER.FILE_OUTSIDE_LIB, {
+      throw new KorythosError(ERRORS.RESOLVER.FILE_OUTSIDE_LIB, {
         file: globalName,
         library: libraryName,
       });
@@ -164,7 +164,7 @@ export class Resolver {
         const isIllegal = !globalName.startsWith(`${from.library.name}/`);
 
         if (isIllegal) {
-          throw new HardhatError(ERRORS.RESOLVER.ILLEGAL_IMPORT, {
+          throw new KorythosError(ERRORS.RESOLVER.ILLEGAL_IMPORT, {
             imported,
             from: from.globalName,
           });
@@ -179,7 +179,7 @@ export class Resolver {
         error.number === ERRORS.RESOLVER.FILE_NOT_FOUND.number ||
         error.number === ERRORS.RESOLVER.LIBRARY_FILE_NOT_FOUND.number
       ) {
-        throw new HardhatError(
+        throw new KorythosError(
           ERRORS.RESOLVER.IMPORTED_FILE_NOT_FOUND,
           {
             imported,
@@ -189,7 +189,7 @@ export class Resolver {
         );
       }
 
-      // tslint:disable-next-line only-hardhat-error
+      // tslint:disable-next-line only-korythos-error
       throw error;
     }
   }

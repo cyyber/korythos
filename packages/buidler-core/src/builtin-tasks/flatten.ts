@@ -1,5 +1,5 @@
 import { internalTask, task } from "../internal/core/config/config-env";
-import { HardhatError } from "../internal/core/errors";
+import { KorythosError } from "../internal/core/errors";
 import { ERRORS } from "../internal/core/errors-list";
 import { DependencyGraph } from "../internal/hyperion/dependencyGraph";
 import { getImportDirectives } from "../internal/hyperion/imports";
@@ -39,10 +39,10 @@ function getSortedFiles(dependenciesGraph: DependencyGraph) {
     return sortedNames.map((n) => filesMap[n]);
   } catch (error) {
     if (error.toString().includes("Error: There is a cycle in the graph.")) {
-      throw new HardhatError(ERRORS.BUILTIN_TASKS.FLATTEN_CYCLE, error);
+      throw new KorythosError(ERRORS.BUILTIN_TASKS.FLATTEN_CYCLE, error);
     }
 
-    // tslint:disable-next-line only-hardhat-error
+    // tslint:disable-next-line only-korythos-error
     throw error;
   }
 }
@@ -80,7 +80,7 @@ export default function () {
       }
 
       const packageJson = await getPackageJson();
-      flattened += `// Sources flattened with Hardhat v${packageJson.version}`;
+      flattened += `// Sources flattened with Korythos v${packageJson.version}`;
 
       const sortedFiles = getSortedFiles(graph);
 

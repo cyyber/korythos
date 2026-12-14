@@ -5,12 +5,12 @@ import {
   validateConfig,
 } from "../../../../src/internal/core/config/config-validation";
 import { ERRORS } from "../../../../src/internal/core/errors-list";
-import { expectHardhatError } from "../../../helpers/errors";
+import { expectKorythosError } from "../../../helpers/errors";
 
 describe("Config validation", function () {
   describe("default network config", function () {
     it("Should fail if the wrong type is used", function () {
-      expectHardhatError(
+      expectKorythosError(
         () => validateConfig({ defaultNetwork: 123 }),
         ERRORS.GENERAL.INVALID_CONFIG
       );
@@ -63,37 +63,37 @@ describe("Config validation", function () {
     };
 
     it("Should fail with invalid types", function () {
-      expectHardhatError(
+      expectKorythosError(
         () => validateConfig(invalidHyperionType),
         ERRORS.GENERAL.INVALID_CONFIG
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => validateConfig(invalidVersionType),
         ERRORS.GENERAL.INVALID_CONFIG
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => validateConfig(invalidOptimizerType),
         ERRORS.GENERAL.INVALID_CONFIG
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => validateConfig(invalidCompilerPathType),
         ERRORS.GENERAL.INVALID_CONFIG
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => validateConfig(invalidCompilerRepositoryUrlType),
         ERRORS.GENERAL.INVALID_CONFIG
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => validateConfig(invalidOptimizerEnabledType),
         ERRORS.GENERAL.INVALID_CONFIG
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => validateConfig(invalidOptimizerRunsType),
         ERRORS.GENERAL.INVALID_CONFIG
       );
@@ -176,32 +176,32 @@ describe("Config validation", function () {
     };
 
     it("Should fail with invalid types", function () {
-      expectHardhatError(
+      expectKorythosError(
         () => validateConfig(invalidPathsType),
         ERRORS.GENERAL.INVALID_CONFIG
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => validateConfig(invalidCacheType),
         ERRORS.GENERAL.INVALID_CONFIG
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => validateConfig(invalidArtifactsType),
         ERRORS.GENERAL.INVALID_CONFIG
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => validateConfig(invalidRootType),
         ERRORS.GENERAL.INVALID_CONFIG
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => validateConfig(invalidSourcesType),
         ERRORS.GENERAL.INVALID_CONFIG
       );
 
-      expectHardhatError(
+      expectKorythosError(
         () => validateConfig(invalidTestsType),
         ERRORS.GENERAL.INVALID_CONFIG
       );
@@ -250,12 +250,12 @@ describe("Config validation", function () {
     describe("Invalid types", function () {
       describe("Networks object", function () {
         it("Should fail with invalid types", function () {
-          expectHardhatError(
+          expectKorythosError(
             () => validateConfig({ networks: 123 }),
             ERRORS.GENERAL.INVALID_CONFIG
           );
 
-          expectHardhatError(
+          expectKorythosError(
             () =>
               validateConfig({
                 networks: {
@@ -267,13 +267,13 @@ describe("Config validation", function () {
         });
       });
 
-      describe("Hardhat QRVM network config", function () {
+      describe("Korythos QRVM network config", function () {
         const localAddress = `Q${"01".repeat(64)}`;
 
-        it("Should accept a valid `hardhatqrvm` network", function () {
+        it("Should accept a valid `korythosqrvm` network", function () {
           const errors = getValidationErrors({
             networks: {
-              hardhatqrvm: {
+              korythosqrvm: {
                 chainId: 1,
                 from: localAddress,
                 accounts: [
@@ -306,31 +306,31 @@ describe("Config validation", function () {
 
           assert.include(
             errors.join("\n"),
-            "HardhatConfig.networks.localAlias.url"
+            "KorythosConfig.networks.localAlias.url"
           );
         });
 
-        it("Should reject url on `hardhatqrvm` networks", function () {
-          expectHardhatError(
+        it("Should reject url on `korythosqrvm` networks", function () {
+          expectKorythosError(
             () =>
               validateConfig({
                 networks: {
-                  hardhatqrvm: {
+                  korythosqrvm: {
                     url: "http://localhost",
                   },
                 },
               }),
             ERRORS.GENERAL.INVALID_CONFIG,
-            "HardhatConfig.networks.hardhatqrvm.url"
+            "KorythosConfig.networks.korythosqrvm.url"
           );
         });
 
         it("Should reject invalid local account addresses", function () {
-          expectHardhatError(
+          expectKorythosError(
             () =>
               validateConfig({
                 networks: {
-                  hardhatqrvm: {
+                  korythosqrvm: {
                     accounts: [{ address: `Q${"01".repeat(20)}` }],
                   },
                 },
@@ -347,11 +347,11 @@ describe("Config validation", function () {
             `0x010000${"01".repeat(47)}zz`,
             123,
           ]) {
-            expectHardhatError(
+            expectKorythosError(
               () =>
                 validateConfig({
                   networks: {
-                    hardhatqrvm: {
+                    korythosqrvm: {
                       accounts: [{ address: localAddress, seed }],
                     },
                   },
@@ -367,17 +367,17 @@ describe("Config validation", function () {
             "remote",
             { type: "custom", accounts: [localAddress] },
           ]) {
-            expectHardhatError(
+            expectKorythosError(
               () =>
                 validateConfig({
                   networks: {
-                    hardhatqrvm: {
+                    korythosqrvm: {
                       accounts,
                     },
                   },
                 }),
               ERRORS.GENERAL.INVALID_CONFIG,
-              "Hardhat QRVM account array"
+              "Korythos QRVM account array"
             );
           }
         });
@@ -386,14 +386,14 @@ describe("Config validation", function () {
       describe("HTTP network config", function () {
         describe("Url field", function () {
           it("Should fail if no url is set for custom networks", function () {
-            expectHardhatError(
+            expectKorythosError(
               () => validateConfig({ networks: { custom: {} } }),
               ERRORS.GENERAL.INVALID_CONFIG
             );
           });
 
           it("Should fail if no url is set for localhost network", function () {
-            expectHardhatError(
+            expectKorythosError(
               () => validateConfig({ networks: { localhost: {} } }),
               ERRORS.GENERAL.INVALID_CONFIG
             );
@@ -428,7 +428,7 @@ describe("Config validation", function () {
           });
 
           it("Should reject other types", function () {
-            expectHardhatError(
+            expectKorythosError(
               () =>
                 validateConfig({
                   networks: {
@@ -441,7 +441,7 @@ describe("Config validation", function () {
               ERRORS.GENERAL.INVALID_CONFIG
             );
 
-            expectHardhatError(
+            expectKorythosError(
               () =>
                 validateConfig({
                   networks: {
@@ -456,7 +456,7 @@ describe("Config validation", function () {
           });
 
           it("Should reject non-string values", function () {
-            expectHardhatError(
+            expectKorythosError(
               () =>
                 validateConfig({
                   networks: {
@@ -472,7 +472,7 @@ describe("Config validation", function () {
               ERRORS.GENERAL.INVALID_CONFIG
             );
 
-            expectHardhatError(
+            expectKorythosError(
               () =>
                 validateConfig({
                   networks: {
@@ -492,7 +492,7 @@ describe("Config validation", function () {
 
         describe("Accounts field", function () {
           it("Shouldn't work with invalid types", function () {
-            expectHardhatError(
+            expectKorythosError(
               () =>
                 validateConfig({
                   networks: {
@@ -505,7 +505,7 @@ describe("Config validation", function () {
               ERRORS.GENERAL.INVALID_CONFIG
             );
 
-            expectHardhatError(
+            expectKorythosError(
               () =>
                 validateConfig({
                   networks: {
@@ -518,7 +518,7 @@ describe("Config validation", function () {
               ERRORS.GENERAL.INVALID_CONFIG
             );
 
-            expectHardhatError(
+            expectKorythosError(
               () =>
                 validateConfig({
                   networks: {
@@ -534,7 +534,7 @@ describe("Config validation", function () {
 
           describe("Legacy HD account config", function () {
             it("Should reject legacy mnemonic account config", function () {
-              expectHardhatError(
+              expectKorythosError(
                 () =>
                   validateConfig({
                     networks: {
@@ -556,7 +556,7 @@ describe("Config validation", function () {
 
           describe("OtherAccountsConfig", function () {
             it("Should fail with invalid types", function () {
-              expectHardhatError(
+              expectKorythosError(
                 () =>
                   validateConfig({
                     networks: {
@@ -575,7 +575,7 @@ describe("Config validation", function () {
 
           describe("List of QRL extended seeds", function () {
             it("Shouldn't work with invalid types", function () {
-              expectHardhatError(
+              expectKorythosError(
                 () =>
                   validateConfig({
                     networks: {
@@ -595,7 +595,7 @@ describe("Config validation", function () {
                 "0100002fa45cae7e96414b644715d0e29de4ca12864fe7d52f3260545ad7c280bd7ceee79627d99d3bf9a1bbb2bcd73d5be401",
                 "0x0100002fa45cae7e96414b644715d0e29de4ca12864fe7d52f3260545ad7c280bd7ceee79627d99d3bf9a1bbb2bcd73d5be40z",
               ]) {
-                expectHardhatError(
+                expectKorythosError(
                   () =>
                     validateConfig({
                       networks: {
@@ -627,7 +627,7 @@ describe("Config validation", function () {
             });
 
             it("Shouldn't work with other strings", function () {
-              expectHardhatError(
+              expectKorythosError(
                 () =>
                   validateConfig({
                     networks: {
@@ -645,7 +645,7 @@ describe("Config validation", function () {
 
         describe("Other fields", function () {
           it("Shouldn't accept invalid types", function () {
-            expectHardhatError(
+            expectKorythosError(
               () =>
                 validateConfig({
                   networks: {
@@ -658,7 +658,7 @@ describe("Config validation", function () {
               ERRORS.GENERAL.INVALID_CONFIG
             );
 
-            expectHardhatError(
+            expectKorythosError(
               () =>
                 validateConfig({
                   networks: {
@@ -671,7 +671,7 @@ describe("Config validation", function () {
               ERRORS.GENERAL.INVALID_CONFIG
             );
 
-            expectHardhatError(
+            expectKorythosError(
               () =>
                 validateConfig({
                   networks: {
@@ -684,7 +684,7 @@ describe("Config validation", function () {
               ERRORS.GENERAL.INVALID_CONFIG
             );
 
-            expectHardhatError(
+            expectKorythosError(
               () =>
                 validateConfig({
                   networks: {
@@ -697,7 +697,7 @@ describe("Config validation", function () {
               ERRORS.GENERAL.INVALID_CONFIG
             );
 
-            expectHardhatError(
+            expectKorythosError(
               () =>
                 validateConfig({
                   networks: {
@@ -710,7 +710,7 @@ describe("Config validation", function () {
               ERRORS.GENERAL.INVALID_CONFIG
             );
 
-            expectHardhatError(
+            expectKorythosError(
               () =>
                 validateConfig({
                   networks: {
@@ -724,7 +724,7 @@ describe("Config validation", function () {
           });
 
           it("Shouldn't accept invalid QRL sender addresses", function () {
-            expectHardhatError(
+            expectKorythosError(
               () =>
                 validateConfig({
                   networks: {

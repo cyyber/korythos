@@ -2,7 +2,7 @@ import chalk from "chalk";
 import fsExtra from "fs-extra";
 import path from "path";
 
-import { HARDHAT_NAME } from "../constants";
+import { KORYTHOS_NAME } from "../constants";
 import { ExecutionMode, getExecutionMode } from "../core/execution-mode";
 import { getRecommendedGitIgnore } from "../core/project-structure";
 import { getPackageJson, getPackageRoot } from "../util/packageInfo";
@@ -10,7 +10,8 @@ import { getPackageJson, getPackageRoot } from "../util/packageInfo";
 import { emoji } from "./emoji";
 
 const CREATE_SAMPLE_PROJECT_ACTION = "Create a sample project";
-const CREATE_EMPTY_HARDHAT_CONFIG_ACTION = "Create an empty hardhat.config.js";
+const CREATE_EMPTY_KORYTHOS_CONFIG_ACTION =
+  "Create an empty korythos.config.js";
 const QUIT_ACTION = "Quit";
 
 async function removeProjectDirIfPresent(projectRoot: string, dirName: string) {
@@ -44,9 +45,9 @@ async function printWelcomeMessage() {
 
   console.log(
     chalk.cyan(
-      `${emoji("👷 ")}Welcome to ${HARDHAT_NAME} v${packageJson.version}${emoji(
-        " 👷‍"
-      )}‍\n`
+      `${emoji("👷 ")}Welcome to ${KORYTHOS_NAME} v${
+        packageJson.version
+      }${emoji(" 👷‍")}‍\n`
     )
   );
 }
@@ -102,20 +103,20 @@ function printSuggestedCommands() {
       : "npx ";
 
   console.log(`Try running some of the following tasks:`);
-  console.log(`  ${npx}hardhat accounts`);
-  console.log(`  ${npx}hardhat compile`);
-  console.log(`  ${npx}hardhat test`);
-  console.log(`  ${npx}hardhat run scripts/sample-script.js --network qrl`);
-  console.log(`  ${npx}hardhat help`);
+  console.log(`  ${npx}korythos accounts`);
+  console.log(`  ${npx}korythos compile`);
+  console.log(`  ${npx}korythos test`);
+  console.log(`  ${npx}korythos run scripts/sample-script.js --network qrl`);
+  console.log(`  ${npx}korythos help`);
 }
 
 async function printSampleProjectInfo() {
-  console.log(`The sample project uses Hardhat's built-in QRL helpers.`);
+  console.log(`The sample project uses Korythos's built-in QRL helpers.`);
 }
 
-async function writeEmptyHardhatConfig() {
+async function writeEmptyKorythosConfig() {
   return fsExtra.writeFile(
-    "hardhat.config.js",
+    "korythos.config.js",
     "module.exports = {};\n",
     "utf-8"
   );
@@ -137,9 +138,9 @@ async function getAction() {
             value: CREATE_SAMPLE_PROJECT_ACTION,
           },
           {
-            name: CREATE_EMPTY_HARDHAT_CONFIG_ACTION,
-            message: CREATE_EMPTY_HARDHAT_CONFIG_ACTION,
-            value: CREATE_EMPTY_HARDHAT_CONFIG_ACTION,
+            name: CREATE_EMPTY_KORYTHOS_CONFIG_ACTION,
+            message: CREATE_EMPTY_KORYTHOS_CONFIG_ACTION,
+            value: CREATE_EMPTY_KORYTHOS_CONFIG_ACTION,
           },
           { name: QUIT_ACTION, message: QUIT_ACTION, value: QUIT_ACTION },
         ],
@@ -152,7 +153,7 @@ async function getAction() {
       return QUIT_ACTION;
     }
 
-    // tslint:disable-next-line only-hardhat-error
+    // tslint:disable-next-line only-korythos-error
     throw e;
   }
 }
@@ -169,8 +170,8 @@ export async function createProject() {
     return;
   }
 
-  if (action === CREATE_EMPTY_HARDHAT_CONFIG_ACTION) {
-    await writeEmptyHardhatConfig();
+  if (action === CREATE_EMPTY_KORYTHOS_CONFIG_ACTION) {
+    await writeEmptyKorythosConfig();
     console.log(
       `${emoji("✨ ")}${chalk.cyan(`Config file created`)}${emoji(" ✨")}`
     );
@@ -189,7 +190,7 @@ export async function createProject() {
         name: "projectRoot",
         type: "input",
         initial: process.cwd(),
-        message: "Hardhat project root:",
+        message: "Korythos project root:",
       },
       createConfirmationPrompt(
         "shouldAddGitIgnore",
@@ -205,7 +206,7 @@ export async function createProject() {
       return;
     }
 
-    // tslint:disable-next-line only-hardhat-error
+    // tslint:disable-next-line only-korythos-error
     throw e;
   }
 

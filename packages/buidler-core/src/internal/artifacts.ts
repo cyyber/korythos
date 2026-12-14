@@ -3,7 +3,7 @@ import * as path from "path";
 
 import { Artifact } from "../types";
 
-import { HardhatError } from "./core/errors";
+import { KorythosError } from "./core/errors";
 import { ERRORS } from "./core/errors-list";
 
 /**
@@ -90,7 +90,7 @@ export async function readArtifact(
   const artifactPath = getArtifactPath(artifactsPath, contractName);
 
   if (!fsExtra.pathExistsSync(artifactPath)) {
-    throw new HardhatError(ERRORS.ARTIFACTS.NOT_FOUND, { contractName });
+    throw new KorythosError(ERRORS.ARTIFACTS.NOT_FOUND, { contractName });
   }
 
   return fsExtra.readJson(artifactPath);
@@ -109,7 +109,7 @@ export function readArtifactSync(
   const artifactPath = getArtifactPath(artifactsPath, contractName);
 
   if (!fsExtra.pathExistsSync(artifactPath)) {
-    throw new HardhatError(ERRORS.ARTIFACTS.NOT_FOUND, { contractName });
+    throw new KorythosError(ERRORS.ARTIFACTS.NOT_FOUND, { contractName });
   }
 
   return fsExtra.readJsonSync(artifactPath);

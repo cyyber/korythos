@@ -1,7 +1,7 @@
 import { HelpPrinter } from "../internal/cli/HelpPrinter";
-import { HARDHAT_EXECUTABLE_NAME, HARDHAT_NAME } from "../internal/constants";
+import { KORYTHOS_EXECUTABLE_NAME, KORYTHOS_NAME } from "../internal/constants";
 import { task } from "../internal/core/config/config-env";
-import { HARDHAT_PARAM_DEFINITIONS } from "../internal/core/params/hardhat-params";
+import { KORYTHOS_PARAM_DEFINITIONS } from "../internal/core/params/korythos-params";
 import { getPackageJson } from "../internal/util/packageInfo";
 
 import { TASK_HELP } from "./task-names";
@@ -16,10 +16,10 @@ export default function () {
       const packageJson = await getPackageJson();
 
       const helpPrinter = new HelpPrinter(
-        HARDHAT_NAME,
-        HARDHAT_EXECUTABLE_NAME,
+        KORYTHOS_NAME,
+        KORYTHOS_EXECUTABLE_NAME,
         packageJson.version,
-        HARDHAT_PARAM_DEFINITIONS,
+        KORYTHOS_PARAM_DEFINITIONS,
         tasks
       );
 

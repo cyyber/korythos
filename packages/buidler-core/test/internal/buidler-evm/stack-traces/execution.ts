@@ -3,7 +3,7 @@ import fsExtra from "fs-extra";
 import os from "os";
 import path from "path";
 
-import { HardhatQrvmProvider } from "../../../../src/internal/buidler-evm/provider/provider";
+import { KorythosQrvmProvider } from "../../../../src/internal/buidler-evm/provider/provider";
 import {
   inferQrlStackTrace,
   loadQrlDebugInfo,
@@ -74,8 +74,8 @@ interface DeployedContract {
 }
 
 const PACKAGE_ROOT = path.join(__dirname, "..", "..", "..", "..");
-const HARDHAT_ROOT = path.join(PACKAGE_ROOT, "..", "..");
-const ZOND_ROOT = path.dirname(HARDHAT_ROOT);
+const KORYTHOS_ROOT = path.join(PACKAGE_ROOT, "..", "..");
+const ZOND_ROOT = path.dirname(KORYTHOS_ROOT);
 const FIXTURE_ROOT = path.join(__dirname, "test-files");
 const SENDER = `Q${"01".repeat(64)}`;
 const LOCAL_HYPC_PATH = path.join(
@@ -146,7 +146,7 @@ async function runFixture(
   assertCompilerSucceeded(fixture.id, output);
 
   const cacheDirectory = fsExtra.mkdtempSync(
-    path.join(os.tmpdir(), "hardhat-qrl-stack-fixture-")
+    path.join(os.tmpdir(), "korythos-qrl-stack-fixture-")
   );
   try {
     fsExtra.writeJsonSync(
@@ -163,7 +163,7 @@ async function runFixture(
       (contract) => !contract.contractName.startsWith("Ignored")
     );
     const decoder = new QrlStackTraceDecoder(debugInfo!);
-    const provider = new HardhatQrvmProvider({
+    const provider = new KorythosQrvmProvider({
       chainId: 1337,
       blockGasLimit: 50000000,
       qrlJsMonorepoPath,

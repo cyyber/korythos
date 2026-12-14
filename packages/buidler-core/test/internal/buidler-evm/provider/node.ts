@@ -2,7 +2,7 @@ import { assert } from "chai";
 import EventEmitter from "events";
 
 import {
-  HardhatNode,
+  KorythosNode,
   QrlNodeRuntime,
 } from "../../../../src/internal/buidler-evm/provider/node";
 import { QRL_CONSOLE_LOG_ADDRESS } from "../../../../src/internal/buidler-evm/stack-traces/consoleLogger";
@@ -10,13 +10,13 @@ import { QRL_CONSOLE_LOG_ADDRESS } from "../../../../src/internal/buidler-evm/st
 const bigint = (value: string | number): bigint =>
   (global as any).BigInt(value);
 
-describe("Hardhat QRL node", function () {
+describe("Korythos QRL node", function () {
   it("Owns one shared state manager, QRVM, and VM", async function () {
     const runtime = createRuntime();
     const context = { chainId: bigint(1), coinbase: "configured-coinbase" };
     let consoleLogCount = 0;
     const consoleLogListener = () => consoleLogCount++;
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       context,
       consoleLogListener,
       allowUnlimitedContractSize: true,
@@ -66,7 +66,7 @@ describe("Hardhat QRL node", function () {
     const genesis = {
       "0x01": { balance: "100" },
     };
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       genesis,
       genesisHeader: {
         number: bigint(99),
@@ -88,7 +88,7 @@ describe("Hardhat QRL node", function () {
 
   it("Initializes and exposes local accounts", async function () {
     const runtime = createRuntime();
-    const node = await HardhatNode.create(runtime, {
+    const node = await KorythosNode.create(runtime, {
       accounts: [
         { address: "sender", balance: "100", nonce: bigint(2) },
         { address: "receiver", balance: "5" },

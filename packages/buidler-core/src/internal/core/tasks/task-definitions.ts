@@ -5,10 +5,10 @@ import {
   TaskArguments,
   TaskDefinition,
 } from "../../../types";
-import { HardhatError } from "../errors";
+import { KorythosError } from "../errors";
 import { ErrorDescriptor, ERRORS } from "../errors-list";
 import * as types from "../params/argumentTypes";
-import { HARDHAT_PARAM_DEFINITIONS } from "../params/hardhat-params";
+import { KORYTHOS_PARAM_DEFINITIONS } from "../params/korythos-params";
 
 /**
  * This class creates a task definition, which consists of:
@@ -47,7 +47,7 @@ export class SimpleTaskDefinition implements TaskDefinition {
     this._hasVariadicParam = false;
     this._hasOptionalPositionalParam = false;
     this.action = () => {
-      throw new HardhatError(ERRORS.TASK_DEFINITIONS.ACTION_NOT_SET, {
+      throw new KorythosError(ERRORS.TASK_DEFINITIONS.ACTION_NOT_SET, {
         taskName: name,
       });
     };
@@ -76,7 +76,7 @@ export class SimpleTaskDefinition implements TaskDefinition {
    * Adds a paramater to the task's definition.
    *
    * @remarks This will throw if the `name` is already used by this task or
-   * by Hardhat's global parameters.
+   * by Korythos's global parameters.
    *
    * @param name The parameter's name.
    * @param description The parameter's description.
@@ -103,7 +103,7 @@ export class SimpleTaskDefinition implements TaskDefinition {
       }
 
       if (typeof defaultValue !== "string") {
-        throw new HardhatError(
+        throw new KorythosError(
           ERRORS.TASK_DEFINITIONS.DEFAULT_VALUE_WRONG_TYPE,
           {
             paramName: name,
@@ -192,7 +192,7 @@ export class SimpleTaskDefinition implements TaskDefinition {
    * Adds a positional paramater to the task's definition.
    *
    * @remarks This will throw if the `name` is already used by this task or
-   * by Hardhat's global parameters.
+   * by Korythos's global parameters.
    * @remarks This will throw if `isOptional` is `false` and an optional positional
    * param was already set.
    * @remarks This will throw if a variadic positional param is already set.
@@ -222,7 +222,7 @@ export class SimpleTaskDefinition implements TaskDefinition {
       }
 
       if (typeof defaultValue !== "string") {
-        throw new HardhatError(
+        throw new KorythosError(
           ERRORS.TASK_DEFINITIONS.DEFAULT_VALUE_WRONG_TYPE,
           {
             paramName: name,
@@ -317,7 +317,7 @@ export class SimpleTaskDefinition implements TaskDefinition {
       }
 
       if (!this._isStringArray(defaultValue)) {
-        throw new HardhatError(
+        throw new KorythosError(
           ERRORS.TASK_DEFINITIONS.DEFAULT_VALUE_WRONG_TYPE,
           {
             paramName: name,
@@ -411,7 +411,7 @@ export class SimpleTaskDefinition implements TaskDefinition {
    */
   private _validateNotAfterVariadicParam(name: string) {
     if (this._hasVariadicParam) {
-      throw new HardhatError(ERRORS.TASK_DEFINITIONS.PARAM_AFTER_VARIADIC, {
+      throw new KorythosError(ERRORS.TASK_DEFINITIONS.PARAM_AFTER_VARIADIC, {
         paramName: name,
         taskName: this.name,
       });
@@ -423,19 +423,19 @@ export class SimpleTaskDefinition implements TaskDefinition {
    * @param name the param's name.
    *
    * @throws BDLR201 if `name` is already used as a param.
-   * @throws BDLR202 if `name` is already used as a param by Hardhat
+   * @throws BDLR202 if `name` is already used as a param by Korythos
    */
   private _validateNameNotUsed(name: string) {
     if (this._hasParamDefined(name)) {
-      throw new HardhatError(ERRORS.TASK_DEFINITIONS.PARAM_ALREADY_DEFINED, {
+      throw new KorythosError(ERRORS.TASK_DEFINITIONS.PARAM_ALREADY_DEFINED, {
         paramName: name,
         taskName: this.name,
       });
     }
 
-    if (Object.keys(HARDHAT_PARAM_DEFINITIONS).includes(name)) {
-      throw new HardhatError(
-        ERRORS.TASK_DEFINITIONS.PARAM_CLASHES_WITH_HARDHAT_PARAM,
+    if (Object.keys(KORYTHOS_PARAM_DEFINITIONS).includes(name)) {
+      throw new KorythosError(
+        ERRORS.TASK_DEFINITIONS.PARAM_CLASHES_WITH_KORYTHOS_PARAM,
         {
           paramName: name,
           taskName: this.name,
@@ -468,7 +468,7 @@ export class SimpleTaskDefinition implements TaskDefinition {
     isOptional: boolean
   ) {
     if (!isOptional && this._hasOptionalPositionalParam) {
-      throw new HardhatError(
+      throw new KorythosError(
         ERRORS.TASK_DEFINITIONS.MANDATORY_PARAM_AFTER_OPTIONAL,
         {
           paramName: name,
@@ -482,7 +482,7 @@ export class SimpleTaskDefinition implements TaskDefinition {
     const pattern = /^[a-z]+([a-zA-Z0-9])*$/;
     const match = name.match(pattern);
     if (match === null) {
-      throw new HardhatError(
+      throw new KorythosError(
         ERRORS.TASK_DEFINITIONS.INVALID_PARAM_NAME_CASING,
         {
           paramName: name,
@@ -498,7 +498,7 @@ export class SimpleTaskDefinition implements TaskDefinition {
     name: string
   ) {
     if (defaultValue !== undefined && !isOptional) {
-      throw new HardhatError(
+      throw new KorythosError(
         ERRORS.TASK_DEFINITIONS.DEFAULT_IN_MANDATORY_PARAM,
         {
           paramName: name,
@@ -699,7 +699,7 @@ export class OverriddenTaskDefinition implements TaskDefinition {
   }
 
   private _throwNoParamsOverrideError(errorDescriptor: ErrorDescriptor): never {
-    throw new HardhatError(errorDescriptor, {
+    throw new KorythosError(errorDescriptor, {
       taskName: this.name,
     });
   }

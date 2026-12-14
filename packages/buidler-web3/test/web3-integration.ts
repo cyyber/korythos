@@ -1,4 +1,4 @@
-import { resetHardhatContext } from "@theqrl/korythos/plugins-testing";
+import { resetKorythosContext } from "@theqrl/korythos/plugins-testing";
 import { assert } from "chai";
 import path from "path";
 
@@ -24,35 +24,35 @@ function waitForSubscriptionData(subscription: any): Promise<any> {
   });
 }
 
-describe("Hardhat Web3 lazy loading", function () {
+describe("Korythos Web3 lazy loading", function () {
   const projectPath = __dirname;
   let previousConfig: string | undefined;
   let previousCwd: string;
   let previousNetwork: string | undefined;
 
   beforeEach(function () {
-    previousConfig = process.env.HARDHAT_CONFIG;
+    previousConfig = process.env.KORYTHOS_CONFIG;
     previousCwd = process.cwd();
-    previousNetwork = process.env.HARDHAT_NETWORK;
-    resetHardhatContext();
+    previousNetwork = process.env.KORYTHOS_NETWORK;
+    resetKorythosContext();
     process.chdir(projectPath);
-    process.env.HARDHAT_CONFIG = path.join(projectPath, "buidler.config.js");
-    process.env.HARDHAT_NETWORK = "hardhatqrvm";
+    process.env.KORYTHOS_CONFIG = path.join(projectPath, "buidler.config.js");
+    process.env.KORYTHOS_NETWORK = "korythosqrvm";
     delete require.cache[require.resolve("@theqrl/web3")];
   });
 
   afterEach(function () {
-    resetHardhatContext();
+    resetKorythosContext();
     process.chdir(previousCwd);
     if (previousConfig === undefined) {
-      delete process.env.HARDHAT_CONFIG;
+      delete process.env.KORYTHOS_CONFIG;
     } else {
-      process.env.HARDHAT_CONFIG = previousConfig;
+      process.env.KORYTHOS_CONFIG = previousConfig;
     }
     if (previousNetwork === undefined) {
-      delete process.env.HARDHAT_NETWORK;
+      delete process.env.KORYTHOS_NETWORK;
     } else {
-      process.env.HARDHAT_NETWORK = previousNetwork;
+      process.env.KORYTHOS_NETWORK = previousNetwork;
     }
   });
 
@@ -63,7 +63,7 @@ describe("Hardhat Web3 lazy loading", function () {
   });
 });
 
-describe("Hardhat Web3 integration", function () {
+describe("Korythos Web3 integration", function () {
   useEnvironment(__dirname);
 
   it("exposes the Web3 constructor and a singleton instance", function () {
@@ -76,7 +76,7 @@ describe("Hardhat Web3 integration", function () {
     assert.isTrue(this.env.web3.currentProvider.supportsSubscriptions());
   });
 
-  it("uses the selected Hardhat provider for QRL calls", async function () {
+  it("uses the selected Korythos provider for QRL calls", async function () {
     assert.deepEqual(
       await this.env.web3.qrl.getAccounts(),
       await this.env.network.provider.send("qrl_accounts")
@@ -113,7 +113,7 @@ describe("Hardhat Web3 integration", function () {
     }
   });
 
-  it("forwards newHeads subscriptions from hardhatqrvm", async function () {
+  it("forwards newHeads subscriptions from korythosqrvm", async function () {
     this.timeout(10000);
     const subscription = await this.env.web3.qrl.subscribe("newHeads");
 
@@ -139,7 +139,7 @@ describe("Hardhat Web3 integration", function () {
   });
 });
 
-describe("Hardhat Web3 HTTP integration", function () {
+describe("Korythos Web3 HTTP integration", function () {
   useEnvironment(__dirname, "httpWithStaleLocalType");
 
   it("does not advertise subscriptions from a stale network type", function () {

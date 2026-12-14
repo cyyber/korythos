@@ -1,5 +1,5 @@
 import { IQrlProvider } from "../../../types";
-import { HardhatError } from "../errors";
+import { KorythosError } from "../errors";
 import { ERRORS } from "../errors-list";
 
 import { createChainIdGetter, rpcQuantityToNumber } from "./provider-utils";
@@ -15,7 +15,7 @@ export function createChainIdValidationProvider(
     const realChainId = await getChainId();
 
     if (chainId !== undefined && realChainId !== chainId) {
-      throw new HardhatError(ERRORS.NETWORK.INVALID_GLOBAL_CHAIN_ID, {
+      throw new KorythosError(ERRORS.NETWORK.INVALID_GLOBAL_CHAIN_ID, {
         configChainId: chainId,
         connectionChainId: realChainId,
       });

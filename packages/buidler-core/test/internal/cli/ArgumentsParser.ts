@@ -8,21 +8,21 @@ import {
   int,
   string,
 } from "../../../src/internal/core/params/argumentTypes";
-import { HARDHAT_PARAM_DEFINITIONS } from "../../../src/internal/core/params/hardhat-params";
+import { KORYTHOS_PARAM_DEFINITIONS } from "../../../src/internal/core/params/korythos-params";
 import {
   OverriddenTaskDefinition,
   SimpleTaskDefinition,
 } from "../../../src/internal/core/tasks/task-definitions";
 import {
-  HardhatArguments,
+  KorythosArguments,
   TaskArguments,
   TaskDefinition,
 } from "../../../src/types";
-import { expectHardhatError } from "../../helpers/errors";
+import { expectKorythosError } from "../../helpers/errors";
 
 describe("ArgumentsParser", () => {
   let argumentsParser: ArgumentsParser;
-  let envArgs: HardhatArguments;
+  let envArgs: KorythosArguments;
   let taskDefinition: TaskDefinition;
   let overridenTaskDefinition: OverriddenTaskDefinition;
 
@@ -58,17 +58,17 @@ describe("ArgumentsParser", () => {
   });
 
   it("Should throw if a param name CLA isn't all lowercase", () => {
-    expectHardhatError(
+    expectKorythosError(
       () => ArgumentsParser.cLAToParamName("--showStackTraces"),
       ERRORS.ARGUMENTS.PARAM_NAME_INVALID_CASING
     );
 
-    expectHardhatError(
+    expectKorythosError(
       () => ArgumentsParser.cLAToParamName("--showstackTraces"),
       ERRORS.ARGUMENTS.PARAM_NAME_INVALID_CASING
     );
 
-    expectHardhatError(
+    expectKorythosError(
       () => ArgumentsParser.cLAToParamName("--show-stack-Traces"),
       ERRORS.ARGUMENTS.PARAM_NAME_INVALID_CASING
     );
@@ -92,19 +92,19 @@ describe("ArgumentsParser", () => {
     assert.isTrue(
       argumentsParser["_isCLAParamName"](
         "--show-stack-traces",
-        HARDHAT_PARAM_DEFINITIONS
+        KORYTHOS_PARAM_DEFINITIONS
       )
     );
     assert.isFalse(
-      argumentsParser["_isCLAParamName"]("sarasa", HARDHAT_PARAM_DEFINITIONS)
+      argumentsParser["_isCLAParamName"]("sarasa", KORYTHOS_PARAM_DEFINITIONS)
     );
     assert.isFalse(
-      argumentsParser["_isCLAParamName"]("--sarasa", HARDHAT_PARAM_DEFINITIONS)
+      argumentsParser["_isCLAParamName"]("--sarasa", KORYTHOS_PARAM_DEFINITIONS)
     );
   });
 
-  describe("Hardhat arguments", () => {
-    it("should parse Hardhat arguments with task", () => {
+  describe("Korythos arguments", () => {
+    it("should parse Korythos arguments with task", () => {
       const rawCLAs: string[] = [
         "--show-stack-traces",
         "--network",
@@ -114,23 +114,23 @@ describe("ArgumentsParser", () => {
       ];
 
       const {
-        hardhatArguments,
+        korythosArguments,
         taskName,
         unparsedCLAs,
-      } = argumentsParser.parseHardhatArguments(
-        HARDHAT_PARAM_DEFINITIONS,
+      } = argumentsParser.parseKorythosArguments(
+        KORYTHOS_PARAM_DEFINITIONS,
         envArgs,
         rawCLAs
       );
       assert.equal(taskName, "compile");
-      assert.equal(hardhatArguments.showStackTraces, true);
-      assert.equal(hardhatArguments.network, "local");
-      assert.equal(hardhatArguments.emoji, false);
+      assert.equal(korythosArguments.showStackTraces, true);
+      assert.equal(korythosArguments.network, "local");
+      assert.equal(korythosArguments.emoji, false);
       assert.equal(unparsedCLAs.length, 1);
       assert.equal("--task-param", unparsedCLAs[0]);
     });
 
-    it("should parse Hardhat arguments after taskname", () => {
+    it("should parse Korythos arguments after taskname", () => {
       const rawCLAs: string[] = [
         "compile",
         "--task-param",
@@ -140,18 +140,18 @@ describe("ArgumentsParser", () => {
       ];
 
       const {
-        hardhatArguments,
+        korythosArguments,
         taskName,
         unparsedCLAs,
-      } = argumentsParser.parseHardhatArguments(
-        HARDHAT_PARAM_DEFINITIONS,
+      } = argumentsParser.parseKorythosArguments(
+        KORYTHOS_PARAM_DEFINITIONS,
         envArgs,
         rawCLAs
       );
       assert.equal(taskName, "compile");
-      assert.equal(hardhatArguments.showStackTraces, true);
-      assert.equal(hardhatArguments.network, "local");
-      assert.equal(hardhatArguments.emoji, false);
+      assert.equal(korythosArguments.showStackTraces, true);
+      assert.equal(korythosArguments.network, "local");
+      assert.equal(korythosArguments.emoji, false);
       assert.equal(unparsedCLAs.length, 1);
       assert.equal("--task-param", unparsedCLAs[0]);
     });
@@ -165,10 +165,10 @@ describe("ArgumentsParser", () => {
         "local",
       ];
 
-      expectHardhatError(
+      expectKorythosError(
         () =>
-          argumentsParser.parseHardhatArguments(
-            HARDHAT_PARAM_DEFINITIONS,
+          argumentsParser.parseKorythosArguments(
+            KORYTHOS_PARAM_DEFINITIONS,
             envArgs,
             rawCLAs
           ),
@@ -176,7 +176,7 @@ describe("ArgumentsParser", () => {
       );
     });
 
-    it("should parse a Hardhat argument", () => {
+    it("should parse a Korythos argument", () => {
       const rawCLAs: string[] = [
         "--show-stack-traces",
         "--network",
@@ -184,40 +184,40 @@ describe("ArgumentsParser", () => {
         "compile",
       ];
 
-      const hardhatArguments: TaskArguments = {};
+      const korythosArguments: TaskArguments = {};
       assert.equal(
         0,
         argumentsParser["_parseArgumentAt"](
           rawCLAs,
           0,
-          HARDHAT_PARAM_DEFINITIONS,
-          hardhatArguments
+          KORYTHOS_PARAM_DEFINITIONS,
+          korythosArguments
         )
       );
-      assert.equal(hardhatArguments.showStackTraces, true);
+      assert.equal(korythosArguments.showStackTraces, true);
       assert.equal(
         2,
         argumentsParser["_parseArgumentAt"](
           rawCLAs,
           1,
-          HARDHAT_PARAM_DEFINITIONS,
-          hardhatArguments
+          KORYTHOS_PARAM_DEFINITIONS,
+          korythosArguments
         )
       );
-      assert.equal(hardhatArguments.network, "local");
+      assert.equal(korythosArguments.network, "local");
     });
 
-    it("should fail trying to parse Hardhat with invalid argument", () => {
+    it("should fail trying to parse Korythos with invalid argument", () => {
       const rawCLAs: string[] = [
         "--show-stack-traces",
         "--network",
         "local",
         "--invalid-param",
       ];
-      expectHardhatError(
+      expectKorythosError(
         () =>
-          argumentsParser.parseHardhatArguments(
-            HARDHAT_PARAM_DEFINITIONS,
+          argumentsParser.parseKorythosArguments(
+            KORYTHOS_PARAM_DEFINITIONS,
             envArgs,
             rawCLAs
           ),
@@ -234,10 +234,10 @@ describe("ArgumentsParser", () => {
         "local",
         "compile",
       ];
-      expectHardhatError(
+      expectKorythosError(
         () =>
-          argumentsParser.parseHardhatArguments(
-            HARDHAT_PARAM_DEFINITIONS,
+          argumentsParser.parseKorythosArguments(
+            KORYTHOS_PARAM_DEFINITIONS,
             envArgs,
             rawCLAs
           ),
@@ -246,16 +246,16 @@ describe("ArgumentsParser", () => {
     });
 
     it("should only add non-present arguments", () => {
-      const hardhatArguments = argumentsParser["_addHardhatDefaultArguments"](
-        HARDHAT_PARAM_DEFINITIONS,
+      const korythosArguments = argumentsParser["_addKorythosDefaultArguments"](
+        KORYTHOS_PARAM_DEFINITIONS,
         envArgs,
         {
           showStackTraces: true,
         }
       );
 
-      assert.isTrue(hardhatArguments.showStackTraces);
-      assert.isFalse(hardhatArguments.emoji);
+      assert.isTrue(korythosArguments.showStackTraces);
+      assert.isFalse(korythosArguments.emoji);
     });
   });
 
@@ -327,7 +327,7 @@ describe("ArgumentsParser", () => {
 
     it("should fail when passing invalid parameter", () => {
       const rawCLAs: string[] = ["--invalid-parameter", "not_valid"];
-      expectHardhatError(() => {
+      expectKorythosError(() => {
         argumentsParser.parseTaskArguments(taskDefinition, rawCLAs);
       }, ERRORS.ARGUMENTS.UNRECOGNIZED_PARAM_NAME);
     });
@@ -339,7 +339,7 @@ describe("ArgumentsParser", () => {
         "a variadic params"
       );
 
-      expectHardhatError(() => {
+      expectKorythosError(() => {
         argumentsParser.parseTaskArguments(taskDefinition, rawCLAs);
       }, ERRORS.ARGUMENTS.MISSING_POSITIONAL_ARG);
     });
@@ -349,7 +349,7 @@ describe("ArgumentsParser", () => {
       const definition = new SimpleTaskDefinition("compile", true);
       definition.addParam("param", "just a param");
       definition.addParam("bleep", "useless param", 1602, int, true);
-      expectHardhatError(() => {
+      expectKorythosError(() => {
         argumentsParser.parseTaskArguments(definition, rawCLAs);
       }, ERRORS.ARGUMENTS.MISSING_TASK_ARGUMENT);
     });
@@ -359,14 +359,14 @@ describe("ArgumentsParser", () => {
       const definition = new SimpleTaskDefinition("compile", true);
       definition.addParam("param", "just a param");
       definition.addParam("bleep", "useless param", 1602, int, true);
-      expectHardhatError(() => {
+      expectKorythosError(() => {
         argumentsParser.parseTaskArguments(definition, rawCLAs);
       }, ERRORS.ARGUMENTS.MISSING_TASK_ARGUMENT);
     });
 
     it("should fail when passing unneeded arguments", () => {
       const rawCLAs: string[] = ["more", "arguments"];
-      expectHardhatError(() => {
+      expectKorythosError(() => {
         argumentsParser.parseTaskArguments(taskDefinition, rawCLAs);
       }, ERRORS.ARGUMENTS.UNRECOGNIZED_POSITIONAL_ARG);
     });
@@ -396,7 +396,7 @@ describe("ArgumentsParser", () => {
         .addOptionalParam("b", "A boolean", true, boolean)
         .setAction(async () => {});
 
-      expectHardhatError(
+      expectKorythosError(
         () => argumentsParser.parseTaskArguments(taskDefinition, rawCLAs),
         ERRORS.ARGUMENTS.MISSING_TASK_ARGUMENT
       );

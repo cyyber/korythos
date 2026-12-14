@@ -1,33 +1,33 @@
-import { resetHardhatContext } from "@theqrl/korythos/plugins-testing";
-import { HardhatRuntimeEnvironment } from "@theqrl/korythos/types";
+import { resetKorythosContext } from "@theqrl/korythos/plugins-testing";
+import { KorythosRuntimeEnvironment } from "@theqrl/korythos/types";
 import path from "path";
 
 declare module "mocha" {
   interface Context {
-    env: HardhatRuntimeEnvironment;
+    env: KorythosRuntimeEnvironment;
   }
 }
 
 export function useEnvironment(
   projectPath: string,
-  networkName = "hardhatqrvm"
+  networkName = "korythosqrvm"
 ) {
   let previousConfig: string | undefined;
   let previousCwd: string;
   let previousNetwork: string | undefined;
 
-  beforeEach("Loading Hardhat environment", function () {
-    previousConfig = process.env.HARDHAT_CONFIG;
+  beforeEach("Loading Korythos environment", function () {
+    previousConfig = process.env.KORYTHOS_CONFIG;
     previousCwd = process.cwd();
-    previousNetwork = process.env.HARDHAT_NETWORK;
+    previousNetwork = process.env.KORYTHOS_NETWORK;
     process.chdir(projectPath);
-    process.env.HARDHAT_CONFIG = path.join(projectPath, "buidler.config.js");
-    process.env.HARDHAT_NETWORK = networkName;
+    process.env.KORYTHOS_CONFIG = path.join(projectPath, "buidler.config.js");
+    process.env.KORYTHOS_NETWORK = networkName;
 
     this.env = require("@theqrl/korythos");
   });
 
-  afterEach("Resetting Hardhat", function () {
+  afterEach("Resetting Korythos", function () {
     try {
       if (this.env !== undefined) {
         const currentProvider = this.env.web3.currentProvider;
@@ -39,17 +39,17 @@ export function useEnvironment(
         }
       }
     } finally {
-      resetHardhatContext();
+      resetKorythosContext();
       process.chdir(previousCwd);
       if (previousConfig === undefined) {
-        delete process.env.HARDHAT_CONFIG;
+        delete process.env.KORYTHOS_CONFIG;
       } else {
-        process.env.HARDHAT_CONFIG = previousConfig;
+        process.env.KORYTHOS_CONFIG = previousConfig;
       }
       if (previousNetwork === undefined) {
-        delete process.env.HARDHAT_NETWORK;
+        delete process.env.KORYTHOS_NETWORK;
       } else {
-        process.env.HARDHAT_NETWORK = previousNetwork;
+        process.env.KORYTHOS_NETWORK = previousNetwork;
       }
     }
   });

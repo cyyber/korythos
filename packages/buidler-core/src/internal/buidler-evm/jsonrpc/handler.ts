@@ -17,7 +17,7 @@ import {
   MethodNotFoundError,
 } from "../provider/errors";
 
-// tslint:disable only-hardhat-error
+// tslint:disable only-korythos-error
 
 const log = debug("buidler:core:qrl:jsonrpc");
 

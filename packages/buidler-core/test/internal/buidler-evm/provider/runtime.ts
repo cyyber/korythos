@@ -10,7 +10,7 @@ import {
   resetQrlJsRuntimeCacheForTesting,
 } from "../../../../src/internal/buidler-evm/provider/runtime";
 import { ERRORS } from "../../../../src/internal/core/errors-list";
-import { expectHardhatError } from "../../../helpers/errors";
+import { expectKorythosError } from "../../../helpers/errors";
 import { useTmpDir } from "../../../helpers/fs";
 
 // The compiled bundle location used by the provider runtime loader. Tests
@@ -52,19 +52,19 @@ describe("qrljs runtime resolver", function () {
     // has to see the real problem.
     const brokenPath = path.join(this.tmpDir, "not-a-checkout");
 
-    expectHardhatError(
-      () => loadQrlJsRuntime("hardhatqrvm", brokenPath),
+    expectKorythosError(
+      () => loadQrlJsRuntime("korythosqrvm", brokenPath),
       ERRORS.NETWORK.QRLJS_MONOREPO_UNAVAILABLE
     );
 
     process.env[envVar] = brokenPath;
-    expectHardhatError(
-      () => loadQrlJsRuntime("hardhatqrvm"),
+    expectKorythosError(
+      () => loadQrlJsRuntime("korythosqrvm"),
       ERRORS.NETWORK.QRLJS_MONOREPO_UNAVAILABLE
     );
   });
 
-  it("reports a Hardhat error, not a TypeError, for modules missing the qrl export", function () {
+  it("reports a Korythos error, not a TypeError, for modules missing the qrl export", function () {
     // The original TypeError only reproduced when a module export was
     // MISSING ENTIRELY (module.exports = undefined) — `{}` was already
     // handled by the old optional chain. The block module therefore exports
@@ -87,8 +87,8 @@ describe("qrljs runtime resolver", function () {
       );
     }
 
-    expectHardhatError(
-      () => loadQrlJsRuntime("hardhatqrvm", checkout),
+    expectKorythosError(
+      () => loadQrlJsRuntime("korythosqrvm", checkout),
       ERRORS.NETWORK.QRLJS_MONOREPO_UNAVAILABLE,
       /does not export qrl\.Block/
     );
@@ -99,7 +99,7 @@ describe("qrljs runtime resolver", function () {
       this.skip();
     }
 
-    const runtime = loadQrlJsRuntime("hardhatqrvm");
+    const runtime = loadQrlJsRuntime("korythosqrvm");
     assert.equal(runtime.source.kind, "override");
     assert.isDefined(runtime.blockQrl.Block);
     assert.isDefined(runtime.qrvmQrl.QRVM);
@@ -120,7 +120,7 @@ describe("qrljs runtime resolver", function () {
     const overridePath = process.env[envVar]!;
     delete process.env[envVar];
 
-    const runtime = loadQrlJsRuntime("hardhatqrvm", overridePath);
+    const runtime = loadQrlJsRuntime("korythosqrvm", overridePath);
     assert.equal(runtime.source.kind, "override");
 
     const txQrl = loadQrlJsTxRuntime();
@@ -133,7 +133,7 @@ describe("qrljs runtime resolver", function () {
     }
 
     delete process.env[envVar];
-    const runtime = loadQrlJsRuntime("hardhatqrvm");
+    const runtime = loadQrlJsRuntime("korythosqrvm");
     assert.equal(runtime.source.kind, "bundled");
     assert.isDefined(runtime.blockQrl.Block);
     assert.isDefined(runtime.qrvmQrl.QRVM);
@@ -159,8 +159,8 @@ describe("qrljs runtime resolver", function () {
     }
 
     delete process.env[envVar];
-    expectHardhatError(
-      () => loadQrlJsRuntime("hardhatqrvm"),
+    expectKorythosError(
+      () => loadQrlJsRuntime("korythosqrvm"),
       ERRORS.NETWORK.QRLJS_MONOREPO_UNAVAILABLE
     );
   });

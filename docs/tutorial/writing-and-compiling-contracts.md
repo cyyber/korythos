@@ -60,7 +60,7 @@ contract Token {
 ```
 
 ::: tip
-QRL Hardhat compiles Hyperion source files with the `.hyp` extension. We
+QRL Korythos compiles Hyperion source files with the `.hyp` extension. We
 recommend matching the file name to the contract it contains.
 :::
 
@@ -69,13 +69,13 @@ recommend matching the file name to the contract it contains.
 To compile the contract run:
 
 ```sh
-npx hardhat compile
+npx korythos compile
 ```
 
 The `compile` task is one of the built-in tasks.
 
 ```text
-$ npx hardhat compile
+$ npx korythos compile
 Compiling...
 Compiled 1 contract successfully
 ```

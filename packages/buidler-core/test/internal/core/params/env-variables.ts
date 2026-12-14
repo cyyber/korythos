@@ -2,55 +2,55 @@ import { assert } from "chai";
 
 import { ERRORS } from "../../../../src/internal/core/errors-list";
 import {
-  getEnvHardhatArguments,
+  getEnvKorythosArguments,
   getEnvVariablesMap,
   paramNameToEnvVariable,
 } from "../../../../src/internal/core/params/env-variables";
-import { HARDHAT_PARAM_DEFINITIONS } from "../../../../src/internal/core/params/hardhat-params";
-import { expectHardhatError } from "../../../helpers/errors";
+import { KORYTHOS_PARAM_DEFINITIONS } from "../../../../src/internal/core/params/korythos-params";
+import { expectKorythosError } from "../../../helpers/errors";
 
 // This is testing an internal function, which may seem unusual, but its behaviour
 // is 100% user facing.
 describe("paramNameToEnvVariable", () => {
-  it("should convert camelCase to UPPER_CASE and prepend HARDHAT_", () => {
-    assert.equal(paramNameToEnvVariable("a"), "HARDHAT_A");
-    assert.equal(paramNameToEnvVariable("B"), "HARDHAT_B");
-    assert.equal(paramNameToEnvVariable("AC"), "HARDHAT_A_C");
-    assert.equal(paramNameToEnvVariable("aC"), "HARDHAT_A_C");
+  it("should convert camelCase to UPPER_CASE and prepend KORYTHOS_", () => {
+    assert.equal(paramNameToEnvVariable("a"), "KORYTHOS_A");
+    assert.equal(paramNameToEnvVariable("B"), "KORYTHOS_B");
+    assert.equal(paramNameToEnvVariable("AC"), "KORYTHOS_A_C");
+    assert.equal(paramNameToEnvVariable("aC"), "KORYTHOS_A_C");
     assert.equal(
       paramNameToEnvVariable("camelCaseRight"),
-      "HARDHAT_CAMEL_CASE_RIGHT"
+      "KORYTHOS_CAMEL_CASE_RIGHT"
     );
     assert.equal(
       paramNameToEnvVariable("somethingAB"),
-      "HARDHAT_SOMETHING_A_B"
+      "KORYTHOS_SOMETHING_A_B"
     );
   });
 });
 
 describe("Env vars arguments parsing", () => {
   it("Should use the default values if arguments are not defined", () => {
-    const args = getEnvHardhatArguments(HARDHAT_PARAM_DEFINITIONS, {
+    const args = getEnvKorythosArguments(KORYTHOS_PARAM_DEFINITIONS, {
       IRRELEVANT_ENV_VAR: "123",
     });
-    assert.equal(args.help, HARDHAT_PARAM_DEFINITIONS.help.defaultValue);
-    assert.equal(args.network, HARDHAT_PARAM_DEFINITIONS.network.defaultValue);
-    assert.equal(args.emoji, HARDHAT_PARAM_DEFINITIONS.emoji.defaultValue);
+    assert.equal(args.help, KORYTHOS_PARAM_DEFINITIONS.help.defaultValue);
+    assert.equal(args.network, KORYTHOS_PARAM_DEFINITIONS.network.defaultValue);
+    assert.equal(args.emoji, KORYTHOS_PARAM_DEFINITIONS.emoji.defaultValue);
     assert.equal(
       args.showStackTraces,
-      HARDHAT_PARAM_DEFINITIONS.showStackTraces.defaultValue
+      KORYTHOS_PARAM_DEFINITIONS.showStackTraces.defaultValue
     );
-    assert.equal(args.version, HARDHAT_PARAM_DEFINITIONS.version.defaultValue);
+    assert.equal(args.version, KORYTHOS_PARAM_DEFINITIONS.version.defaultValue);
   });
 
   it("Should accept values", () => {
-    const args = getEnvHardhatArguments(HARDHAT_PARAM_DEFINITIONS, {
+    const args = getEnvKorythosArguments(KORYTHOS_PARAM_DEFINITIONS, {
       IRRELEVANT_ENV_VAR: "123",
-      HARDHAT_NETWORK: "asd",
-      HARDHAT_SHOW_STACK_TRACES: "true",
-      HARDHAT_EMOJI: "true",
-      HARDHAT_VERSION: "true",
-      HARDHAT_HELP: "true",
+      KORYTHOS_NETWORK: "asd",
+      KORYTHOS_SHOW_STACK_TRACES: "true",
+      KORYTHOS_EMOJI: "true",
+      KORYTHOS_VERSION: "true",
+      KORYTHOS_HELP: "true",
     });
 
     assert.equal(args.network, "asd");
@@ -63,18 +63,18 @@ describe("Env vars arguments parsing", () => {
   });
 
   it("Should accept config path", () => {
-    const args = getEnvHardhatArguments(HARDHAT_PARAM_DEFINITIONS, {
-      HARDHAT_CONFIG: __filename,
+    const args = getEnvKorythosArguments(KORYTHOS_PARAM_DEFINITIONS, {
+      KORYTHOS_CONFIG: __filename,
     });
 
     assert.equal(args.config, __filename);
   });
 
   it("should throw if an invalid value is passed", () => {
-    expectHardhatError(
+    expectKorythosError(
       () =>
-        getEnvHardhatArguments(HARDHAT_PARAM_DEFINITIONS, {
-          HARDHAT_HELP: "123",
+        getEnvKorythosArguments(KORYTHOS_PARAM_DEFINITIONS, {
+          KORYTHOS_HELP: "123",
         }),
       ERRORS.ARGUMENTS.INVALID_ENV_VAR_VALUE
     );
@@ -94,12 +94,12 @@ describe("getEnvVariablesMap", () => {
         config: undefined, // config is optional
       }),
       {
-        HARDHAT_NETWORK: "asd",
-        HARDHAT_EMOJI: "false",
-        HARDHAT_HELP: "true",
-        HARDHAT_SHOW_STACK_TRACES: "true",
-        HARDHAT_VERSION: "false",
-        HARDHAT_VERBOSE: "true",
+        KORYTHOS_NETWORK: "asd",
+        KORYTHOS_EMOJI: "false",
+        KORYTHOS_HELP: "true",
+        KORYTHOS_SHOW_STACK_TRACES: "true",
+        KORYTHOS_VERSION: "false",
+        KORYTHOS_VERBOSE: "true",
       }
     );
   });

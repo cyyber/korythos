@@ -1,11 +1,11 @@
 import debug from "debug";
 import path from "path";
 
-import { HardhatArguments } from "../../types";
+import { KorythosArguments } from "../../types";
 import { ExecutionMode, getExecutionMode } from "../core/execution-mode";
 import { getEnvVariablesMap } from "../core/params/env-variables";
 
-const log = debug("hardhat:core:scripts-runner");
+const log = debug("korythos:core:scripts-runner");
 
 export async function runScript(
   scriptPath: string,
@@ -39,23 +39,23 @@ export async function runScript(
   });
 }
 
-export async function runScriptWithHardhat(
-  hardhatArguments: HardhatArguments,
+export async function runScriptWithKorythos(
+  korythosArguments: KorythosArguments,
   scriptPath: string,
   scriptArgs: string[] = [],
   extraNodeArgs: string[] = [],
   extraEnvVars: { [name: string]: string } = {}
 ): Promise<number> {
-  log(`Creating Hardhat subprocess to run ${scriptPath}`);
+  log(`Creating Korythos subprocess to run ${scriptPath}`);
 
-  const hardhatRegisterPath = resolveHardhatRegisterPath();
+  const korythosRegisterPath = resolveKorythosRegisterPath();
 
   return runScript(
     scriptPath,
     scriptArgs,
-    [...extraNodeArgs, "--require", hardhatRegisterPath],
+    [...extraNodeArgs, "--require", korythosRegisterPath],
     {
-      ...getEnvVariablesMap(hardhatArguments),
+      ...getEnvVariablesMap(korythosArguments),
       ...extraEnvVars,
     }
   );
@@ -87,10 +87,10 @@ function withFixedInspectArg(argv: string[]) {
 }
 
 /**
- * Ensure hardhat/register source file path is resolved to compiled JS file
+ * Ensure korythos/register source file path is resolved to compiled JS file
  * instead of TS source file, so we don't need to run ts-node unnecessarily.
  */
-export function resolveHardhatRegisterPath() {
+export function resolveKorythosRegisterPath() {
   const executionMode = getExecutionMode();
   const isCompiledInstallation = [
     ExecutionMode.EXECUTION_MODE_LOCAL_INSTALLATION,
@@ -98,18 +98,18 @@ export function resolveHardhatRegisterPath() {
     ExecutionMode.EXECUTION_MODE_LINKED,
   ].includes(executionMode);
 
-  const hardhatCoreBaseDir = path.join(__dirname, "..", "..");
+  const korythosCoreBaseDir = path.join(__dirname, "..", "..");
 
-  const hardhatCoreCompiledDir = isCompiledInstallation
-    ? hardhatCoreBaseDir
-    : path.join(hardhatCoreBaseDir, "..");
+  const korythosCoreCompiledDir = isCompiledInstallation
+    ? korythosCoreBaseDir
+    : path.join(korythosCoreBaseDir, "..");
 
-  const hardhatCoreRegisterCompiledPath = path.join(
-    hardhatCoreCompiledDir,
+  const korythosCoreRegisterCompiledPath = path.join(
+    korythosCoreCompiledDir,
     "register"
   );
 
-  return hardhatCoreRegisterCompiledPath;
+  return korythosCoreRegisterCompiledPath;
 }
 
 function getTsNodeArgsIfNeeded(scriptPath: string) {
