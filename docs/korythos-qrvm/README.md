@@ -261,7 +261,10 @@ probes the connection on startup works against `korythosqrvm` too:
 - `qrl_getRawTransactionByHash`, `qrl_getRawTransactionByBlockNumberAndIndex`
   and `qrl_getRawTransactionByBlockHashAndIndex`: the bytes of a transaction,
   as `qrl_sendRawTransaction` takes them, and `0x` where there is no such
-  transaction
+  transaction. A transaction that came by `qrl_sendRawTransaction` is
+  answered as it came. One a local account sent with `qrl_sendTransaction`
+  was never signed, so its bytes hold zeros for its signature and its public
+  key, and cannot be sent again
 - `qrl_createAccessList`: the accounts and the storage slots a transaction
   touches, but for its sender, its receiver and the precompiles, with the gas
   it uses when it is given that list. A transaction that fails is answered
@@ -415,6 +418,12 @@ are pending.
 - A go-qrl node has methods that `korythosqrvm` does not:
   `qrl_signTransaction`, `rpc_modules`, and the `debug_*` methods other than
   `debug_traceCall` and `debug_traceTransaction`.
+- A go-qrl node signs the transaction it sends for one of its accounts.
+  `korythosqrvm` does not sign what `qrl_sendTransaction` sends: the
+  transaction has a `descriptor` of `0x000000` and zeros for its `signature`
+  and its `publicKey`, where that of a go-qrl node has those of its sender.
+- A go-qrl node also takes `finalized` and `safe` for a block. `korythosqrvm`
+  takes `earliest`, `latest`, `pending` and a number.
 - A transaction with a nonce above the next one is refused (`nonce too
   high`), as is one that offers less than the base fee. A go-qrl node takes
   both and keeps them waiting, which a chain that mines every transaction
