@@ -191,17 +191,29 @@ function assertEqual(actual, expected, label) {
   }
 }
 
+// The base fee of a go-qrl chain starts at 100 Shor and moves with every
+// block, so no fixed fee is enough on every chain. The fee is asked of the node:
+// its tip, over twice the base fee of the latest block.
+async function feeFromNode() {
+  const latestBlock = await rpc("qrl_getBlockByNumber", ["latest", false]);
+  const tip = BigInt(await rpc("qrl_maxPriorityFeePerGas"));
+  const feeCap = BigInt(latestBlock.baseFeePerGas) * 2n + tip;
+  return {
+    maxFeePerGas: "0x" + feeCap.toString(16),
+    maxPriorityFeePerGas: "0x" + tip.toString(16),
+  };
+}
+
 async function checkNativeTransfer(from, recipient) {
   const beforeRecipientBalance = BigInt(
     await rpc("qrl_getBalance", [recipient, "latest"])
   );
+  // No fee is given here: Korythos asks the node for one.
   const txHash = await kre.qrl.sendTransaction({
     from,
     to: recipient,
     value: "0x" + TRANSFER_VALUE.toString(16),
     gas: "0x5208",
-    maxFeePerGas: "0x861c4687",
-    maxPriorityFeePerGas: "0x861c4680",
   });
   const receipt = await wait(txHash);
   if (receipt.transactionHash !== txHash) {
@@ -226,8 +238,7 @@ async function checkStorageContract(from) {
     {
       from,
       gas: "0x300000",
-      maxFeePerGas: "0xba43b7400",
-      maxPriorityFeePerGas: "0xba43b7400",
+      ...(await feeFromNode()),
     },
     "0x",
     { timeoutMs: WAIT_TIMEOUT_MS }
@@ -238,8 +249,7 @@ async function checkStorageContract(from) {
     await storage.functions.store(42, {
       from,
       gas: "0x200000",
-      maxFeePerGas: "0xba43b7400",
-      maxPriorityFeePerGas: "0xba43b7400",
+      ...(await feeFromNode()),
     })
   );
   const decodedLogs = storage

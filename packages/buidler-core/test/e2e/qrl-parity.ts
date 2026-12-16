@@ -337,16 +337,10 @@ function isKorythosQrvm() {
   return kre.network.name === "korythosqrvm";
 }
 
+// No fee is given: Korythos asks the network for one. A fixed fee is too low
+// on a go-qrl chain whose base fee is above it, as it is on a new chain.
 function txOptions(from, gas) {
-  if (isKorythosQrvm()) {
-    return { from, gas };
-  }
-  return {
-    from,
-    gas,
-    maxFeePerGas: "0xba43b7400",
-    maxPriorityFeePerGas: "0xba43b7400",
-  };
+  return { from, gas };
 }
 
 function normalizeStatus(status) {
