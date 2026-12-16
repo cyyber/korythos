@@ -72,8 +72,9 @@ function signedRawTransfer(qrlJsMonorepoPath: string): string {
   const unsigned = new txQrl.DynamicFeeTransaction({
     chainId: (global as any).BigInt(1337),
     nonce: (global as any).BigInt(0),
-    gasTipCap: (global as any).BigInt(0),
-    gasFeeCap: (global as any).BigInt(0),
+    // Enough for the base fee a chain starts at, which is that of go-qrl.
+    gasTipCap: (global as any).BigInt(1),
+    gasFeeCap: (global as any).BigInt("200000000001"),
     gasLimit: (global as any).BigInt(21000),
     to: RAW_TX_RECEIVER,
     value: (global as any).BigInt(7),
@@ -150,7 +151,7 @@ module.exports = {
       from: localAccountAddress,
       accounts: [{
         address: localAccountAddress,
-        balance: "1000000000000",
+        balance: "1000000000000000000000000",
         seed: process.env.QRL_NODE_E2E_SEED,
       }],
       blockGasLimit: 20000000,

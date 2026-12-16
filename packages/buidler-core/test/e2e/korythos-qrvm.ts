@@ -578,7 +578,7 @@ module.exports = {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
-      accounts: [{ address: localAccountAddress, balance: "1000000000000" }],
+      accounts: [{ address: localAccountAddress, balance: "1000000000000000000000000" }],
       blockGasLimit: 20000000,
     },
   },
@@ -748,8 +748,6 @@ describe("Korythos QRVM pending", function () {
         from,
         to: RECEIVER,
         value: "0x2a",
-        maxFeePerGas: "0x0",
-        maxPriorityFeePerGas: "0x0",
       },
     ]);
     assert.strictEqual(estimatedGas, "0x5208");
@@ -760,8 +758,6 @@ describe("Korythos QRVM pending", function () {
         to: RECEIVER,
         value: "0x2a",
         gas: estimatedGas,
-        maxFeePerGas: "0x0",
-        maxPriorityFeePerGas: "0x0",
       },
     ]);
 
@@ -812,8 +808,6 @@ describe("Korythos QRVM pending", function () {
         from,
         data: LOGGING_INIT_CODE,
         gas: "0x186a0",
-        maxFeePerGas: "0x0",
-        maxPriorityFeePerGas: "0x0",
       },
     ]);
     const logPendingBlock = await kre.network.provider.send("qrl_getBlockByNumber", [
@@ -881,7 +875,7 @@ module.exports = {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
-      accounts: [{ address: localAccountAddress, balance: "1000000000000" }],
+      accounts: [{ address: localAccountAddress, balance: "1000000000000000000000000" }],
       blockGasLimit: 20000000,
       throwOnTransactionFailures: true,
       stackTraces: ${stackTraces},
@@ -1070,7 +1064,7 @@ module.exports = {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
-      accounts: [{ address: localAccountAddress, balance: "1000000000000" }],
+      accounts: [{ address: localAccountAddress, balance: "1000000000000000000000000" }],
       blockGasLimit: 20000000,
       initialDate: "2026-01-01T00:00:00Z",
     },

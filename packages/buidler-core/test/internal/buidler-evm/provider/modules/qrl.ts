@@ -650,6 +650,49 @@ describe("QRL module", function () {
     );
   });
 
+  it("fills the fees a transaction leaves out, as go-qrl does", async function () {
+    const createdTransactions: Array<Record<string, any>> = [];
+    const module = createModule({
+      createdTransactions,
+      baseFee: bigint(10),
+      suggestedTip: bigint(1),
+    });
+    const send = (fees: Record<string, string>) =>
+      module.processRequest("qrl_sendTransaction", [
+        { from: ADDRESS, to: COINBASE, ...fees },
+      ]);
+
+    assert.equal(
+      await module.processRequest("qrl_maxPriorityFeePerGas"),
+      "0x1"
+    );
+
+    // Neither: the suggested tip, over twice the base fee.
+    await send({});
+    assert.equal(createdTransactions[0].gasTipCap, bigint(1));
+    assert.equal(createdTransactions[0].gasFeeCap, bigint(21));
+
+    // Its own tip, over twice the base fee.
+    await send({ maxPriorityFeePerGas: "0x5" });
+    assert.equal(createdTransactions[1].gasTipCap, bigint(5));
+    assert.equal(createdTransactions[1].gasFeeCap, bigint(25));
+
+    // Its own fee cap is kept.
+    await send({ maxFeePerGas: "0x7" });
+    assert.equal(createdTransactions[2].gasTipCap, bigint(1));
+    assert.equal(createdTransactions[2].gasFeeCap, bigint(7));
+
+    // A call and an estimation that name no fee pay none.
+    await module.processRequest("qrl_call", [{ from: ADDRESS, to: COINBASE }]);
+    await module.processRequest("qrl_estimateGas", [
+      { from: ADDRESS, to: COINBASE },
+    ]);
+    for (const index of [3, 4]) {
+      assert.equal(createdTransactions[index].gasTipCap, bigint(0));
+      assert.equal(createdTransactions[index].gasFeeCap, bigint(0));
+    }
+  });
+
   it("rejects unknown methods", async function () {
     await assertRejects(
       () => createModule().processRequest("qrl_unknown"),
@@ -659,6 +702,8 @@ describe("QRL module", function () {
 });
 
 interface ModuleTestOptions {
+  baseFee?: bigint;
+  suggestedTip?: bigint;
   seenAddresses?: string[];
   createdTransactions?: Array<Record<string, any>>;
   calls?: any[];
@@ -704,6 +749,8 @@ function createModule(options: ModuleTestOptions = {}): QrlModule {
         Buffer.from(hash).equals(Buffer.from(bytes(4))) ? receipt : undefined,
       getCoinbaseAddress: async () => ({ toString: () => COINBASE }),
       getGasPrice: async () => bigint(0),
+      getBaseFee: async () => options.baseFee ?? bigint(0),
+      getMaxPriorityFeePerGas: async () => options.suggestedTip ?? bigint(0),
       getBlockGasLimit: async () => bigint(1000),
       getCode: async () => new Uint8Array([0x60, 0x01]),
       getPendingCode: async () => new Uint8Array([0x60, 0x02]),

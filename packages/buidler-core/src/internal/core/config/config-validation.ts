@@ -118,6 +118,7 @@ const KorythosQrvmNetworkConfig = t.type({
   loggingEnabled: optional(t.boolean),
   consoleLog: optional(t.boolean),
   blockGasLimit: optional(t.number),
+  initialBaseFeePerGas: optional(t.union([t.string, t.number])),
   initialDate: optional(t.string),
   throwOnTransactionFailures: optional(t.boolean),
   throwOnCallFailures: optional(t.boolean),

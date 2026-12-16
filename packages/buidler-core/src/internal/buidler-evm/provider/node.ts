@@ -567,7 +567,7 @@ export class KorythosNode extends EventEmitter {
       vm: this._createVm(stateManager, false, collector.listener),
       context: {
         chainId: this._context.chainId ?? one,
-        baseFee: this._context.baseFee ?? latestBlock.header.baseFee,
+        baseFee: this._baseFeeAfter(latestBlock),
         coinbase: this._context.coinbase ?? latestBlock.header.coinbase,
         blockNumber: (latestBlock.header.number as bigint) + one,
         timestamp:
@@ -575,7 +575,8 @@ export class KorythosNode extends EventEmitter {
           this._pendingBlockTimestamp ??
           this._calculateNextBlockTimestamp(latestBlock),
         gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
-        noBaseFee: this._context.noBaseFee ?? true,
+        // As in go-qrl, an estimation that names no fee pays none.
+        noBaseFee: true,
         ...(await this._getNextBlockEnvironment(latestBlock)),
       },
     });
@@ -697,8 +698,35 @@ export class KorythosNode extends EventEmitter {
     return this._context.coinbase ?? latestBlock.header.coinbase;
   }
 
+  /**
+   * What go-qrl answers qrl_gasPrice with: the tip it suggests over the base
+   * fee of the latest block.
+   */
   public async getGasPrice(): Promise<bigint> {
-    return (global as any).BigInt(0);
+    const baseFee: bigint = await this.getBaseFee();
+    const tip: bigint = await this.getMaxPriorityFeePerGas();
+    return baseFee + tip;
+  }
+
+  /**
+   * The base fee of the latest block, and 0 on a chain without a base fee.
+   */
+  public async getBaseFee(): Promise<bigint> {
+    if (!this._hasBaseFee()) {
+      return (global as any).BigInt(0);
+    }
+
+    return (await this._getLatestBlock()).header.baseFee;
+  }
+
+  /**
+   * The tip a transaction is advised to offer: the 1 planck go-qrl's
+   * developer mode suggests on a new chain, and 0 on a chain without a base
+   * fee. A go-qrl node goes on to follow the tips of recent transactions;
+   * the local network stays at 1.
+   */
+  public async getMaxPriorityFeePerGas(): Promise<bigint> {
+    return (global as any).BigInt(this._hasBaseFee() ? 1 : 0);
   }
 
   public async newFilter(criteria: QRLLogFilter): Promise<bigint> {
@@ -953,7 +981,7 @@ export class KorythosNode extends EventEmitter {
       vm: this._createVm(stateManager, false),
       context: {
         chainId: this._context.chainId ?? one,
-        baseFee: this._context.baseFee ?? latestBlock.header.baseFee,
+        baseFee: this._baseFeeAfter(latestBlock),
         coinbase: this._context.coinbase ?? latestBlock.header.coinbase,
         blockNumber: latestBlockNumber + one,
         timestamp:
@@ -961,7 +989,8 @@ export class KorythosNode extends EventEmitter {
           this._pendingBlockTimestamp ??
           this._calculateNextBlockTimestamp(latestBlock),
         gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
-        noBaseFee: this._context.noBaseFee ?? true,
+        // As in go-qrl, an estimation that names no fee pays none.
+        noBaseFee: true,
         ...(await this._getNextBlockEnvironment(latestBlock)),
       },
     };
@@ -1210,10 +1239,7 @@ export class KorythosNode extends EventEmitter {
           options.gasLimit ??
           this._context.gasLimit ??
           latestBlock.header.gasLimit,
-        baseFee:
-          options.baseFee ??
-          this._context.baseFee ??
-          latestBlock.header.baseFee,
+        baseFee: options.baseFee ?? this._baseFeeAfter(latestBlock),
         coinbase:
           options.coinbase ??
           this._context.coinbase ??
@@ -1281,7 +1307,9 @@ export class KorythosNode extends EventEmitter {
               : latestBlock.header.timestamp),
           gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
           chainId: this._context.chainId ?? (global as any).BigInt(1),
-          baseFee: this._context.baseFee ?? latestBlock.header.baseFee,
+          baseFee: usePendingState
+            ? this._baseFeeAfter(latestBlock)
+            : this._context.baseFee ?? latestBlock.header.baseFee,
           gasPrice: call.gasPrice,
           ...(usePendingState
             ? await this._getNextBlockEnvironment(latestBlock)
@@ -1471,7 +1499,7 @@ export class KorythosNode extends EventEmitter {
         number: blockNumber,
         timestamp,
         gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
-        baseFee: this._context.baseFee ?? latestBlock.header.baseFee,
+        baseFee: this._baseFeeAfter(latestBlock),
         coinbase: this._context.coinbase ?? latestBlock.header.coinbase,
         random: this._calculateNextBlockRandom(latestBlock),
         transactionsRoot,
@@ -1600,7 +1628,7 @@ export class KorythosNode extends EventEmitter {
         sender,
         context: {
           chainId: this._context.chainId ?? (global as any).BigInt(1),
-          baseFee: this._context.baseFee ?? latestBlock.header.baseFee,
+          baseFee: this._baseFeeAfter(latestBlock),
           coinbase: this._context.coinbase ?? latestBlock.header.coinbase,
           blockNumber: latestBlockNumber + one,
           timestamp,
@@ -1660,7 +1688,7 @@ export class KorythosNode extends EventEmitter {
         sender,
         context: {
           chainId: this._context.chainId ?? one,
-          baseFee: this._context.baseFee ?? latestBlock.header.baseFee,
+          baseFee: this._baseFeeAfter(latestBlock),
           coinbase: this._context.coinbase ?? latestBlock.header.coinbase,
           blockNumber,
           timestamp,
@@ -1690,7 +1718,7 @@ export class KorythosNode extends EventEmitter {
           number: blockNumber,
           timestamp,
           gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
-          baseFee: this._context.baseFee ?? latestBlock.header.baseFee,
+          baseFee: this._baseFeeAfter(latestBlock),
           coinbase: this._context.coinbase ?? latestBlock.header.coinbase,
           random: this._calculateNextBlockRandom(latestBlock),
           transactionsRoot,
@@ -1860,6 +1888,31 @@ export class KorythosNode extends EventEmitter {
       latestBlockNumber + one,
       this._calculateNextBlockRandom(latestBlock)
     );
+  }
+
+  private _hasBaseFee(): boolean {
+    return this._context.noBaseFee === false;
+  }
+
+  /**
+   * The base fee of the block after `parent`. On a chain with a base fee it
+   * moves as go-qrl moves it: it stays where the parent used half of its gas
+   * limit, and goes up or down by an eighth at most with what the parent used
+   * above or below that. On a chain without one it is the parent's.
+   */
+  private _baseFeeAfter(parent: Block): bigint {
+    if (this._context.baseFee !== undefined) {
+      return this._context.baseFee;
+    }
+
+    if (
+      this._hasBaseFee() &&
+      typeof parent.header.calcNextBaseFee === "function"
+    ) {
+      return parent.header.calcNextBaseFee();
+    }
+
+    return parent.header.baseFee;
   }
 
   /**

@@ -101,6 +101,11 @@ export class QrlModule {
       case "qrl_gasPrice":
         return this._gasPriceAction(...this._gasPriceParams(params));
 
+      case "qrl_maxPriorityFeePerGas":
+        return this._maxPriorityFeePerGasAction(
+          ...this._maxPriorityFeePerGasParams(params)
+        );
+
       case "qrl_getBalance":
         return this._getBalanceAction(...this._getBalanceParams(params));
 
@@ -376,6 +381,16 @@ export class QrlModule {
 
   private async _gasPriceAction(): Promise<string> {
     return numberToRpcQuantity(await this._node.getGasPrice());
+  }
+
+  // qrl_maxPriorityFeePerGas
+
+  private _maxPriorityFeePerGasParams(params: any[]): [] {
+    return validateParams(params);
+  }
+
+  private async _maxPriorityFeePerGasAction(): Promise<string> {
+    return numberToRpcQuantity(await this._node.getMaxPriorityFeePerGas());
   }
 
   // qrl_getBalance
@@ -747,7 +762,8 @@ export class QrlModule {
     const { transaction, sender } = await this._createTransaction(
       request,
       true,
-      this._config.defaultGasLimit
+      this._config.defaultGasLimit,
+      true
     );
     return this._submitTransaction(
       this._node.runTransaction(transaction, sender)
@@ -836,7 +852,8 @@ export class QrlModule {
   private async _createTransaction(
     request: QrlExecutionRequest,
     usePendingState: boolean,
-    defaultGasLimit: bigint
+    defaultGasLimit: bigint,
+    fillFees: boolean = false
   ): Promise<{ transaction: any; sender: any }> {
     if (request.from === undefined) {
       throw new InvalidArgumentsError(
@@ -850,11 +867,12 @@ export class QrlModule {
         ? await this._node.getPendingAccountNonce(sender)
         : await this._node.getAccountNonce(sender));
     const gasLimit = this._resolveGasLimit(request, defaultGasLimit);
+    const { gasTipCap, gasFeeCap } = await this._resolveFees(request, fillFees);
     const transaction = this._config.createTransaction({
       chainId: this._config.chainId,
       nonce,
-      gasTipCap: request.maxPriorityFeePerGas ?? (global as any).BigInt(0),
-      gasFeeCap: request.maxFeePerGas ?? (global as any).BigInt(0),
+      gasTipCap,
+      gasFeeCap,
       gasLimit,
       to:
         request.to === undefined
@@ -864,6 +882,36 @@ export class QrlModule {
       data: request.data ?? new Uint8Array(0),
     });
     return { transaction, sender };
+  }
+
+  /**
+   * The fees of a request. A call or an estimation that names none pays
+   * none. A transaction that leaves one out gets what go-qrl gives it: the
+   * tip the node suggests, and that tip over twice the base fee of the latest
+   * block as the most it pays.
+   */
+  private async _resolveFees(
+    request: QrlExecutionRequest,
+    fillFees: boolean
+  ): Promise<{ gasTipCap: bigint; gasFeeCap: bigint }> {
+    const zero: bigint = (global as any).BigInt(0);
+    if (!fillFees) {
+      return {
+        gasTipCap: request.maxPriorityFeePerGas ?? zero,
+        gasFeeCap: request.maxFeePerGas ?? zero,
+      };
+    }
+
+    const gasTipCap: bigint =
+      request.maxPriorityFeePerGas ??
+      (await this._node.getMaxPriorityFeePerGas());
+    if (request.maxFeePerGas !== undefined) {
+      return { gasTipCap, gasFeeCap: request.maxFeePerGas };
+    }
+
+    const two: bigint = (global as any).BigInt(2);
+    const baseFee: bigint = await this._node.getBaseFee();
+    return { gasTipCap, gasFeeCap: gasTipCap + two * baseFee };
   }
 
   private _resolveGasLimit(

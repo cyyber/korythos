@@ -10,6 +10,8 @@ import { expectKorythosErrorAsync } from "../../../helpers/errors";
 
 const SENDER = `Q${"01".repeat(64)}`;
 const RECEIVER = `Q${"02".repeat(64)}`;
+// Enough to pay the fees of a chain that has the base fee of go-qrl.
+const RICH_BALANCE = "1000000000000000000000000";
 const PACKAGE_ROOT = path.join(__dirname, "..", "..", "..", "..");
 const KORYTHOS_ROOT = path.join(PACKAGE_ROOT, "..", "..");
 const ZOND_ROOT = path.dirname(KORYTHOS_ROOT);
@@ -20,16 +22,40 @@ const LOCAL_QRLJS_MONOREPO_PATH = path.join(
 const QRLJS_MONOREPO_PATH =
   process.env.QRLJS_MONOREPO_PATH ?? LOCAL_QRLJS_MONOREPO_PATH;
 
+// The base fee go-qrl gives the block after `parent`: it stays where the parent
+// used half of its gas limit, and moves by an eighth at most with what it used
+// above or below that.
+function baseFeeAfter(parent: any): bigint {
+  const big = (value: string | number): bigint => (global as any).BigInt(value);
+  const baseFee = big(parent.baseFeePerGas);
+  const gasUsed = big(parent.gasUsed);
+  const target = big(parent.gasLimit) / big(2);
+  // tslint:disable-next-line:strict-comparisons
+  if (gasUsed === target) {
+    return baseFee;
+  }
+  // tslint:disable-next-line:strict-comparisons
+  if (gasUsed > target) {
+    const increase = ((gasUsed - target) * baseFee) / target / big(8);
+    // tslint:disable-next-line:strict-comparisons
+    return baseFee + (increase < big(1) ? big(1) : increase);
+  }
+  return baseFee - ((target - gasUsed) * baseFee) / target / big(8);
+}
+
 function hasQrlJsMonorepoDist(): boolean {
   return fsExtra.pathExistsSync(
     path.join(QRLJS_MONOREPO_PATH, "packages", "vm", "dist", "cjs", "index.js")
   );
 }
 
+// A chain without a base fee, for the tests that count every planck of an
+// account that holds a thousand of them.
 function createLocalProvider() {
   return new KorythosQrvmProvider({
     chainId: 1337,
     blockGasLimit: 30000,
+    initialBaseFeePerGas: 0,
     qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
     accounts: [
       {
@@ -51,7 +77,7 @@ function createLocalProviderWithReverter(
     chainId: 1337,
     blockGasLimit: 20000000,
     qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
-    accounts: [{ address: SENDER, balance: "1000000000000" }],
+    accounts: [{ address: SENDER, balance: RICH_BALANCE }],
     ...overrides,
   });
 }
@@ -182,7 +208,7 @@ function createConsoleProvider(
     chainId: 1337,
     blockGasLimit: 20000000,
     qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
-    accounts: [{ address: SENDER, balance: "1000000000000" }],
+    accounts: [{ address: SENDER, balance: RICH_BALANCE }],
     automine,
     loggingEnabled: true,
   });
@@ -348,6 +374,7 @@ describe("Korythos QRVM provider", function () {
     const provider = new KorythosQrvmProvider({
       chainId: 1337,
       blockGasLimit: 30000,
+      initialBaseFeePerGas: 0,
       qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
       loggingEnabled: true,
       accounts: [{ address: SENDER, balance: "1000" }],
@@ -522,6 +549,175 @@ describe("Korythos QRVM provider", function () {
     const receipt = await provider.send("qrl_getTransactionReceipt", [txHash]);
     assert.equal(receipt.status, "0x1");
     assert.equal(receipt.blockNumber, "0x1");
+  });
+
+  it("starts at the base fee of go-qrl and moves it as go-qrl does", async () => {
+    const provider = createLocalProviderWithReverter();
+    const big = (value: string | number): bigint =>
+      (global as any).BigInt(value);
+    const latestBlock = () =>
+      provider.send("qrl_getBlockByNumber", ["latest", false]);
+    const balanceOf = async (address: string): Promise<bigint> =>
+      big(await provider.send("qrl_getBalance", [address]));
+
+    // 100 Shor, in a block that may hold what the network was given.
+    const genesis = await latestBlock();
+    assert.equal(genesis.baseFeePerGas, "0x174876e800");
+    assert.equal(genesis.gasLimit, "0x1312d00");
+    assert.equal(await provider.send("qrl_maxPriorityFeePerGas"), "0x1");
+    assert.equal(await provider.send("qrl_gasPrice"), "0x174876e801");
+
+    const coinbase = await provider.send("qrl_coinbase");
+    const senderBefore = await balanceOf(SENDER);
+    const coinbaseBefore = await balanceOf(coinbase);
+    const txHash = await provider.send("qrl_sendTransaction", [
+      { from: SENDER, to: RECEIVER, value: "0x7", gas: "0x5208" },
+    ]);
+
+    // The fees it left out: the suggested tip, over twice the base fee of
+    // the latest block.
+    const sent = await provider.send("qrl_getTransactionByHash", [txHash]);
+    assert.equal(sent.maxPriorityFeePerGas, "0x1");
+    assert.equal(sent.maxFeePerGas, "0x2e90edd001");
+
+    // The genesis block used no gas, so the base fee fell by an eighth.
+    const first = await latestBlock();
+    assert.equal(first.baseFeePerGas, "0x145f680b00");
+    assert.equal(first.gasUsed, "0x5208");
+    const receipt = await provider.send("qrl_getTransactionReceipt", [txHash]);
+    assert.equal(receipt.effectiveGasPrice, "0x145f680b01");
+    assert.equal(sent.gasPrice, "0x145f680b01");
+
+    // The sender paid the base fee and the tip; the coinbase got the tip.
+    const gasUsed = big(21000);
+    assert.equal(
+      (await balanceOf(SENDER)).toString(),
+      (senderBefore - big(7) - gasUsed * big("87500000001")).toString()
+    );
+    assert.equal(
+      (await balanceOf(coinbase)).toString(),
+      (coinbaseBefore + gasUsed).toString()
+    );
+
+    await provider.send("qrl_mine", []);
+    const second = await latestBlock();
+    assert.equal(
+      big(second.baseFeePerGas).toString(),
+      baseFeeAfter(first).toString()
+    );
+    assert.equal(
+      big(await provider.send("qrl_gasPrice")).toString(),
+      (big(second.baseFeePerGas) + big(1)).toString()
+    );
+  });
+
+  it("raises the base fee after a block that is more than half full", async () => {
+    const provider = new KorythosQrvmProvider({
+      chainId: 1337,
+      blockGasLimit: 40000,
+      qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+      accounts: [{ address: SENDER, balance: RICH_BALANCE }],
+    });
+    const big = (value: string | number): bigint =>
+      (global as any).BigInt(value);
+
+    await provider.send("qrl_sendTransaction", [
+      { from: SENDER, to: RECEIVER, value: "0x1", gas: "0x5208" },
+    ]);
+    const full = await provider.send("qrl_getBlockByNumber", ["latest", false]);
+    await provider.send("qrl_mine", []);
+    const next = await provider.send("qrl_getBlockByNumber", ["latest", false]);
+
+    assert.equal(full.gasUsed, "0x5208");
+    // tslint:disable-next-line:strict-comparisons
+    assert.isTrue(big(next.baseFeePerGas) > big(full.baseFeePerGas));
+    assert.equal(
+      big(next.baseFeePerGas).toString(),
+      baseFeeAfter(full).toString()
+    );
+  });
+
+  it("refuses a transaction that offers less than the base fee", async () => {
+    const provider = createLocalProviderWithReverter();
+
+    let caught: any;
+    try {
+      await provider.send("qrl_sendTransaction", [
+        {
+          from: SENDER,
+          to: RECEIVER,
+          value: "0x1",
+          gas: "0x5208",
+          maxFeePerGas: "0x1",
+          maxPriorityFeePerGas: "0x1",
+        },
+      ]);
+    } catch (error) {
+      caught = error;
+    }
+
+    assert.isDefined(caught);
+    assert.match(caught.message, /below base fee/);
+    assert.equal(await provider.send("qrl_blockNumber"), "0x0");
+
+    // A call or an estimation that names no fee pays none, as in go-qrl.
+    assert.equal(
+      await provider.send("qrl_estimateGas", [
+        { from: SENDER, to: RECEIVER, value: "0x1" },
+      ]),
+      "0x5208"
+    );
+  });
+
+  it("has no base fee with initialBaseFeePerGas 0", async () => {
+    const provider = createLocalProvider();
+    const latestBlock = () =>
+      provider.send("qrl_getBlockByNumber", ["latest", false]);
+
+    assert.equal((await latestBlock()).baseFeePerGas, "0x0");
+    assert.equal(await provider.send("qrl_gasPrice"), "0x0");
+    assert.equal(await provider.send("qrl_maxPriorityFeePerGas"), "0x0");
+
+    // Each transfer fills more than half of its block, and still pays nothing.
+    for (const _ of [1, 2]) {
+      await provider.send("qrl_sendTransaction", [
+        { from: SENDER, to: RECEIVER, value: "0x1", gas: "0x5208" },
+      ]);
+    }
+
+    assert.equal((await latestBlock()).baseFeePerGas, "0x0");
+    assert.equal(await provider.send("qrl_getBalance", [SENDER]), "0x3e6");
+    assert.equal(await provider.send("qrl_getBalance", [RECEIVER]), "0x2");
+  });
+
+  it("starts at a configured initialBaseFeePerGas", async () => {
+    for (const [configured, expected] of [
+      ["1000000000", "0x3b9aca00"],
+      ["0x3b9aca00", "0x3b9aca00"],
+      [7, "0x7"],
+    ] as Array<[string | number, string]>) {
+      const provider = new KorythosQrvmProvider({
+        chainId: 1337,
+        qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+        initialBaseFeePerGas: configured,
+      });
+      const genesis = await provider.send("qrl_getBlockByNumber", [
+        "latest",
+        false,
+      ]);
+      assert.equal(genesis.baseFeePerGas, expected);
+    }
+
+    for (const invalid of ["a lot", "-1", "1.5", -1, 1.5]) {
+      const provider = new KorythosQrvmProvider({
+        qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+        initialBaseFeePerGas: invalid,
+      });
+      await expectKorythosErrorAsync(
+        () => provider.send("qrl_chainId"),
+        ERRORS.NETWORK.INVALID_INITIAL_BASE_FEE
+      );
+    }
   });
 
   it("keeps direct provider quantities strict", async () => {
@@ -931,7 +1127,9 @@ describe("Korythos QRVM provider", function () {
     assert.equal(tx.blockHash, block.hash);
     assert.equal(tx.blockNumber, block.number);
     assert.equal(tx.transactionIndex, "0x0");
-    assert.equal(tx.gasPrice, "0x0");
+    // What it paid for a unit of gas: the base fee of its block and its tip.
+    assert.equal(block.baseFeePerGas, "0x145f680b00");
+    assert.equal(tx.gasPrice, "0x145f680b01");
     assert.deepEqual(tx.accessList, []);
     assert.equal(tx.extraParams, "0x");
     assert.match(tx.descriptor, /^0x[0-9a-f]{6}$/);
@@ -940,6 +1138,7 @@ describe("Korythos QRVM provider", function () {
 
     const receipt = await provider.send("qrl_getTransactionReceipt", [tx.hash]);
     assert.equal(receipt.type, "0x2");
+    assert.equal(receipt.effectiveGasPrice, tx.gasPrice);
     assert.isNull(receipt.to);
     assert.match(receipt.contractAddress, /^Q[0-9a-fA-F]{128}$/);
   });
@@ -991,7 +1190,7 @@ describe("Korythos QRVM provider", function () {
       chainId: 1337,
       blockGasLimit: 20000000,
       qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
-      accounts: [{ address: signerAddress, balance: "1000000000000" }],
+      accounts: [{ address: signerAddress, balance: RICH_BALANCE }],
     });
 
     // Build and sign the transaction fully offline with qrljs + the ML-DSA
@@ -1013,8 +1212,8 @@ describe("Korythos QRVM provider", function () {
     const unsigned = new txQrl.DynamicFeeTransaction({
       chainId: (global as any).BigInt(1337),
       nonce: (global as any).BigInt(0),
-      gasTipCap: (global as any).BigInt(0),
-      gasFeeCap: (global as any).BigInt(0),
+      gasTipCap: (global as any).BigInt(1),
+      gasFeeCap: (global as any).BigInt("200000000001"),
       gasLimit: (global as any).BigInt(21000),
       to: RECEIVER,
       value: (global as any).BigInt(7),
@@ -1025,8 +1224,8 @@ describe("Korythos QRVM provider", function () {
     const signed = new txQrl.DynamicFeeTransaction({
       chainId: (global as any).BigInt(1337),
       nonce: (global as any).BigInt(0),
-      gasTipCap: (global as any).BigInt(0),
-      gasFeeCap: (global as any).BigInt(0),
+      gasTipCap: (global as any).BigInt(1),
+      gasFeeCap: (global as any).BigInt("200000000001"),
       gasLimit: (global as any).BigInt(21000),
       to: RECEIVER,
       value: (global as any).BigInt(7),
@@ -1060,8 +1259,8 @@ describe("Korythos QRVM provider", function () {
     const tampered = new txQrl.DynamicFeeTransaction({
       chainId: (global as any).BigInt(1337),
       nonce: (global as any).BigInt(1),
-      gasTipCap: (global as any).BigInt(0),
-      gasFeeCap: (global as any).BigInt(0),
+      gasTipCap: (global as any).BigInt(1),
+      gasFeeCap: (global as any).BigInt("200000000001"),
       gasLimit: (global as any).BigInt(21000),
       to: RECEIVER,
       value: (global as any).BigInt(7),
@@ -1348,10 +1547,12 @@ describe("Korythos QRVM provider", function () {
       chainId: 1,
       from: SENDER,
       qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
-      accounts: [{ address: SENDER, balance: "1000" }],
-      blockGasLimit: 30000,
+      accounts: [{ address: SENDER, balance: RICH_BALANCE }],
     });
 
+    // Neither gas nor a fee is given: Korythos estimates the one and asks the
+    // network for the other, as it does on a go-qrl network.
+    const gasPrice = await provider.send("qrl_gasPrice");
     const txHash = await provider.send("qrl_sendTransaction", [
       {
         to: RECEIVER,
@@ -1361,5 +1562,11 @@ describe("Korythos QRVM provider", function () {
 
     assert.match(txHash, /^0x[0-9a-f]{128}$/i);
     assert.equal(await provider.send("qrl_blockNumber"), "0x1");
+    const sent = await provider.send("qrl_getTransactionByHash", [txHash]);
+    assert.equal(sent.gas, "0x5208");
+    assert.equal(sent.maxFeePerGas, gasPrice);
+    const receipt = await provider.send("qrl_getTransactionReceipt", [txHash]);
+    assert.equal(receipt.status, "0x1");
+    assert.equal(await provider.send("qrl_getBalance", [RECEIVER]), "0x1");
   });
 });

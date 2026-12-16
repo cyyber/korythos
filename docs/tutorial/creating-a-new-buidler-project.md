@@ -33,9 +33,9 @@ const accounts =
     : [process.env.QRL_ACCOUNT_SEED];
 
 const localAccounts = [
-  { address: "Q" + "01".repeat(64), balance: "1000000000000" },
-  { address: "Q" + "02".repeat(64), balance: "1000000000000" },
-  { address: "Q" + "03".repeat(64), balance: "1000000000000" },
+  { address: "Q" + "01".repeat(64), balance: "1000000000000000000000000" },
+  { address: "Q" + "02".repeat(64), balance: "1000000000000000000000000" },
+  { address: "Q" + "03".repeat(64), balance: "1000000000000000000000000" },
 ];
 
 module.exports = {

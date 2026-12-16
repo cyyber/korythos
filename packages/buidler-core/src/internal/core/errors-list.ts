@@ -367,6 +367,15 @@ Remove one of the entries or make the addresses identical.`,
 
 Use an ISO 8601 date string, e.g. \`2026-01-01T00:00:00Z\`.`,
     },
+    INVALID_INITIAL_BASE_FEE: {
+      number: 132,
+      message:
+        "Invalid initialBaseFeePerGas %value%. Use a non-negative whole number of planck, as a number or a decimal or 0x string.",
+      title: "Invalid initialBaseFeePerGas network config value",
+      description: `The \`initialBaseFeePerGas\` value of the \`korythosqrvm\` network is not a non-negative whole number.
+
+Use a number, or a decimal or 0x string for a value above the safe integers, e.g. \`"100000000000"\` for 100 Shor. \`0\` turns the base fee off.`,
+    },
   },
   TASK_DEFINITIONS: {
     PARAM_AFTER_VARIADIC: {

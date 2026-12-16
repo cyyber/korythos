@@ -43,6 +43,13 @@ export interface KorythosQrvmNetworkConfig extends CommonNetworkConfig {
   loggingEnabled?: boolean;
   blockGasLimit?: number;
   /**
+   * Base fee of the genesis block, in planck for a unit of gas: a number or
+   * a decimal or 0x string. It defaults to the 100 Shor a go-qrl chain starts
+   * at, and then moves with every block as go-qrl moves it. `0` turns the
+   * base fee off: it stays 0 and a transaction may pay nothing.
+   */
+  initialBaseFeePerGas?: string | number;
+  /**
    * Genesis block timestamp as an ISO 8601 date string. Later blocks are then
    * `parent + 1` second. Without it the chain keeps the time of the clock, as
    * a go-qrl node does. Either way `qrl_increaseTime` /

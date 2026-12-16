@@ -42,6 +42,38 @@ describe("Korythos QRL node empty block mining", function () {
     assert.strictEqual(await node.getLatestBlock(), block);
   });
 
+  it("Moves the base fee only on a chain that has one", async function () {
+    const genesisHeader = {
+      timestamp: bigint(10),
+      gasLimit: bigint(1_000_000),
+      baseFee: bigint(80),
+      calcNextBaseFee: () => bigint(70),
+    };
+
+    // Without a base fee the block has the base fee of its parent.
+    const free = await KorythosNode.create(createRuntime(), { genesisHeader });
+    assert.equal((await free.mineEmptyBlock()).header.baseFee, bigint(80));
+    assert.equal(await free.getBaseFee(), bigint(0));
+    assert.equal(await free.getMaxPriorityFeePerGas(), bigint(0));
+    assert.equal(await free.getGasPrice(), bigint(0));
+
+    // With one it has the base fee the header of its parent works out.
+    const priced = await KorythosNode.create(createRuntime(), {
+      genesisHeader,
+      context: { noBaseFee: false },
+    });
+    assert.equal(await priced.getBaseFee(), bigint(80));
+    assert.equal(await priced.getMaxPriorityFeePerGas(), bigint(1));
+    assert.equal(await priced.getGasPrice(), bigint(81));
+    assert.equal((await priced.mineEmptyBlock()).header.baseFee, bigint(70));
+
+    // A base fee that is given outright still wins.
+    assert.equal(
+      (await priced.mineEmptyBlock({ baseFee: bigint(4) })).header.baseFee,
+      bigint(4)
+    );
+  });
+
   it("Applies explicit QRL header overrides", async function () {
     const node = await KorythosNode.create(createRuntime(), {
       genesisHeader: {

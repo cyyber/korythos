@@ -60,6 +60,8 @@ const log = debug("buidler:core:qrl:stack-traces");
 const DEFAULT_CHAIN_ID = 1;
 // The most go-qrl allows a block (params.MaxGasLimit).
 const DEFAULT_BLOCK_GAS_LIMIT = 20000000;
+// The base fee a go-qrl chain starts at (params.InitialBaseFee): 100 Shor.
+const DEFAULT_INITIAL_BASE_FEE = "100000000000";
 
 const PRIVATE_RPC_METHODS = new Set(["qrl_getStackTraceFailuresCount"]);
 
@@ -326,10 +328,18 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
       utilQrl,
       this._chainId
     );
+    // A go-qrl chain starts at a base fee of 100 Shor, which then moves with
+    // every block. A project may start elsewhere, or at 0 to have no base fee.
+    const initialBaseFee =
+      config.initialBaseFeePerGas === undefined
+        ? (blockQrl as any).INITIAL_BASE_FEE ??
+          toRuntimeBigInt(DEFAULT_INITIAL_BASE_FEE)
+        : parseInitialBaseFee(config.initialBaseFeePerGas);
     const context = {
       chainId: toRuntimeBigInt(this._chainId),
       gasLimit: toRuntimeBigInt(this._blockGasLimit),
-      noBaseFee: true,
+      // tslint:disable-next-line:strict-comparisons
+      noBaseFee: initialBaseFee === toRuntimeBigInt(0),
     };
     const consoleLogListener =
       config.consoleLog === false
@@ -344,7 +354,11 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
       {
         accounts,
         automine: config.automine ?? true,
-        genesisHeader: { timestamp: initialTimestamp },
+        genesisHeader: {
+          timestamp: initialTimestamp,
+          baseFee: initialBaseFee,
+          gasLimit: toRuntimeBigInt(this._blockGasLimit),
+        },
         clock,
         rawTransactionSigner,
         context,
@@ -723,6 +737,20 @@ function parseLocalAccountBalance(balance: string | number | undefined): any {
 
 function toRuntimeBigInt(value: any): any {
   return (global as any).BigInt(value);
+}
+
+function parseInitialBaseFee(value: string | number): any {
+  const isWholeNumber =
+    typeof value === "number"
+      ? Number.isSafeInteger(value) && value >= 0
+      : /^(?:0[xX][0-9a-fA-F]+|[0-9]+)$/.test(value);
+  if (!isWholeNumber) {
+    throw new KorythosError(ERRORS.NETWORK.INVALID_INITIAL_BASE_FEE, {
+      value: String(value),
+    });
+  }
+
+  return toRuntimeBigInt(value);
 }
 
 function parseInitialDate(initialDate: string): any {

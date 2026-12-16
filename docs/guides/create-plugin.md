@@ -106,7 +106,12 @@ module.exports = {
   networks: {
     korythosqrvm: {
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
-      accounts: [{ address: "Q" + "01".repeat(64), balance: "1000000000000" }],
+      accounts: [
+        {
+          address: "Q" + "01".repeat(64),
+          balance: "1000000000000000000000000",
+        },
+      ],
     },
   },
 };

@@ -147,7 +147,12 @@ module.exports = {
       chainId: 1,
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
-      accounts: [{ address: localAccountAddress, balance: "1000000000000" }],
+      accounts: [
+        {
+          address: localAccountAddress,
+          balance: "1000000000000000000000000",
+        },
+      ],
       blockGasLimit: 20000000,
     },
   },

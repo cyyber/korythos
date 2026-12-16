@@ -88,8 +88,41 @@ go-qrl network.
 
 `automine` defaults to `true`.
 
-`gas` and `gasPrice` can be fixed numbers or `"auto"`. The local provider
-returns `0x0` for `qrl_gasPrice`.
+`gas` and `gasPrice` can be fixed numbers or `"auto"`. With `"auto"` Korythos
+estimates the gas and asks the network for the fee, as it does on a go-qrl
+network.
+
+## Fees
+
+`korythosqrvm` has the base fee of a go-qrl chain. The genesis block starts at
+100 Shor (`100000000000` planck) for a unit of gas. Every block after it has
+the base fee go-qrl would give it: the same where its parent used half of its
+gas limit, and up to an eighth more or less with what the parent used above or
+below that. A transaction pays the base fee, which is burned, and its tip,
+which goes to the coinbase, so:
+
+- an account needs a balance that covers its fees: a transfer costs about
+  `0.002` Quanta at the starting base fee, so give test accounts whole Quanta
+  (`"1000000000000000000000000"` planck is a million of them),
+- a transaction that offers less than the base fee of its block is refused,
+- `qrl_gasPrice` answers the base fee of the latest block plus the suggested
+  tip, and `qrl_maxPriorityFeePerGas` answers the suggested tip. That tip is
+  always 1 planck, which is what go-qrl's developer mode suggests on a new
+  chain; a go-qrl node then follows the tips of recent transactions,
+- a `qrl_sendTransaction` that leaves a fee out gets what go-qrl gives it: the
+  suggested tip, and that tip over twice the base fee as the most it pays,
+- a `qrl_call` or `qrl_estimateGas` that names no fee pays none.
+
+Set `initialBaseFeePerGas` to start at another base fee. `0` turns the base
+fee off: it stays `0`, `qrl_gasPrice` answers `0x0`, and a transaction may pay
+nothing, which suits tests that count every planck of a balance:
+
+~~~js
+korythosqrvm: {
+  qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
+  initialBaseFeePerGas: 0,
+},
+~~~
 
 ## Running tests and scripts
 
@@ -159,7 +192,7 @@ VM provider. Korythos handles these methods directly:
 - `qrl_chainId`
 - `qrl_accounts`
 - `qrl_requestAccounts`
-- `qrl_gasPrice`
+- `qrl_gasPrice`, `qrl_maxPriorityFeePerGas`
 - `qrl_sendRawTransaction`
 - `qrl_sign` (for accounts configured with a seed)
 - `qrl_pendingTransactions`
@@ -344,6 +377,11 @@ addresses, not Ethereum-style `0x` addresses.
 
 If deployment fails because the sender is not managed, set `from` to one of the
 addresses in `networks.korythosqrvm.accounts` or pass `{ from }` explicitly.
+
+If a transaction fails with `QRL sender has insufficient funds`, the balance of
+the sender does not cover the value and the fee (the gas limit times the most
+the transaction pays for a unit of gas). Give the account a larger `balance`,
+or set `initialBaseFeePerGas: 0` to have no base fee; see [Fees](#fees).
 
 ## When to use HTTP instead
 

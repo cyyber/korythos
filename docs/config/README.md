@@ -151,6 +151,12 @@ seeds in environment variables and never commit them.
 `blockGasLimit` sets the local block gas limit. It defaults to `20000000`, the
 most go-qrl allows a block.
 
+`initialBaseFeePerGas` sets the base fee of the genesis block, in planck for a
+unit of gas, as a number or a decimal or `0x` string. It defaults to
+`"100000000000"`, the 100 Shor a go-qrl chain starts at, and the base fee then
+moves with every block as go-qrl moves it. `0` turns the base fee off; see the
+[korythosqrvm guide](../korythos-qrvm/README.md#fees).
+
 `automine` controls local mining behavior. The default local config enables it.
 
 `initialDate` sets the genesis block timestamp as an ISO 8601 date string
