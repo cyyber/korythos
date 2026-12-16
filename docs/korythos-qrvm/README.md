@@ -256,6 +256,10 @@ probes the connection on startup works against `korythosqrvm` too:
   and `qrl_getRawTransactionByBlockHashAndIndex`: the bytes of a transaction,
   as `qrl_sendRawTransaction` takes them, and `0x` where there is no such
   transaction
+- `qrl_fillTransaction`: the transaction `qrl_sendTransaction` would send for
+  a request, with its fees, its nonce and its gas filled in, as `tx` and as
+  its bytes `raw`. It is not signed and not sent: its signature and its
+  public key are zeros
 - `txpool_status`, `txpool_content`, `txpool_contentFrom` and
   `txpool_inspect`: the transactions that wait to be mined, by their sender
   and their nonce. With `automine` on there are none, since each is mined as
@@ -398,7 +402,7 @@ are pending.
 - `qrl_coinbase` and `qrl_mining` are answered by `korythosqrvm` only. A
   go-qrl node has neither; the coinbase of a block is its `miner` field.
 - A go-qrl node has methods that `korythosqrvm` does not:
-  `qrl_fillTransaction`, `qrl_createAccessList` and `qrl_getProof`.
+  `qrl_createAccessList` and `qrl_getProof`.
 - A transaction with a nonce above the next one is refused (`nonce too
   high`), as is one that offers less than the base fee. A go-qrl node takes
   both and keeps them waiting, which a chain that mines every transaction

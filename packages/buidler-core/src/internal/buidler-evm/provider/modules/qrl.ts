@@ -39,10 +39,12 @@ import {
   getRpcBlock,
   getRpcHeader,
   getRpcTransaction,
+  getRpcTransactionJson,
   getRpcTransactionReceipt,
   numberToRpcQuantity,
   RpcBlockOutput,
   RpcFeeHistoryOutput,
+  RpcFilledTransactionOutput,
   RpcHeaderOutput,
   RpcLogOutput,
   RpcTransactionOutput,
@@ -123,6 +125,11 @@ export class QrlModule {
 
       case "qrl_feeHistory":
         return this._feeHistoryAction(...this._feeHistoryParams(params));
+
+      case "qrl_fillTransaction":
+        return this._fillTransactionAction(
+          ...this._fillTransactionParams(params)
+        );
 
       case "qrl_gasPrice":
         return this._gasPriceAction(...this._gasPriceParams(params));
@@ -483,6 +490,28 @@ export class QrlModule {
       ...(percentiles.length === 0 ? {} : { reward }),
       baseFeePerGas: baseFees.map((value) => numberToRpcQuantity(value)),
       gasUsedRatio,
+    };
+  }
+
+  // qrl_fillTransaction
+
+  private _fillTransactionParams(params: any[]): [RpcCallRequest] {
+    return validateParams(params, rpcCallRequest);
+  }
+
+  /**
+   * The transaction qrl_sendTransaction would send for a request, not signed
+   * and not sent: for the one who asks to sign it and send its bytes. As in
+   * go-qrl, any account may be named as its sender, and none is the account
+   * of the zero address.
+   */
+  private async _fillTransactionAction(
+    request: RpcCallRequest
+  ): Promise<RpcFilledTransactionOutput> {
+    const { transaction } = await this._fillTransaction(request);
+    return {
+      raw: bufferToRpcData(transaction.serialize()),
+      tx: getRpcTransactionJson(transaction),
     };
   }
 
@@ -1001,48 +1030,7 @@ export class QrlModule {
       throw new InvalidInputError("unknown account");
     }
 
-    const { gasTipCap, gasFeeCap } = await this._resolveFees(request, true);
-    const withFees: QrlExecutionRequest = {
-      ...request,
-      maxFeePerGas: gasFeeCap,
-      maxPriorityFeePerGas: gasTipCap,
-    };
-
-    if (
-      request.data !== undefined &&
-      request.input !== undefined &&
-      !bytesEqual(request.data, request.input)
-    ) {
-      throw new InvalidInputError(
-        `both "data" and "input" are set and not equal. Please use "input" to pass transaction call data`
-      );
-    }
-    if (request.to === undefined && callDataOf(request).length === 0) {
-      throw new InvalidInputError(
-        "contract creation without any data provided"
-      );
-    }
-
-    // As in go-qrl, a transaction that names no gas limit gets the gas it is
-    // estimated to need.
-    const gas: bigint =
-      request.gas ?? (await this._estimateGas(withFees, true));
-
-    if (
-      request.chainId !== undefined &&
-      request.chainId !== this._config.chainId
-    ) {
-      throw new InvalidInputError(
-        `chainId does not match node's (have=${request.chainId}, want=${this._config.chainId})`
-      );
-    }
-
-    const { transaction, sender } = await this._createTransaction(
-      { ...withFees, gas },
-      true,
-      gas,
-      true
-    );
+    const { transaction, sender } = await this._fillTransaction(request);
     await this._refuseWhatGoQrlRefuses(transaction, sender, true);
     return this._submitTransaction(
       this._node.runTransaction(transaction, sender)
@@ -1126,6 +1114,53 @@ export class QrlModule {
 
   private async _unsubscribeAction(subscriptionId: bigint): Promise<boolean> {
     return this._node.unsubscribe(subscriptionId);
+  }
+
+  /**
+   * The transaction of a request, with what the request does not name
+   * filled in as go-qrl fills it in, in its order: the fees, the nonce the
+   * sender has next, the gas it is estimated to need, and the chain id.
+   */
+  private async _fillTransaction(
+    request: QrlExecutionRequest
+  ): Promise<{ transaction: any; sender: any }> {
+    const { gasTipCap, gasFeeCap } = await this._resolveFees(request, true);
+    const withFees: QrlExecutionRequest = {
+      ...this._withSender(request),
+      maxFeePerGas: gasFeeCap,
+      maxPriorityFeePerGas: gasTipCap,
+    };
+
+    if (
+      request.data !== undefined &&
+      request.input !== undefined &&
+      !bytesEqual(request.data, request.input)
+    ) {
+      throw new InvalidInputError(
+        `both "data" and "input" are set and not equal. Please use "input" to pass transaction call data`
+      );
+    }
+    if (request.to === undefined && callDataOf(request).length === 0) {
+      throw new InvalidInputError(
+        "contract creation without any data provided"
+      );
+    }
+
+    // As in go-qrl, a transaction that names no gas limit gets the gas it is
+    // estimated to need.
+    const gas: bigint =
+      request.gas ?? (await this._estimateGas(withFees, true));
+
+    if (
+      request.chainId !== undefined &&
+      request.chainId !== this._config.chainId
+    ) {
+      throw new InvalidInputError(
+        `chainId does not match node's (have=${request.chainId}, want=${this._config.chainId})`
+      );
+    }
+
+    return this._createTransaction({ ...withFees, gas }, true, gas, true);
   }
 
   private async _createTransaction(

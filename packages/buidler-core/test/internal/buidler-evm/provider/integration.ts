@@ -1036,6 +1036,142 @@ describe("Korythos QRVM provider", function () {
     }
   });
 
+  it("fills a transaction as go-qrl fills one", async () => {
+    const provider = new KorythosQrvmProvider({
+      chainId: 1337,
+      qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+      accounts: [{ address: SENDER, balance: RICH_BALANCE }],
+    });
+    const fill = (request: Record<string, any>) =>
+      provider.send("qrl_fillTransaction", [request]);
+    const refusal = async (request: Record<string, any>) => {
+      try {
+        await fill(request);
+      } catch (error) {
+        return error as any;
+      }
+      assert.fail("the transaction was filled");
+    };
+    const ZEROS = (bytes: number) => "00".repeat(bytes);
+
+    // The bytes and the hash a go-qrl node gave for the same request: a
+    // transaction that is not signed has a signature and a public key of
+    // zeros.
+    const named = await fill({
+      from: SENDER,
+      to: RECEIVER,
+      value: "0x1",
+      gas: "0x5208",
+      maxFeePerGas: "0x64",
+      maxPriorityFeePerGas: "0x2",
+      nonce: "0x7",
+    });
+    assert.equal(
+      named.raw,
+      `0x02f91c8c820539070264825208b840${"02".repeat(64)}0180c08300000080` +
+        `b91213${ZEROS(4627)}b90a20${ZEROS(2592)}`
+    );
+    assert.deepEqual(named.tx, {
+      type: "0x2",
+      chainId: "0x539",
+      nonce: "0x7",
+      to: RECEIVER,
+      gas: "0x5208",
+      maxPriorityFeePerGas: "0x2",
+      maxFeePerGas: "0x64",
+      value: "0x1",
+      input: "0x",
+      accessList: [],
+      descriptor: "0x000000",
+      extraParams: "0x",
+      signature: `0x${ZEROS(4627)}`,
+      publicKey: `0x${ZEROS(2592)}`,
+      hash:
+        "0x63095731c815e3a3cfe8ef3702c441e736ddd8038f1a832a97f982eb06d6b06d" +
+        "f1edc14a67e0c955dac1c38afc3a66af65c3c011935a69fa0e2cb459d78498d7",
+    });
+
+    // What a request leaves out is what qrl_sendTransaction would send: the
+    // tip the node suggests over twice the base fee, the next nonce of the
+    // sender, and the gas the transaction is estimated to need.
+    const big = (value: string | number): bigint =>
+      (global as any).BigInt(value);
+    const baseFee = big(
+      (await provider.send("qrl_getBlockByNumber", ["latest", false]))
+        .baseFeePerGas
+    );
+    const transfer = await fill({ from: SENDER, to: RECEIVER, value: "0x1" });
+    assert.equal(transfer.tx.gas, "0x5208");
+    assert.equal(transfer.tx.nonce, "0x0");
+    assert.equal(transfer.tx.chainId, "0x539");
+    assert.equal(transfer.tx.maxPriorityFeePerGas, "0x1");
+    assert.equal(
+      big(transfer.tx.maxFeePerGas).toString(),
+      (big(2) * baseFee + big(1)).toString()
+    );
+    const creation = await fill({
+      from: SENDER,
+      data:
+        "0x60075f55611234600555600c60145f39600c5ff3602a6001555f545f5260405ff3",
+    });
+    assert.isNull(creation.tx.to);
+    assert.equal(creation.tx.value, "0x0");
+    // The gas a go-qrl node estimated the same creation to need.
+    assert.equal(creation.tx.gas, "0x18743");
+    // Without a sender it is the transaction of the zero address.
+    assert.equal(
+      (await fill({ to: RECEIVER, value: "0x0", gas: "0x5208" })).tx.nonce,
+      "0x0"
+    );
+    assert.equal(
+      (await fill({ from: SENDER, to: RECEIVER, gas: "0x0" })).tx.gas,
+      "0x0"
+    );
+
+    // Nothing was sent, so nothing was mined and no nonce was used.
+    assert.equal(await provider.send("qrl_blockNumber"), "0x0");
+    assert.equal(
+      await provider.send("qrl_getTransactionCount", [SENDER, "pending"]),
+      "0x0"
+    );
+    // The next nonce is the one after those that were sent.
+    await provider.send("qrl_sendTransaction", [
+      { from: SENDER, to: RECEIVER, value: "0x1" },
+    ]);
+    assert.equal((await fill({ from: SENDER, to: RECEIVER })).tx.nonce, "0x1");
+
+    for (const [request, message] of [
+      [{ from: SENDER }, "contract creation without any data provided"],
+      [
+        { from: SENDER, to: RECEIVER, chainId: "0x1" },
+        "chainId does not match node's (have=1, want=1337)",
+      ],
+      [
+        {
+          from: SENDER,
+          to: RECEIVER,
+          maxFeePerGas: "0x1",
+          maxPriorityFeePerGas: "0x2",
+        },
+        "maxFeePerGas (0x1) < maxPriorityFeePerGas (0x2)",
+      ],
+      [
+        { from: SENDER, to: RECEIVER, data: "0x01", input: "0x02" },
+        `both "data" and "input" are set and not equal. Please use "input" to pass transaction call data`,
+      ],
+      // What the estimation of its gas says, where it fails.
+      [
+        { from: `Q${"09".repeat(64)}`, to: RECEIVER, value: "0x1" },
+        "insufficient funds for transfer",
+      ],
+      [{ from: SENDER, data: "0x5f5ffd" }, "execution reverted"],
+    ] as Array<[Record<string, any>, string]>) {
+      const error = await refusal(request);
+      assert.equal(error.message, message);
+      assert.equal(error.code, -32000);
+    }
+  });
+
   it("runs a call as go-qrl runs one", async () => {
     const STRANGER = `Q${"0a".repeat(64)}`;
     const provider = new KorythosQrvmProvider({

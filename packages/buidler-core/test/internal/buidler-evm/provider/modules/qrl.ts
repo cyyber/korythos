@@ -1254,6 +1254,114 @@ describe("QRL module", function () {
     );
   });
 
+  it("fills a transaction without sending it, as go-qrl does", async function () {
+    const createdTransactions: Array<Record<string, any>> = [];
+    const sentTransactions: any[] = [];
+    const estimates: any[] = [];
+    const seenAddresses: string[] = [];
+    // Any account may be named: it need not be one of the node.
+    const module = createModule({
+      createdTransactions,
+      sentTransactions,
+      estimates,
+      seenAddresses,
+      localAccount: false,
+      baseFee: bigint(10),
+      suggestedTip: bigint(1),
+      pendingBalance: bigint(1000000),
+    });
+    const fill = (request: Record<string, any>) =>
+      module.processRequest("qrl_fillTransaction", [request]);
+
+    // What the request leaves out: the fees, the nonce the sender has next,
+    // the gas it is estimated to need, and the chain id.
+    const filled = await fill({ from: ADDRESS, to: COINBASE, value: "0x1" });
+    assert.deepEqual(filled, {
+      raw: "0x02c0ff",
+      tx: {
+        hash: TRANSACTION_HASH,
+        type: "0x2",
+        chainId: "0x539",
+        nonce: "0x3",
+        to: COINBASE,
+        gas: "0x2a",
+        maxFeePerGas: "0x15",
+        maxPriorityFeePerGas: "0x1",
+        value: "0x1",
+        input: "0x",
+        accessList: [],
+        descriptor: "0x000000",
+        extraParams: "0x",
+        publicKey: "0x0000",
+        signature: "0x00000000",
+      },
+    });
+    assert.lengthOf(estimates, 1);
+    // It is not sent.
+    assert.lengthOf(sentTransactions, 0);
+
+    // What the request names is kept, and nothing is estimated.
+    const named = await fill({
+      from: ADDRESS,
+      input: "0x0102",
+      gas: "0x0",
+      maxFeePerGas: "0x64",
+      maxPriorityFeePerGas: "0x2",
+      nonce: "0x7",
+      chainId: "0x539",
+      value: "0x0",
+      accessList: [{ address: COINBASE, storageKeys: [STORAGE_KEY] }],
+    });
+    assert.isNull(named.tx.to);
+    assert.equal(named.tx.gas, "0x0");
+    assert.equal(named.tx.nonce, "0x7");
+    assert.equal(named.tx.maxFeePerGas, "0x64");
+    assert.equal(named.tx.maxPriorityFeePerGas, "0x2");
+    assert.equal(named.tx.input, "0x0102");
+    assert.deepEqual(named.tx.accessList, [
+      { address: COINBASE, storageKeys: [STORAGE_KEY] },
+    ]);
+    assert.lengthOf(estimates, 1);
+
+    // No sender is the account of the zero address.
+    seenAddresses.length = 0;
+    await fill({ to: COINBASE, gas: "0x5208" });
+    assert.include(seenAddresses, `Q${"00".repeat(64)}`);
+
+    for (const [request, message] of [
+      [{ from: ADDRESS }, "contract creation without any data provided"],
+      [
+        { from: ADDRESS, to: COINBASE, chainId: "0x1" },
+        "chainId does not match node's (have=1, want=1337)",
+      ],
+      [
+        {
+          from: ADDRESS,
+          to: COINBASE,
+          maxFeePerGas: "0x1",
+          maxPriorityFeePerGas: "0x2",
+        },
+        "maxFeePerGas (0x1) < maxPriorityFeePerGas (0x2)",
+      ],
+      [
+        { from: ADDRESS, to: COINBASE, data: "0x01", input: "0x02" },
+        `both "data" and "input" are set and not equal. Please use "input" to pass transaction call data`,
+      ],
+    ] as Array<[Record<string, any>, string]>) {
+      try {
+        await fill(request);
+        assert.fail(`${message}: the request was filled`);
+      } catch (error) {
+        assert.instanceOf(error, InvalidInputError);
+        assert.equal((error as Error).message, message);
+      }
+    }
+    await assertRejects(
+      () => module.processRequest("qrl_fillTransaction", []),
+      InvalidArgumentsError
+    );
+  });
+
   it("fills the fees a transaction leaves out, as go-qrl does", async function () {
     const createdTransactions: Array<Record<string, any>> = [];
     const module = createModule({
@@ -1558,7 +1666,17 @@ function createModule(options: ModuleTestOptions = {}): QrlModule {
         : () => options.intrinsicGas!,
     createTransaction: (data) => {
       options.createdTransactions?.push(data);
-      return { ...data, hash: () => bytes(4) };
+      // As the QRL runtime makes one that is not signed.
+      return {
+        type: 2,
+        descriptor: new Uint8Array(3),
+        extraParams: new Uint8Array(0),
+        signature: new Uint8Array(4),
+        publicKey: new Uint8Array(2),
+        ...data,
+        hash: () => bytes(4),
+        serialize: () => new Uint8Array([0x02, 0xc0, 0xff]),
+      };
     },
     transactionFromSerialized: (_data) => {
       if (options.rawTransactionError !== undefined) {

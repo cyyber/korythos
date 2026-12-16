@@ -317,6 +317,11 @@ export function validateParams(
 
 export function validateParams(
   params: any[],
+  call: typeof rpcCallRequest
+): [RpcCallRequest];
+
+export function validateParams(
+  params: any[],
   call: typeof rpcCallRequest,
   block: typeof optionalBlockTag
 ): [RpcCallRequest, OptionalBlockTag];

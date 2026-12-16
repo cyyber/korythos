@@ -350,6 +350,33 @@ export function getRpcTransaction(
   };
 }
 
+// A transaction by itself, as go-qrl writes one that is in no answer about
+// the chain: without its sender, its gas price and its place in a block.
+export type RpcTransactionJsonOutput = Omit<
+  RpcTransactionOutput,
+  "from" | "gasPrice" | "blockHash" | "blockNumber" | "transactionIndex"
+>;
+
+// What qrl_fillTransaction is answered with: the transaction and its bytes.
+export interface RpcFilledTransactionOutput {
+  raw: string;
+  tx: RpcTransactionJsonOutput;
+}
+
+export function getRpcTransactionJson(
+  tx: QrlTransactionLike
+): RpcTransactionJsonOutput {
+  const {
+    from,
+    gasPrice,
+    blockHash,
+    blockNumber,
+    transactionIndex,
+    ...json
+  } = getRpcTransaction(tx);
+  return json;
+}
+
 // Like go-qrl: what a transaction in a block paid for each unit of gas, and
 // the most a pending one may pay.
 function getRpcGasPrice(
