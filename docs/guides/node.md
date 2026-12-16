@@ -33,7 +33,9 @@ local network supports works over the wire:
   `qrl_getFilterChanges`, `qrl_getFilterLogs`, `qrl_uninstallFilter`),
 - pending transaction inspection through `qrl_pendingTransactions`,
 - signed transaction submission through `qrl_sendRawTransaction`,
-- message signing through `qrl_sign` for accounts configured with a seed,
+- signing through `qrl_sign` and `qrl_signTransaction` for accounts
+  configured with a seed, whose transactions are signed as a go-qrl node
+  signs them,
 - `debug_traceCall` / `debug_traceTransaction`, and the other `debug_*`
   methods of a go-qrl node that are about the chain: block traces, raw
   blocks, state dumps and `debug_setHead`,
@@ -84,8 +86,10 @@ npx korythos test --network nodeHttp
 executing a transaction. The signed transaction must use the local chain id
 and the sender's current nonce.
 
-An account can optionally include its extended QRL seed. This enables
-`qrl_sign` for that account:
+An account can optionally include its extended QRL seed. With it, what the
+account sends with `qrl_sendTransaction` is signed, as a go-qrl node signs
+for an account it holds the keys of, and `qrl_sign` and
+`qrl_signTransaction` are answered for it:
 
 ~~~js
 accounts: [
@@ -98,8 +102,10 @@ accounts: [
 ~~~
 
 The seed must derive the configured address. Accounts without a seed continue
-to support normal local transactions, but cannot be used with `qrl_sign`.
-The node banner never prints the seed.
+to support normal local transactions, which are then not signed, but cannot
+be used with `qrl_sign` or `qrl_signTransaction`. Two signatures of one
+transaction differ, so the hash of a transaction a seeded account sends is
+not the same from run to run. The node banner never prints the seed.
 
 ## WebSocket subscriptions
 
