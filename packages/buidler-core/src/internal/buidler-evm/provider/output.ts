@@ -1,5 +1,20 @@
+// go-qrl has one transaction type.
+const DYNAMIC_FEE_TX_TYPE = 2;
+
 interface QrlAddressLike {
   toString(): string;
+}
+
+interface QrlAccessTupleLike {
+  address: QrlAddressLike;
+  storageKeys: ReadonlyArray<Uint8Array>;
+}
+
+interface QrlWithdrawalLike {
+  index: bigint;
+  validatorIndex: bigint;
+  address: QrlAddressLike;
+  amount: bigint;
 }
 
 interface QrlTransactionLike {
@@ -12,6 +27,11 @@ interface QrlTransactionLike {
   gasTipCap: bigint;
   value: bigint;
   data: Uint8Array;
+  accessList: ReadonlyArray<QrlAccessTupleLike>;
+  descriptor: Uint8Array;
+  extraParams: Uint8Array;
+  signature: Uint8Array;
+  publicKey: Uint8Array;
   hash(): Uint8Array;
 }
 
@@ -61,8 +81,10 @@ interface QrlBlockLike {
     withdrawalsRoot: Uint8Array;
   };
   transactions: ReadonlyArray<QrlTransactionLike>;
+  withdrawals: ReadonlyArray<QrlWithdrawalLike>;
   receipts: ReadonlyArray<QrlReceiptLike>;
   hash(): Uint8Array;
+  size(): number;
 }
 
 export interface RpcBlockOutput {
@@ -81,8 +103,22 @@ export interface RpcBlockOutput {
   prevRandao: string;
   extraData: string;
   withdrawalsRoot: string;
+  size: string;
   transactions: string[] | RpcTransactionOutput[];
+  withdrawals: RpcWithdrawalOutput[];
   receipts: RpcTransactionReceiptOutput[];
+}
+
+export interface RpcWithdrawalOutput {
+  index: string;
+  validatorIndex: string;
+  address: string;
+  amount: string;
+}
+
+export interface RpcAccessTupleOutput {
+  address: string;
+  storageKeys: string[];
 }
 
 export interface RpcTransactionOutput {
@@ -91,9 +127,10 @@ export interface RpcTransactionOutput {
   chainId: string;
   nonce: string;
   from?: string;
-  to?: string;
+  to: string | null;
   gas: string;
   gasLimit: string;
+  gasPrice: string;
   gasFeeCap: string;
   gasTipCap: string;
   maxFeePerGas: string;
@@ -101,9 +138,14 @@ export interface RpcTransactionOutput {
   value: string;
   input: string;
   data: string;
-  blockHash?: string;
-  blockNumber?: string;
-  transactionIndex?: string;
+  accessList: RpcAccessTupleOutput[];
+  descriptor: string;
+  extraParams: string;
+  publicKey: string;
+  signature: string;
+  blockHash: string | null;
+  blockNumber: string | null;
+  transactionIndex: string | null;
 }
 
 export interface RpcTransactionReceiptOutput {
@@ -112,8 +154,9 @@ export interface RpcTransactionReceiptOutput {
   blockNumber?: string;
   transactionIndex?: string;
   from: string;
-  to?: string;
-  contractAddress?: string;
+  to: string | null;
+  contractAddress: string | null;
+  type: string;
   status: string;
   gasUsed: string;
   cumulativeGasUsed: string;
@@ -199,6 +242,7 @@ export function getRpcBlock(
     prevRandao: bufferToRpcData(block.header.random),
     extraData: bufferToRpcData(block.header.extraData),
     withdrawalsRoot: bufferToRpcData(block.header.withdrawalsRoot),
+    size: numberToRpcQuantity(block.size()),
     transactions: includeTransactions
       ? block.transactions.map((tx, index) =>
           getRpcTransaction(
@@ -210,6 +254,12 @@ export function getRpcBlock(
           )
         )
       : block.transactions.map((tx) => bufferToRpcData(tx.hash())),
+    withdrawals: block.withdrawals.map((withdrawal) => ({
+      index: numberToRpcQuantity(withdrawal.index),
+      validatorIndex: numberToRpcQuantity(withdrawal.validatorIndex),
+      address: withdrawal.address.toString(),
+      amount: numberToRpcQuantity(withdrawal.amount),
+    })),
     receipts: block.receipts.map((receipt) =>
       getRpcTransactionReceipt(receipt)
     ),
@@ -257,9 +307,10 @@ export function getRpcTransaction(
     chainId: numberToRpcQuantity(tx.chainId),
     nonce: numberToRpcQuantity(tx.nonce),
     from: from?.toString(),
-    to: tx.to?.toString(),
+    to: tx.to === undefined ? null : tx.to.toString(),
     gas: numberToRpcQuantity(tx.gasLimit),
     gasLimit: numberToRpcQuantity(tx.gasLimit),
+    gasPrice: numberToRpcQuantity(getRpcGasPrice(tx, block, index)),
     gasFeeCap: numberToRpcQuantity(tx.gasFeeCap),
     gasTipCap: numberToRpcQuantity(tx.gasTipCap),
     maxFeePerGas: numberToRpcQuantity(tx.gasFeeCap),
@@ -267,14 +318,42 @@ export function getRpcTransaction(
     value: numberToRpcQuantity(tx.value),
     input: bufferToRpcData(tx.data),
     data: bufferToRpcData(tx.data),
-    blockHash: block === undefined ? undefined : bufferToRpcData(block.hash()),
+    accessList: tx.accessList.map((tuple) => ({
+      address: tuple.address.toString(),
+      storageKeys: tuple.storageKeys.map((key) => bufferToRpcData(key)),
+    })),
+    descriptor: bufferToRpcData(tx.descriptor),
+    extraParams: bufferToRpcData(tx.extraParams),
+    publicKey: bufferToRpcData(tx.publicKey),
+    signature: bufferToRpcData(tx.signature),
+    // go-qrl answers null, not nothing, for a transaction that is in no block.
+    blockHash: block === undefined ? null : bufferToRpcData(block.hash()),
     blockNumber:
-      block === undefined
-        ? undefined
-        : numberToRpcQuantity(block.header.number),
-    transactionIndex:
-      index === undefined ? undefined : numberToRpcQuantity(index),
+      block === undefined ? null : numberToRpcQuantity(block.header.number),
+    transactionIndex: index === undefined ? null : numberToRpcQuantity(index),
   };
+}
+
+// Like go-qrl: what a transaction in a block paid for each unit of gas, and
+// the most a pending one may pay.
+function getRpcGasPrice(
+  tx: QrlTransactionLike,
+  block?: QrlBlockLike,
+  index?: number
+): bigint {
+  if (block === undefined) {
+    return tx.gasFeeCap;
+  }
+
+  const paid =
+    index === undefined ? undefined : block.receipts[index]?.effectiveGasPrice;
+  if (paid !== undefined) {
+    return paid;
+  }
+
+  const tipOverBaseFee = tx.gasTipCap + block.header.baseFee;
+  // tslint:disable-next-line:strict-comparisons
+  return tipOverBaseFee < tx.gasFeeCap ? tipOverBaseFee : tx.gasFeeCap;
 }
 
 export function getRpcTransactionReceipt(
@@ -295,8 +374,13 @@ export function getRpcTransactionReceipt(
         ? undefined
         : numberToRpcQuantity(receipt.transactionIndex),
     from: receipt.from.toString(),
-    to: receipt.to?.toString(),
-    contractAddress: receipt.createdAddress?.toString(),
+    // go-qrl answers null, not nothing, where there is no address.
+    to: receipt.to === undefined ? null : receipt.to.toString(),
+    contractAddress:
+      receipt.createdAddress === undefined
+        ? null
+        : receipt.createdAddress.toString(),
+    type: numberToRpcQuantity(DYNAMIC_FEE_TX_TYPE),
     status: numberToRpcQuantity(receipt.status),
     gasUsed: numberToRpcQuantity(receipt.gasUsed),
     cumulativeGasUsed: numberToRpcQuantity(receipt.cumulativeGasUsed),

@@ -184,6 +184,16 @@ A method that takes a hash, such as `qrl_getBlockByHash` or
 `qrl_getTransactionReceipt`, rejects a 32-byte value. `qrl_getStorageAt` also
 takes a shorter key, such as `0x0`, and pads it on the left to 64 bytes.
 
+Blocks, transactions and receipts carry the fields go-qrl gives them. A
+transaction has `gasPrice`, `accessList`, `descriptor`, `extraParams`,
+`publicKey` and `signature`, a receipt has `type`, and a block has `size` and
+`withdrawals`. Where go-qrl answers `null`, so does the local network: `to`
+for a deployment, `contractAddress` for a transaction that deploys nothing,
+and `blockHash`, `blockNumber` and `transactionIndex` for a pending
+transaction. The local network also keeps a few fields of its own: `data`,
+`gasLimit`, `gasFeeCap` and `gasTipCap` on a transaction, and `receipts` on a
+block.
+
 The local provider also supports local test helpers such as:
 
 - `qrl_snapshot`

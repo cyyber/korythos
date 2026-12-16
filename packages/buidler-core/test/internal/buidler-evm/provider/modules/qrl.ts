@@ -41,6 +41,11 @@ function fixture() {
     gasTipCap: bigint(0),
     value: bigint(5),
     data: new Uint8Array([0x60, 0x00]),
+    accessList: [],
+    descriptor: new Uint8Array([1, 0, 0]),
+    extraParams: new Uint8Array(0),
+    signature: bytes(0, 4627),
+    publicKey: bytes(0, 2592),
   };
   const receipt = {
     txHash: transaction.hash(),
@@ -75,7 +80,9 @@ function fixture() {
       withdrawalsRoot: bytes(4),
     },
     transactions: [transaction],
+    withdrawals: [],
     receipts: [receipt],
+    size: () => 600,
   };
   const pendingBlock = {
     ...block,
@@ -175,6 +182,8 @@ describe("QRL module", function () {
     ]);
 
     assert.equal(latest.number, "0x7");
+    assert.equal(latest.size, "0x258");
+    assert.deepEqual(latest.withdrawals, []);
     assert.deepEqual(latest.transactions, [TRANSACTION_HASH]);
     assert.equal(expanded.transactions[0].hash, TRANSACTION_HASH);
     assert.equal(
@@ -221,6 +230,11 @@ describe("QRL module", function () {
     assert.equal(byBlockHash.hash, TRANSACTION_HASH);
     assert.equal(receipt.transactionHash, TRANSACTION_HASH);
     assert.equal(receipt.status, "0x1");
+    assert.equal(receipt.type, "0x2");
+    assert.isNull(receipt.contractAddress);
+    assert.equal(byHash.gasPrice, "0x0");
+    assert.deepEqual(byHash.accessList, []);
+    assert.equal(byHash.descriptor, "0x010000");
     assert.isNull(
       await module.processRequest("qrl_getTransactionByBlockNumberAndIndex", [
         "latest",

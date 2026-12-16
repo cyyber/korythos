@@ -30,6 +30,11 @@ function fixture() {
     gasTipCap: bigint(5),
     value: bigint(6),
     data: new Uint8Array([0x60, 0x2a]),
+    accessList: [{ address: address(6), storageKeys: [bytes(7)] }],
+    descriptor: new Uint8Array([1, 0, 0]),
+    extraParams: new Uint8Array(0),
+    signature: bytes(0xaa, 4627),
+    publicKey: bytes(0xbb, 2592),
   };
   const log = {
     address: address(3),
@@ -75,7 +80,16 @@ function fixture() {
       withdrawalsRoot: bytes(17),
     },
     transactions: [tx],
+    withdrawals: [
+      {
+        index: bigint(1),
+        validatorIndex: bigint(2),
+        address: address(9),
+        amount: bigint(3),
+      },
+    ],
     receipts: [receipt],
+    size: () => 1234,
   };
 
   return { block, log, receipt, tx };
@@ -105,7 +119,16 @@ describe("QRL RPC output", function () {
     assert.equal(transaction.from, address(1).toString());
     assert.equal(transaction.to, address(2).toString());
     assert.equal(transaction.input, "0x602a");
+    assert.equal(transaction.blockHash, `0x${"08".repeat(64)}`);
     assert.equal(transaction.blockNumber, "0x7");
+    assert.equal(transaction.transactionIndex, "0x0");
+    assert.deepEqual(transaction.accessList, [
+      { address: address(6).toString(), storageKeys: [`0x${"07".repeat(64)}`] },
+    ]);
+    assert.equal(transaction.descriptor, "0x010000");
+    assert.equal(transaction.extraParams, "0x");
+    assert.equal(transaction.signature, `0x${"aa".repeat(4627)}`);
+    assert.equal(transaction.publicKey, `0x${"bb".repeat(2592)}`);
 
     const hashesOnly = getRpcBlock(block, false);
     assert.deepEqual(hashesOnly.transactions, [`0x${"01".repeat(64)}`]);
@@ -116,11 +139,69 @@ describe("QRL RPC output", function () {
     assert.equal(withTransactions.prevRandao, `0x${"10".repeat(64)}`);
     assert.equal(withTransactions.extraData, "0xcafe");
     assert.equal(withTransactions.withdrawalsRoot, `0x${"11".repeat(64)}`);
+    assert.equal(withTransactions.size, "0x4d2");
+    assert.deepEqual(withTransactions.withdrawals, [
+      {
+        index: "0x1",
+        validatorIndex: "0x2",
+        address: address(9).toString(),
+        amount: "0x3",
+      },
+    ]);
     assert.equal(
       (withTransactions.transactions[0] as any).from,
       address(1).toString()
     );
     assert.equal(withTransactions.receipts[0].status, "0x1");
+  });
+
+  it("Gives a transaction the gas price go-qrl gives it", function () {
+    const { block, receipt, tx } = fixture();
+    const priced = {
+      ...tx,
+      gasFeeCap: bigint(100),
+      gasTipCap: bigint(5),
+    };
+
+    // In a block: what the receipt says was paid.
+    assert.equal(getRpcTransaction(priced, block, 0).gasPrice, "0x4");
+
+    // In a block whose receipt has no price: the tip over the base fee, and
+    // no more than the fee cap.
+    const { effectiveGasPrice, ...unpricedReceipt } = receipt;
+    const unpricedBlock = { ...block, receipts: [unpricedReceipt] };
+    assert.equal(getRpcTransaction(priced, unpricedBlock, 0).gasPrice, "0x11");
+    assert.equal(
+      getRpcTransaction({ ...priced, gasFeeCap: bigint(9) }, unpricedBlock, 0)
+        .gasPrice,
+      "0x9"
+    );
+
+    // Pending: the fee cap.
+    assert.equal(getRpcTransaction(priced).gasPrice, "0x64");
+  });
+
+  it("Answers null where go-qrl answers null", function () {
+    const { receipt, tx } = fixture();
+    const { to: _to, ...creation } = tx;
+
+    const pending = getRpcTransaction(creation);
+    assert.isNull(pending.to);
+    assert.isNull(pending.blockHash);
+    assert.isNull(pending.blockNumber);
+    assert.isNull(pending.transactionIndex);
+
+    const call = getRpcTransactionReceipt(receipt);
+    assert.equal(call.to, address(2).toString());
+    assert.isNull(call.contractAddress);
+
+    const { to: _receiptTo, ...creationReceipt } = receipt;
+    const created = getRpcTransactionReceipt({
+      ...creationReceipt,
+      createdAddress: address(7),
+    });
+    assert.isNull(created.to);
+    assert.equal(created.contractAddress, address(7).toString());
   });
 
   it("Formats receipts and 64-byte QRL log topics", function () {
@@ -132,6 +213,7 @@ describe("QRL RPC output", function () {
     assert.equal(rpcLog.blockNumber, "0x7");
     assert.equal(rpcLog.transactionIndex, "0x0");
     assert.equal(rpcReceipt.transactionHash, `0x${"01".repeat(64)}`);
+    assert.equal(rpcReceipt.type, "0x2");
     assert.equal(rpcReceipt.effectiveGasPrice, "0x4");
     assert.deepEqual(rpcReceipt.logs, [rpcLog]);
   });

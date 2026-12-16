@@ -853,6 +853,26 @@ describe("Korythos QRVM provider", function () {
       "0x0",
     ]);
     assert.equal(tx.from, SENDER);
+
+    // The fields go-qrl gives a block, a transaction and a receipt.
+    assert.match(block.size, /^0x[1-9a-f][0-9a-f]*$/);
+    assert.deepEqual(block.withdrawals, []);
+
+    assert.isNull(tx.to);
+    assert.equal(tx.blockHash, block.hash);
+    assert.equal(tx.blockNumber, block.number);
+    assert.equal(tx.transactionIndex, "0x0");
+    assert.equal(tx.gasPrice, "0x0");
+    assert.deepEqual(tx.accessList, []);
+    assert.equal(tx.extraParams, "0x");
+    assert.match(tx.descriptor, /^0x[0-9a-f]{6}$/);
+    assert.match(tx.publicKey, /^0x[0-9a-f]{5184}$/);
+    assert.match(tx.signature, /^0x[0-9a-f]{9254}$/);
+
+    const receipt = await provider.send("qrl_getTransactionReceipt", [tx.hash]);
+    assert.equal(receipt.type, "0x2");
+    assert.isNull(receipt.to);
+    assert.match(receipt.contractAddress, /^Q[0-9a-fA-F]{128}$/);
   });
 
   it("deploys oversized contracts with allowUnlimitedContractSize", async () => {
@@ -954,6 +974,18 @@ describe("Korythos QRVM provider", function () {
     assert.equal(receipt.status, "0x1");
     assert.equal(receipt.from.toLowerCase(), signerAddress.toLowerCase());
     assert.equal(await provider.send("qrl_getBalance", [RECEIVER]), "0x7");
+
+    // The transaction is given back with the signature it was sent with.
+    const toRpcData = (value: Uint8Array) =>
+      `0x${Buffer.from(value).toString("hex")}`;
+    const sent = await provider.send("qrl_getTransactionByHash", [txHash]);
+    assert.equal(sent.signature, toRpcData(signed.signature));
+    assert.equal(sent.publicKey, toRpcData(wallet.getPK()));
+    assert.equal(sent.descriptor, toRpcData(descriptor));
+    assert.equal(sent.extraParams, "0x");
+    assert.equal(sent.to.toLowerCase(), RECEIVER.toString().toLowerCase());
+    assert.equal(receipt.type, "0x2");
+    assert.isNull(receipt.contractAddress);
 
     // Tampered signature must be rejected.
     const tampered = new txQrl.DynamicFeeTransaction({

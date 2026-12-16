@@ -697,18 +697,13 @@ export class QrlModule {
         const indexed = await this._node.getIndexedTransactionByHash(
           transaction.hash()
         );
-        return {
-          ...getRpcTransaction(
-            transaction,
-            undefined,
-            undefined,
-            false,
-            indexed?.sender
-          ),
-          blockHash: null,
-          blockNumber: null,
-          transactionIndex: null,
-        };
+        return getRpcTransaction(
+          transaction,
+          undefined,
+          undefined,
+          false,
+          indexed?.sender
+        );
       })
     );
   }

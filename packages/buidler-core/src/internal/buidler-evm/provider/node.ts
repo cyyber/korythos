@@ -2148,12 +2148,7 @@ function formatMatchingLogs(
 }
 
 function getPendingRpcTransaction(transaction: any, sender: any): any {
-  return {
-    ...getRpcTransaction(transaction, undefined, undefined, false, sender),
-    blockHash: null,
-    blockNumber: null,
-    transactionIndex: null,
-  };
+  return getRpcTransaction(transaction, undefined, undefined, false, sender);
 }
 
 function getRpcBlockHeader(block: Block): any {
