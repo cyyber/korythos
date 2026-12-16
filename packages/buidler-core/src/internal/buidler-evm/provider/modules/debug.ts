@@ -863,16 +863,27 @@ function blockParamOf(params: any[], index: number = 0): BlockParam {
  * nothing else: a hash is a number too large to be one of a block.
  */
 function blockNumberParam(params: any[], index: number): BlockTag {
-  const [block] = validateParams([params[index]], rpcBlockTag);
-  if (
-    typeof block !== "string" &&
+  const given = params[index];
+  // As go-qrl reads a number in hex, and in its order: first its digits,
+  // then how large it is.
+  if (typeof given === "string" && /^0x[0-9a-fA-F]+$/.test(given)) {
+    const refuse = (reason: string) =>
+      new InvalidArgumentsError(`invalid argument ${index}: ${reason}`);
+    if (given.length > 3 && given[2] === "0") {
+      throw refuse("hex number with leading zero digits");
+    }
+    const two: bigint = (global as any).BigInt(2);
+    const value: bigint = (global as any).BigInt(given);
     // tslint:disable-next-line:strict-comparisons
-    block >= (global as any).BigInt(2) ** (global as any).BigInt(64)
-  ) {
-    throw new InvalidArgumentsError(
-      `invalid argument ${index}: hex number > 64 bits`
-    );
+    if (value >= two ** (global as any).BigInt(64)) {
+      throw refuse("hex number > 64 bits");
+    }
+    // tslint:disable-next-line:strict-comparisons
+    if (value >= two ** (global as any).BigInt(63)) {
+      throw refuse("block number larger than int64");
+    }
   }
+  const [block] = validateParams([given], rpcBlockTag);
   return block;
 }
 

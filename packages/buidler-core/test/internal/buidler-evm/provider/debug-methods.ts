@@ -667,10 +667,38 @@ describe("Korythos QRVM provider, the debug methods of go-qrl", function () {
     const none = await refusal("debug_dumpBlock");
     assert.equal(none.message, "missing value for required argument 0");
     assert.equal(none.code, -32602);
-    // It takes a number, and no hash.
+    // It takes a number, and no hash: one is read as a number in hex, and
+    // is refused as go-qrl refuses such a number, for its digits first and
+    // then for how large it is.
+    for (const [block, reason] of [
+      [MISSING, "hex number > 64 bits"],
+      [`0x0${"ab".repeat(63)}c`, "hex number with leading zero digits"],
+      ["0x01", "hex number with leading zero digits"],
+      ["0x10000000000000000", "hex number > 64 bits"],
+      ["0xffffffffffffffff", "block number larger than int64"],
+      ["0x8000000000000000", "block number larger than int64"],
+    ]) {
+      for (const method of ["debug_dumpBlock", "debug_traceBlockByNumber"]) {
+        const error = await refusal(method, block);
+        assert.equal(error.message, `invalid argument 0: ${reason}`);
+        assert.equal(error.code, -32602);
+      }
+    }
     const byHash = await refusal("debug_dumpBlock", blocks[4].hash);
-    assert.equal(byHash.message, "invalid argument 0: hex number > 64 bits");
+    assert.match(
+      byHash.message,
+      /^invalid argument 0: hex number (> 64 bits|with leading zero digits)$/
+    );
     assert.equal(byHash.code, -32602);
+    // The largest number go-qrl takes for a block is one of no block.
+    assert.equal(
+      (await refusal("debug_dumpBlock", "0x7fffffffffffffff")).message,
+      "block #9223372036854775807 not found"
+    );
+    assert.equal(
+      (await refusal("debug_getAccessibleState", "0x0", blocks[4].hash)).code,
+      -32602
+    );
 
     // Some of the accounts, in the order of their hashes.
     const all = inTrieOrder(named);
