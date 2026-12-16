@@ -926,6 +926,116 @@ describe("Korythos QRVM provider", function () {
     assert.deepEqual(mined.baseFeePerGas, pending.baseFeePerGas);
   });
 
+  it("shows the transactions that wait as a go-qrl node shows its pool", async () => {
+    const provider = new KorythosQrvmProvider({
+      chainId: 1337,
+      qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+      automine: false,
+      accounts: [{ address: SENDER, balance: RICH_BALANCE }],
+    });
+    const EMPTY = { pending: {}, queued: {} };
+    assert.deepEqual(await provider.send("txpool_status"), {
+      pending: "0x0",
+      queued: "0x0",
+    });
+    assert.deepEqual(await provider.send("txpool_content"), EMPTY);
+    assert.deepEqual(await provider.send("txpool_inspect"), EMPTY);
+    assert.deepEqual(
+      await provider.send("txpool_contentFrom", [SENDER]),
+      EMPTY
+    );
+
+    // The two transactions a go-qrl node was sent, and what it then showed.
+    const fees = { maxFeePerGas: "0x2e90edd001", maxPriorityFeePerGas: "0x1" };
+    const transfer = await provider.send("qrl_sendTransaction", [
+      { from: SENDER, to: RECEIVER, value: "0x1", gas: "0x5208", ...fees },
+    ]);
+    const creation = await provider.send("qrl_sendTransaction", [
+      {
+        from: SENDER,
+        data:
+          "0x60075f55611234600555600c60145f39600c5ff3602a6001555f545f5260405ff3",
+        gas: "0x30d40",
+        value: "0x0",
+        ...fees,
+      },
+    ]);
+
+    assert.deepEqual(await provider.send("txpool_status"), {
+      pending: "0x2",
+      queued: "0x0",
+    });
+    assert.deepEqual(await provider.send("txpool_inspect"), {
+      pending: {
+        [SENDER]: {
+          "0": `${RECEIVER}: 1 planck + 21000 gas × 200000000001 planck`,
+          "1": "contract creation: 0 planck + 200000 gas × 200000000001 planck",
+        },
+      },
+      queued: {},
+    });
+    const content = await provider.send("txpool_content");
+    assert.deepEqual(content.queued, {});
+    assert.deepEqual(Object.keys(content.pending), [SENDER]);
+    assert.deepEqual(Object.keys(content.pending[SENDER]), ["0", "1"]);
+    // A transaction of the pool is what qrl_getTransactionByHash gives.
+    assert.deepEqual(
+      content.pending[SENDER]["0"],
+      await provider.send("qrl_getTransactionByHash", [transfer])
+    );
+    assert.deepEqual(
+      content.pending[SENDER]["1"],
+      await provider.send("qrl_getTransactionByHash", [creation])
+    );
+    assert.equal(content.pending[SENDER]["0"].gasPrice, "0x2e90edd001");
+    assert.isNull(content.pending[SENDER]["0"].blockHash);
+    assert.isNull(content.pending[SENDER]["1"].to);
+    assert.deepEqual(await provider.send("txpool_contentFrom", [SENDER]), {
+      pending: content.pending[SENDER],
+      queued: {},
+    });
+    assert.deepEqual(
+      await provider.send("txpool_contentFrom", [RECEIVER]),
+      EMPTY
+    );
+    // The bytes of a transaction that waits are there too.
+    assert.match(
+      await provider.send("qrl_getRawTransactionByHash", [transfer]),
+      /^0x02f9/
+    );
+    assert.equal(
+      await provider.send("qrl_getRawTransactionByBlockNumberAndIndex", [
+        "pending",
+        "0x0",
+      ]),
+      await provider.send("qrl_getRawTransactionByHash", [transfer])
+    );
+
+    // Once they are mined, nothing waits.
+    await provider.send("qrl_mine");
+    assert.deepEqual(await provider.send("txpool_status"), {
+      pending: "0x0",
+      queued: "0x0",
+    });
+    assert.deepEqual(await provider.send("txpool_content"), EMPTY);
+    assert.deepEqual(await provider.send("txpool_inspect"), EMPTY);
+    assert.deepEqual(
+      await provider.send("txpool_contentFrom", [SENDER]),
+      EMPTY
+    );
+
+    try {
+      await provider.send("txpool_unknown");
+      assert.fail("an unknown method was answered");
+    } catch (error) {
+      assert.equal(
+        (error as any).message,
+        "the method txpool_unknown does not exist/is not available"
+      );
+      assert.equal((error as any).code, -32601);
+    }
+  });
+
   it("runs a call as go-qrl runs one", async () => {
     const STRANGER = `Q${"0a".repeat(64)}`;
     const provider = new KorythosQrvmProvider({

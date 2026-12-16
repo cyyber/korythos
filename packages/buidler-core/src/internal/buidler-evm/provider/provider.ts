@@ -40,6 +40,7 @@ import { EvmModule } from "./modules/evm";
 import { ModulesLogger } from "./modules/logger";
 import { NetModule } from "./modules/net";
 import { QrlModule } from "./modules/qrl";
+import { TxPoolModule } from "./modules/txpool";
 import { Web3Module } from "./modules/web3";
 import { KorythosNode } from "./node";
 import { numberToRpcQuantity } from "./output";
@@ -84,6 +85,7 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
   private _evmModule?: EvmModule;
   private _buidlerModule?: BuidlerModule;
   private _debugModule?: DebugModule;
+  private _txPoolModule?: TxPoolModule;
   private _accounts: string[] = [];
   private readonly _chainId: number;
   private readonly _blockGasLimit: number;
@@ -275,6 +277,10 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
       return this._web3Module!.processRequest(method, params);
     }
 
+    if (method.startsWith("txpool_")) {
+      return this._txPoolModule!.processRequest(method, params);
+    }
+
     // tslint:disable-next-line only-korythos-error
     throw MethodNotFoundError.of(method);
   }
@@ -399,6 +405,7 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
       addressFromBytes: (value: Uint8Array) => utilQrl.Address.fromBytes(value),
     });
     this._buidlerModule = new BuidlerModule(node);
+    this._txPoolModule = new TxPoolModule(node);
 
     const listener = (payload: { filterId: bigint; result: any }) => {
       this.emit("notification", {
