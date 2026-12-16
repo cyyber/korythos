@@ -28,8 +28,10 @@ import { Mutex } from "../vendor/await-semaphore";
 
 import {
   BuidlerEVMProviderError,
+  InvalidInputError,
   MethodNotFoundError,
   MethodNotSupportedError,
+  QrlExecutionError,
 } from "./errors";
 import { rpcHash, validateParams } from "./input";
 import { BuidlerModule } from "./modules/buidler";
@@ -361,7 +363,7 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
     this._qrlModule = new QrlModule(
       qrlModuleConfig,
       node,
-      config.throwOnTransactionFailures ?? true,
+      config.throwOnTransactionFailures ?? false,
       config.throwOnCallFailures ?? true,
       this._loggingEnabled ? this._logger : undefined,
       this._stackTracesEnabled
@@ -392,7 +394,8 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
       error === undefined ||
       error === null ||
       typeof error.message !== "string" ||
-      error.code !== -32000
+      (error.code !== InvalidInputError.CODE &&
+        error.code !== QrlExecutionError.REVERT_CODE)
     ) {
       return;
     }
@@ -595,42 +598,42 @@ function createRawTransactionSigner(utilQrl: any, chainId: number): any {
 }
 // bytes4(keccak512("Panic(uint512)")): the panic code is one 64-byte word.
 const PANIC_SELECTOR = "0x137f82bd";
+// What go-qrl says for each panic code.
 const PANIC_DESCRIPTIONS: { [code: string]: string } = {
-  "0": "generic compiler panic",
-  "1": "assertion failed",
+  "0": "generic panic",
+  "1": "assert(false)",
   "17": "arithmetic underflow or overflow",
   "18": "division or modulo by zero",
-  "33": "invalid enum conversion",
-  "34": "incorrectly encoded storage byte array",
-  "49": "pop on an empty array",
-  "50": "array index out of bounds",
-  "65": "too much memory allocated",
-  "81": "call to an uninitialized internal function",
+  "33": "enum overflow",
+  "34": "invalid encoded storage byte array accessed",
+  "49": "out-of-bounds array access; popping on an empty array",
+  "50": "out-of-bounds access of an array or bytesN",
+  "65": "out of memory",
+  "81": "uninitialized function",
 };
 
 /**
- * Adds the decoded revert reason and the failed transaction hash to local
- * provider errors, keeping `code`, `data`, and `transactionHash` intact so
- * callers can still decode custom errors and fetch the receipt.
+ * Adds the decoded revert reason to local provider errors as go-qrl does
+ * ("execution reverted: <reason>"), and the hash of a failed transaction
+ * after it, keeping `code`, `data`, and `transactionHash` intact so callers
+ * can still decode custom errors and fetch the receipt.
  */
 function enrichQrlProviderError(error: any): any {
   if (error === undefined || error === null || typeof error !== "object") {
     return error;
   }
 
-  const details: string[] = [];
+  if (typeof error.message !== "string") {
+    return error;
+  }
 
   const reason = decodeQrlRevertReason(error.data);
   if (reason !== undefined) {
-    details.push(reason);
+    error.message = `${error.message}: ${reason}`;
   }
 
   if (typeof error.transactionHash === "string") {
-    details.push(`tx: ${error.transactionHash}`);
-  }
-
-  if (details.length > 0 && typeof error.message === "string") {
-    error.message = `${error.message} (${details.join(", ")})`;
+    error.message = `${error.message} (tx: ${error.transactionHash})`;
   }
 
   return error;
@@ -650,7 +653,7 @@ function decodeQrlRevertReason(data: unknown): string | undefined {
         "Error(string)",
         body
       );
-      return `reason: '${reason}'`;
+      return `${reason}`;
     }
 
     if (data.startsWith(PANIC_SELECTOR)) {
@@ -659,9 +662,10 @@ function decodeQrlRevertReason(data: unknown): string | undefined {
         "Panic(uint512)",
         body
       );
-      const description = PANIC_DESCRIPTIONS[code.toString(10)];
-      const suffix = description === undefined ? "" : ` (${description})`;
-      return `panic code: 0x${code.toString(16)}${suffix}`;
+      return (
+        PANIC_DESCRIPTIONS[code.toString(10)] ??
+        `unknown panic code: 0x${code.toString(16)}`
+      );
     }
   } catch {
     return undefined;

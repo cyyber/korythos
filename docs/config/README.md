@@ -157,8 +157,10 @@ most go-qrl allows a block.
 (e.g. `"2026-01-01T00:00:00Z"`). Later blocks default to `parent + 1` second;
 use `qrl_increaseTime` / `qrl_setNextBlockTimestamp` to shift time in tests.
 
-`throwOnTransactionFailures` / `throwOnCallFailures` (default `true`) make
-reverting transactions/calls throw with the decoded reason; see the
+`throwOnCallFailures` (default `true`) makes a reverting call throw with the
+decoded reason, as go-qrl does. `throwOnTransactionFailures` (default `false`)
+makes a reverting transaction throw too; by default its hash is returned and
+the failure is in the receipt, as on a go-qrl node. See the
 [korythosqrvm guide](../korythos-qrvm/README.md) for details.
 
 `allowUnlimitedContractSize` skips the deployed-code size limit

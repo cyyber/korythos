@@ -50,13 +50,14 @@ export interface KorythosQrvmNetworkConfig extends CommonNetworkConfig {
   initialDate?: string;
   /**
    * Throw from `qrl_sendTransaction` when an automined transaction reverts
-   * (default `true`). The transaction is still mined; the error carries the
-   * revert data and the transaction hash.
+   * (default `false`: like go-qrl, the hash is returned and the failure is
+   * in the receipt). The transaction is mined either way; the error carries
+   * the revert data and the transaction hash.
    */
   throwOnTransactionFailures?: boolean;
   /**
-   * Throw from `qrl_call` when execution reverts (default `true`). When
-   * disabled the raw revert return data is returned instead.
+   * Throw from `qrl_call` when execution reverts (default `true`, as go-qrl
+   * does). When disabled the raw revert return data is returned instead.
    */
   throwOnCallFailures?: boolean;
   /**

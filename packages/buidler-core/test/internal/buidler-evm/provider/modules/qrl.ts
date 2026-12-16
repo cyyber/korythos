@@ -292,7 +292,33 @@ describe("QRL module", function () {
 
     assert.instanceOf(error, QrlExecutionError);
     assert.equal(error.message, "execution reverted");
+    assert.equal((error as QrlExecutionError).code, 3);
     assert.equal((error as QrlExecutionError).data, "0xdead");
+
+    // Without data a revert is a plain error, and so is any other failure.
+    const bare = await captureError(() =>
+      createModule({
+        callResult: {
+          returnValue: new Uint8Array(0),
+          exceptionError: new Error("QRL execution reverted"),
+        },
+      }).processRequest("qrl_call", [{ from: ADDRESS, to: COINBASE }])
+    );
+    assert.equal(bare.message, "execution reverted");
+    assert.equal((bare as QrlExecutionError).code, -32000);
+    assert.isUndefined((bare as QrlExecutionError).data);
+
+    const invalid = await captureError(() =>
+      createModule({
+        callResult: {
+          returnValue: new Uint8Array(0),
+          exceptionError: new Error("QRL invalid opcode"),
+        },
+      }).processRequest("qrl_call", [{ from: ADDRESS, to: COINBASE }])
+    );
+    assert.equal(invalid.message, "QRL invalid opcode");
+    assert.equal((invalid as QrlExecutionError).code, -32000);
+    assert.isUndefined((invalid as QrlExecutionError).data);
     assert.equal(
       await createModule({
         callResult,
@@ -319,14 +345,15 @@ describe("QRL module", function () {
     assert.isTrue(estimates[0].options.usePendingState);
   });
 
-  it("reports gas estimation failures with return data", async function () {
+  it("reports gas estimation failures as go-qrl does", async function () {
     const error = await captureError(() =>
       createModule({
         estimateResult: {
           estimation: bigint(1000),
+          error: new Error("execution reverted"),
           runTxResult: {
             status: 0,
-            executionError: new Error("out of gas"),
+            executionError: new Error("execution reverted"),
             returnValue: new Uint8Array([0x01]),
           },
         },
@@ -334,7 +361,28 @@ describe("QRL module", function () {
     );
 
     assert.instanceOf(error, QrlExecutionError);
+    assert.equal(error.message, "execution reverted");
+    assert.equal((error as QrlExecutionError).code, 3);
     assert.equal((error as QrlExecutionError).data, "0x01");
+
+    const outOfGas = await captureError(() =>
+      createModule({
+        estimateResult: {
+          estimation: bigint(1000),
+          error: new Error("QRL out of gas"),
+          runTxResult: {
+            status: 0,
+            executionError: new Error("QRL out of gas"),
+            returnValue: new Uint8Array(0),
+          },
+        },
+      }).processRequest("qrl_estimateGas", [{ from: ADDRESS, to: COINBASE }])
+    );
+
+    assert.instanceOf(outOfGas, QrlExecutionError);
+    assert.equal(outOfGas.message, "gas required exceeds allowance (1000)");
+    assert.equal((outOfGas as QrlExecutionError).code, -32000);
+    assert.isUndefined((outOfGas as QrlExecutionError).data);
 
     const preExecutionError = await captureError(() =>
       createModule({
@@ -448,24 +496,28 @@ describe("QRL module", function () {
       },
       block: {},
     };
-    const error = await captureError(() =>
-      createModule({ transactionResult }).processRequest(
-        "qrl_sendTransaction",
-        [{ from: ADDRESS }]
-      )
-    );
-
-    assert.instanceOf(error, QrlExecutionError);
-    assert.equal((error as QrlExecutionError).data, "0xaa");
-    assert.equal(
-      (error as QrlExecutionError).transactionHash,
-      TRANSACTION_HASH
-    );
+    // As on a go-qrl node, the hash is the answer unless the network is told
+    // to throw.
     assert.equal(
       await createModule({
         transactionResult,
-        throwOnTransactionFailures: false,
       }).processRequest("qrl_sendTransaction", [{ from: ADDRESS }]),
+      TRANSACTION_HASH
+    );
+
+    const error = await captureError(() =>
+      createModule({
+        transactionResult,
+        throwOnTransactionFailures: true,
+      }).processRequest("qrl_sendTransaction", [{ from: ADDRESS }])
+    );
+
+    assert.instanceOf(error, QrlExecutionError);
+    assert.equal(error.message, "execution reverted");
+    assert.equal((error as QrlExecutionError).code, 3);
+    assert.equal((error as QrlExecutionError).data, "0xaa");
+    assert.equal(
+      (error as QrlExecutionError).transactionHash,
       TRANSACTION_HASH
     );
   });
@@ -810,8 +862,8 @@ function createModule(options: ModuleTestOptions = {}): QrlModule {
   return new QrlModule(
     config,
     node,
-    options.throwOnTransactionFailures ?? true,
-    options.throwOnCallFailures ?? true,
+    options.throwOnTransactionFailures,
+    options.throwOnCallFailures,
     undefined,
     options.stackTracesEnabled ?? false
   );

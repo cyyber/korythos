@@ -35,8 +35,9 @@ local network supports works over the wire:
 - signed transaction submission through `qrl_sendRawTransaction`,
 - message signing through `qrl_sign` for accounts configured with a seed,
 - `debug_traceCall` / `debug_traceTransaction`,
-- failed transactions/calls return their revert `data` and
-  `transactionHash` through the JSON-RPC error object,
+- a failed call returns the code `3` and its revert `data` through the
+  JSON-RPC error object, as go-qrl does; a failed transaction returns its
+  hash, and the failure is in its receipt,
 - contract `console.log` output prints in the **node's** terminal.
 
 Batches are executed per-request (one failing entry does not abort the

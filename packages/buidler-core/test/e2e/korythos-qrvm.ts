@@ -214,7 +214,7 @@ describe("Korythos QRVM e2e", function () {
     const output = result.stdout.toString();
     assert.include(output, "genesis timestamp: 1767225600");
     assert.include(output, "locked before increase: true");
-    assert.include(output, "poke throw decoded: true");
+    assert.include(output, "poke returned a hash: true");
     assert.include(output, "poke receipt status: 0x0");
     assert.include(output, "increaseTime returned: 10000");
     assert.include(output, "withdraw after increase: true");
@@ -251,14 +251,22 @@ describe("Korythos QRVM e2e", function () {
       QRLJS_MONOREPO_PATH: qrlJsMonorepoPath!,
     };
 
+    // A failed transaction has its stack trace on the error it throws, so the
+    // project turns throwOnTransactionFailures on.
+    await fsExtra.writeFile(
+      path.join(this.tmpDir, "korythos.trace.config.js"),
+      getTraceConfigSource(true)
+    );
     const result = await runKorythos(this.tmpDir, env, [
+      "--config",
+      "korythos.trace.config.js",
       "run",
       "scripts/trace-e2e.js",
     ]);
     const output = result.stdout.toString();
 
     // Call path: nested revert shows both frames, innermost first.
-    assert.include(output, "reason: 'too small'");
+    assert.include(output, "execution reverted: too small");
     const innerAt = output.indexOf("at Inner.fail (contracts/Nested.hyp:6)");
     const outerAt = output.indexOf("at Outer.callInner (contracts/Nested.hyp:");
     assert.isAbove(innerAt, -1, `missing Inner frame in:\n${output}`);
@@ -274,7 +282,7 @@ describe("Korythos QRVM e2e", function () {
       output.indexOf("HANDLED TRACE:"),
       output.indexOf("HANDLED TRACE END")
     );
-    assert.include(handledSection, "reason: 'own reason'");
+    assert.include(handledSection, "execution reverted: own reason");
     assert.include(
       handledSection,
       "at Outer.handledThenOwnRevert (contracts/Nested.hyp:"
@@ -336,7 +344,7 @@ describe("Korythos QRVM e2e", function () {
     // Opt-out restores the plain message.
     await fsExtra.writeFile(
       path.join(this.tmpDir, "korythos.notrace.config.js"),
-      getNoTraceConfigSource()
+      getTraceConfigSource(false)
     );
     const offResult = await runKorythos(this.tmpDir, env, [
       "--config",
@@ -345,7 +353,7 @@ describe("Korythos QRVM e2e", function () {
       "scripts/trace-e2e.js",
     ]);
     const offOutput = offResult.stdout.toString();
-    assert.include(offOutput, "reason: 'too small'");
+    assert.include(offOutput, "execution reverted: too small");
     assert.notInclude(offOutput, "at Inner.fail");
   });
 
@@ -860,7 +868,7 @@ contract ConsoleProbe {
 `;
 }
 
-function getNoTraceConfigSource(): string {
+function getTraceConfigSource(stackTraces: boolean): string {
   return `const localAccountAddress = \`Q\${"01".repeat(64)}\`;
 
 module.exports = {
@@ -875,7 +883,8 @@ module.exports = {
       from: localAccountAddress,
       accounts: [{ address: localAccountAddress, balance: "1000000000000" }],
       blockGasLimit: 20000000,
-      stackTraces: false,
+      throwOnTransactionFailures: true,
+      stackTraces: ${stackTraces},
     },
   },
 };
@@ -1085,28 +1094,22 @@ function getTimeScriptSource(): string {
     console.log("withdraw before increase unexpectedly succeeded");
   } catch (error) {
     // The Error("locked") reason is decoded into the provider error message.
-    locked = error.message.includes("reason: 'locked'");
+    locked = error.message.includes("execution reverted: locked");
     if (!locked) {
       console.log("unexpected withdraw error: " + error.message);
     }
   }
   console.log("locked before increase: " + locked);
 
-  // A reverting TRANSACTION throws too, and the mined receipt stays
-  // queryable through the hash carried on the error. Explicit gas skips
-  // estimation, which would reject the reverting tx before it is sent.
-  try {
-    await timelock.poke({ gas: 100000 });
-    console.log("poke before increase unexpectedly succeeded");
-  } catch (error) {
-    console.log(
-      "poke throw decoded: " + error.message.includes("reason: 'locked'")
-    );
-    const receipt = await network.provider.send("qrl_getTransactionReceipt", [
-      error.transactionHash,
-    ]);
-    console.log("poke receipt status: " + receipt.status);
-  }
+  // A reverting TRANSACTION does not throw: as on a go-qrl node it is mined,
+  // its hash is returned, and the failure is in its receipt. Explicit gas
+  // skips estimation, which would reject the reverting tx before it is sent.
+  const { hash: pokeHash } = await timelock.poke({ gas: 100000 });
+  console.log("poke returned a hash: " + /^0x[0-9a-f]{128}$/.test(pokeHash));
+  const pokeReceipt = await network.provider.send("qrl_getTransactionReceipt", [
+    pokeHash,
+  ]);
+  console.log("poke receipt status: " + pokeReceipt.status);
 
   const total = await network.provider.send("qrl_increaseTime", [10000]);
   console.log("increaseTime returned: " + total);

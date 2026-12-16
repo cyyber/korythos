@@ -100,14 +100,19 @@ export class TransactionExecutionError extends BuidlerEVMProviderError {
   }
 }
 
-export class QrlExecutionError extends InvalidInputError {
+export class QrlExecutionError extends BuidlerEVMProviderError {
+  // The code go-qrl gives a revert that left data. Any other failed execution
+  // has the code of an invalid input.
+  public static readonly REVERT_CODE = 3;
+
   constructor(
     message: string,
     public readonly data?: string,
     public readonly transactionHash?: string,
-    public readonly traceFrame?: any
+    public readonly traceFrame?: any,
+    code: number = InvalidInputError.CODE
   ) {
-    super(message);
+    super(message, code);
   }
 }
 

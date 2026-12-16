@@ -258,38 +258,43 @@ are pending.
 
 ## Transaction failures
 
-By default `korythosqrvm` throws when a transaction or call reverts, matching the
-original Hardhat in-memory network:
+`korythosqrvm` reports a failed execution the way a go-qrl node does:
 
-- `qrl_call` throws a provider error with the raw revert payload in
-  `error.data`.
-- `qrl_sendTransaction` (with automine) throws too. The transaction IS still
-  mined: the error carries `error.transactionHash`, so the status-`0x0`
-  receipt stays queryable.
-- When the revert payload is a standard `Error(string)` or `Panic(uint256)`,
-  the decoded reason is appended to the error message, e.g.
-  `QRL execution reverted (reason: 'locked', tx: 0x…)`. Custom errors stay
+- `qrl_sendTransaction` returns the hash of a transaction that reverts. The
+  transaction is mined, and the failure is in its receipt (status `0x0`).
+- `qrl_call` and `qrl_estimateGas` throw a provider error. A revert that left
+  data has the code `3` and the raw revert payload in `error.data`; a revert
+  without data, or any other failure, has the code `-32000` and no data.
+- The message of a revert is `execution reverted`. When the payload is a
+  standard `Error(string)` or `Panic(uint512)`, the reason follows it, e.g.
+  `execution reverted: locked` or
+  `execution reverted: arithmetic underflow or overflow`. Custom errors stay
   decodable from `error.data`.
 - A Hyperion stack trace (`at Contract.function (file:line)` per frame) is
   appended below the message; see the
   [stack traces guide](../guides/stack-traces.md).
-- With `automine: false` nothing throws; the failure is only visible in the
-  receipt after `qrl_mine`.
 - Gas estimation of a reverting transaction fails before anything is sent;
   pass an explicit `gas` value to submit a transaction you expect to revert.
 
-Both behaviors can be disabled per network:
+Two network options change this, for tests that want it otherwise:
 
 ~~~js
 korythosqrvm: {
   qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
-  throwOnTransactionFailures: false,
+  throwOnTransactionFailures: true,
   throwOnCallFailures: false,
 },
 ~~~
 
-With the flags off, `qrl_sendTransaction` silently returns the hash of a
-status-`0x0` transaction and `qrl_call` returns the raw revert data.
+With `throwOnTransactionFailures: true`, `qrl_sendTransaction` (with automine)
+throws when the transaction reverts. The transaction IS still mined: the error
+carries `error.transactionHash`, which also follows the reason in the message
+(`execution reverted: locked (tx: 0x…)`), so the receipt stays queryable, and
+the stack trace is appended. With `automine: false` nothing throws; the failure
+is only visible in the receipt after `qrl_mine`.
+
+With `throwOnCallFailures: false`, `qrl_call` returns the raw revert data
+instead of throwing.
 
 ## Differences from HTTP go-qrl networks
 

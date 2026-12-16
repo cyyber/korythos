@@ -1,14 +1,20 @@
 # Hyperion stack traces
 
-When a transaction or call reverts on `korythosqrvm`, Korythos appends a
+When a call or a gas estimation reverts on `korythosqrvm`, Korythos appends a
 Hyperion stack trace to the error: the chain of contracts and functions that
 led to the revert, with source file and line for every frame.
 
 ```text
-Error: QRL execution reverted (reason: 'too small', tx: 0x3f8a…)
+Error: execution reverted: too small
   at Inner.fail (contracts/Nested.hyp:6)
   at Outer.callInner (contracts/Nested.hyp:19)
 ```
+
+A transaction that reverts does not throw by default: as on a go-qrl node it
+is mined, its hash is returned, and the failure is in its receipt. Set
+`throwOnTransactionFailures: true` on the network to have it throw, with the
+stack trace on the error and the transaction hash after the reason
+(`execution reverted: too small (tx: 0x3f8a…)`).
 
 The innermost frame (where the `require`/`revert` fired) comes first, like a
 conventional stack trace. The decoded revert reason and the raw revert data

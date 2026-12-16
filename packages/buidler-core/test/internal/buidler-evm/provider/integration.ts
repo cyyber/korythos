@@ -571,8 +571,10 @@ describe("Korythos QRVM provider", function () {
     }
   });
 
-  it("throws on reverting transactions and keeps the receipt queryable", async () => {
-    const provider = createLocalProviderWithReverter();
+  it("throws on reverting transactions with throwOnTransactionFailures and keeps the receipt queryable", async () => {
+    const provider = createLocalProviderWithReverter({
+      throwOnTransactionFailures: true,
+    });
     const contractAddress = await deployReverter(provider);
 
     let caught: any;
@@ -585,7 +587,8 @@ describe("Korythos QRVM provider", function () {
     }
 
     assert.isDefined(caught);
-    assert.match(caught.message, /revert/i);
+    assert.match(caught.message, /^execution reverted/);
+    assert.equal(caught.code, 3);
     // The failed tx hash is part of the message and a field on the error.
     assert.match(caught.transactionHash, /^0x[0-9a-f]{128}$/);
     assert.include(caught.message, `tx: ${caught.transactionHash}`);
@@ -599,7 +602,9 @@ describe("Korythos QRVM provider", function () {
   });
 
   it("counts collector failures without masking the contract error", async () => {
-    const provider = createLocalProviderWithReverter();
+    const provider = createLocalProviderWithReverter({
+      throwOnTransactionFailures: true,
+    });
     const contractAddress = await deployReverter(provider);
     const runtimeNode = (provider as any)._node;
     runtimeNode.traceTransactionFrames = async () => {
@@ -660,10 +665,8 @@ describe("Korythos QRVM provider", function () {
     assert.lengthOf(callTrace.structLogs, 2);
   });
 
-  it("returns silent status-0 receipts when throwOnTransactionFailures is false", async () => {
-    const provider = createLocalProviderWithReverter({
-      throwOnTransactionFailures: false,
-    });
+  it("returns the hash of a reverting transaction by default, as go-qrl does", async () => {
+    const provider = createLocalProviderWithReverter();
     const contractAddress = await deployReverter(provider);
 
     const txHash = await provider.send("qrl_sendTransaction", [
@@ -697,7 +700,51 @@ describe("Korythos QRVM provider", function () {
     }
 
     assert.isDefined(caught);
-    assert.include(caught.message, "reason: 'locked'");
+    // The message, code and data go-qrl gives a revert.
+    assert.equal(caught.message, "execution reverted: locked");
+    assert.equal(caught.code, 3);
+    assert.equal(caught.data, `0x${errorStringData}`);
+  });
+
+  it("reports a revert without data as go-qrl does", async () => {
+    const provider = createLocalProviderWithReverter();
+    const contractAddress = await deployRuntime(
+      provider,
+      revertWithPayloadRuntime("")
+    );
+
+    let caught: any;
+    try {
+      await provider.send("qrl_call", [
+        { from: SENDER, to: contractAddress, gas: "0x186a0" },
+      ]);
+    } catch (error) {
+      caught = error;
+    }
+
+    assert.isDefined(caught);
+    assert.equal(caught.message, "execution reverted");
+    assert.equal(caught.code, -32000);
+    assert.isUndefined(caught.data);
+
+    // A custom error has data and no reason to decode.
+    const customErrorAddress = await deployRuntime(
+      provider,
+      revertWithPayloadRuntime("deadbeef")
+    );
+    let custom: any;
+    try {
+      await provider.send("qrl_estimateGas", [
+        { from: SENDER, to: customErrorAddress },
+      ]);
+    } catch (error) {
+      custom = error;
+    }
+
+    assert.isDefined(custom);
+    assert.equal(custom.message, "execution reverted");
+    assert.equal(custom.code, 3);
+    assert.equal(custom.data, "0xdeadbeef");
   });
 
   it("decodes Panic codes with their standard names", async () => {
@@ -718,8 +765,30 @@ describe("Korythos QRVM provider", function () {
     }
 
     assert.isDefined(caught);
-    assert.include(caught.message, "panic code: 0x11");
-    assert.include(caught.message, "arithmetic underflow or overflow");
+    assert.equal(
+      caught.message,
+      "execution reverted: arithmetic underflow or overflow"
+    );
+    assert.equal(caught.code, 3);
+
+    const unknownPanicAddress = await deployRuntime(
+      provider,
+      revertWithPayloadRuntime(`137f82bd${"99".padStart(128, "0")}`)
+    );
+    let unknown: any;
+    try {
+      await provider.send("qrl_call", [
+        { from: SENDER, to: unknownPanicAddress, gas: "0x186a0" },
+      ]);
+    } catch (error) {
+      unknown = error;
+    }
+
+    assert.isDefined(unknown);
+    assert.equal(
+      unknown.message,
+      "execution reverted: unknown panic code: 0x99"
+    );
   });
 
   it("answers PREVRANDAO with the prevRandao of the block", async () => {

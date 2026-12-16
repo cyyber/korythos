@@ -69,7 +69,7 @@ export class QrlModule {
   constructor(
     private readonly _config: QrlModuleConfig,
     private readonly _node: KorythosNode,
-    private readonly _throwOnTransactionFailures: boolean = true,
+    private readonly _throwOnTransactionFailures: boolean = false,
     private readonly _throwOnCallFailures: boolean = true,
     private readonly _logger?: ModulesLogger,
     private readonly _stackTracesEnabled: boolean = false
@@ -286,9 +286,9 @@ export class QrlModule {
       const traceFrame = this._stackTracesEnabled
         ? await this._traceCallFailure(call, blockTag === "pending")
         : undefined;
-      throw new QrlExecutionError(
-        result.exceptionError.message,
-        bufferToRpcData(result.returnValue),
+      throw createExecutionError(
+        result.exceptionError,
+        result.returnValue,
         undefined,
         traceFrame
       );
@@ -349,14 +349,21 @@ export class QrlModule {
             blockTag === "pending"
           )
         : undefined;
-      throw new QrlExecutionError(
-        result.error?.message ?? "QRL gas estimation failed",
-        result.runTxResult?.returnValue === undefined
-          ? undefined
-          : bufferToRpcData(result.runTxResult.returnValue),
-        undefined,
-        traceFrame
-      );
+      const error = result.error ?? new Error("QRL gas estimation failed");
+      // As go-qrl says it: no gas limit up to the highest one is enough.
+      throw isOutOfGas(error)
+        ? new QrlExecutionError(
+            `gas required exceeds allowance (${result.estimation})`,
+            undefined,
+            undefined,
+            traceFrame
+          )
+        : createExecutionError(
+            error,
+            result.runTxResult?.returnValue,
+            undefined,
+            traceFrame
+          );
     }
     return numberToRpcQuantity(result.estimation);
   }
@@ -884,9 +891,10 @@ export class QrlModule {
       result.block !== undefined &&
       result.runTxResult.status === 0
     ) {
-      throw new QrlExecutionError(
-        result.runTxResult.executionError?.message ?? "QRL transaction failed",
-        bufferToRpcData(result.runTxResult.returnValue),
+      throw createExecutionError(
+        result.runTxResult.executionError ??
+          new Error("QRL transaction failed"),
+        result.runTxResult.returnValue,
         hash
       );
     }
@@ -1015,4 +1023,48 @@ export class QrlModule {
 
 function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {
   return Buffer.from(left).equals(Buffer.from(right));
+}
+
+function isRevert(error: Error): boolean {
+  return /execution reverted$/.test(error.message);
+}
+
+function isOutOfGas(error: Error): boolean {
+  return /out of gas$/.test(error.message);
+}
+
+// A failed execution, as go-qrl reports it. A revert is "execution reverted":
+// with the data it left it has the code 3 and carries the data, and without
+// any it is a plain error. Anything else keeps the message of the VM.
+function createExecutionError(
+  error: Error,
+  returnValue: Uint8Array | undefined,
+  transactionHash?: string,
+  traceFrame?: any
+): QrlExecutionError {
+  if (!isRevert(error)) {
+    return new QrlExecutionError(
+      error.message,
+      undefined,
+      transactionHash,
+      traceFrame
+    );
+  }
+
+  if (returnValue === undefined || returnValue.length === 0) {
+    return new QrlExecutionError(
+      "execution reverted",
+      undefined,
+      transactionHash,
+      traceFrame
+    );
+  }
+
+  return new QrlExecutionError(
+    "execution reverted",
+    bufferToRpcData(returnValue),
+    transactionHash,
+    traceFrame,
+    QrlExecutionError.REVERT_CODE
+  );
 }

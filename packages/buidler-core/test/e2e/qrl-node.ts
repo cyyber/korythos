@@ -697,8 +697,8 @@ describe("QRL node e2e", function () {
       assert.include(node.output(), "store 42");
       assert.notInclude(scriptResult.stdout.toString(), "store 42");
 
-      // Reverting transaction over raw HTTP: error carries data and the
-      // mined tx hash; the receipt is fetchable through it.
+      // Reverting transaction over raw HTTP: as on a go-qrl node it is mined
+      // and its hash is returned; the failure is in the receipt.
       const probeAddress = (
         await rpcRequest(port, {
           jsonrpc: "2.0",
@@ -729,23 +729,36 @@ describe("QRL node e2e", function () {
         ],
         id: 6,
       });
-      assert.equal(boom.error.code, -32000);
-      assert.match(boom.error.transactionHash, /^0x[0-9a-f]{128}$/);
-      // Error("boom") revert payload survives the HTTP layer.
-      assert.include(boom.error.data, "2b24bd42");
+      assert.isUndefined(boom.error);
+      assert.match(boom.result, /^0x[0-9a-f]{128}$/);
       const boomReceipt = await rpcRequest(port, {
         jsonrpc: "2.0",
         method: "qrl_getTransactionReceipt",
-        params: [boom.error.transactionHash],
+        params: [boom.result],
         id: 7,
       });
       assert.equal(boomReceipt.result.status, "0x0");
+
+      // The same failure as a call: the error go-qrl gives a revert, with the
+      // code 3 and the Error("boom") payload, survives the HTTP layer.
+      const boomCall = await rpcRequest(port, {
+        jsonrpc: "2.0",
+        method: "qrl_call",
+        params: [
+          { from: SENDER, to: contractAddress, data: `0x${boomSelector}` },
+          "latest",
+        ],
+        id: 70,
+      });
+      assert.equal(boomCall.error.code, 3);
+      assert.match(boomCall.error.message, /^execution reverted: boom/);
+      assert.include(boomCall.error.data, "2b24bd42");
 
       // debug namespace through the endpoint (feature 08 deferred check).
       const trace = await rpcRequest(port, {
         jsonrpc: "2.0",
         method: "debug_traceTransaction",
-        params: [boom.error.transactionHash, { disableStack: true }],
+        params: [boom.result, { disableStack: true }],
         id: 8,
       });
       assert.isTrue(trace.result.failed);
