@@ -87,15 +87,17 @@ interface QrlBlockLike {
   size(): number;
 }
 
-export interface RpcBlockOutput {
-  hash: string;
+// The hash and the miner of the pending block are null, as from go-qrl: it
+// is not sealed yet.
+export interface RpcHeaderOutput {
+  hash: string | null;
   parentHash: string;
   number: string;
   timestamp: string;
   gasLimit: string;
   gasUsed: string;
   baseFeePerGas: string;
-  miner: string;
+  miner: string | null;
   stateRoot: string;
   transactionsRoot: string;
   receiptsRoot: string;
@@ -103,6 +105,9 @@ export interface RpcBlockOutput {
   prevRandao: string;
   extraData: string;
   withdrawalsRoot: string;
+}
+
+export interface RpcBlockOutput extends RpcHeaderOutput {
   size: string;
   transactions: string[] | RpcTransactionOutput[];
   withdrawals: RpcWithdrawalOutput[];
@@ -226,19 +231,23 @@ export function bufferToRpcData(buffer: Uint8Array, pad: number = 0): string {
   return value;
 }
 
-export function getRpcBlock(
+/**
+ * The header of a block: what the block is answered with, without its size,
+ * its transactions and its withdrawals.
+ */
+export function getRpcHeader(
   block: QrlBlockLike,
-  includeTransactions = true
-): RpcBlockOutput {
+  pending = false
+): RpcHeaderOutput {
   return {
-    hash: bufferToRpcData(block.hash()),
+    hash: pending ? null : bufferToRpcData(block.hash()),
     parentHash: bufferToRpcData(block.header.parentHash),
     number: numberToRpcQuantity(block.header.number),
     timestamp: numberToRpcQuantity(block.header.timestamp),
     gasLimit: numberToRpcQuantity(block.header.gasLimit),
     gasUsed: numberToRpcQuantity(block.header.gasUsed),
     baseFeePerGas: numberToRpcQuantity(block.header.baseFee),
-    miner: block.header.coinbase.toString(),
+    miner: pending ? null : block.header.coinbase.toString(),
     stateRoot: bufferToRpcData(block.header.stateRoot),
     transactionsRoot: bufferToRpcData(block.header.transactionsRoot),
     receiptsRoot: bufferToRpcData(block.header.receiptsRoot),
@@ -246,6 +255,16 @@ export function getRpcBlock(
     prevRandao: bufferToRpcData(block.header.random),
     extraData: bufferToRpcData(block.header.extraData),
     withdrawalsRoot: bufferToRpcData(block.header.withdrawalsRoot),
+  };
+}
+
+export function getRpcBlock(
+  block: QrlBlockLike,
+  includeTransactions = true,
+  pending = false
+): RpcBlockOutput {
+  return {
+    ...getRpcHeader(block, pending),
     size: numberToRpcQuantity(block.size()),
     transactions: includeTransactions
       ? block.transactions.map((tx, index) =>

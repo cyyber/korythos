@@ -268,10 +268,15 @@ describe("QRL module", function () {
     assert.deepEqual(latest.withdrawals, []);
     assert.deepEqual(latest.transactions, [TRANSACTION_HASH]);
     assert.equal(expanded.transactions[0].hash, TRANSACTION_HASH);
-    assert.equal(
-      (await module.processRequest("qrl_getBlockByNumber", ["pending"])).number,
-      "0x8"
-    );
+    const pending = await module.processRequest("qrl_getBlockByNumber", [
+      "pending",
+    ]);
+    assert.equal(pending.number, "0x8");
+    // As from go-qrl: the pending block has no hash and no miner yet.
+    assert.isNull(pending.hash);
+    assert.isNull(pending.miner);
+    assert.isNotNull(latest.hash);
+    assert.isNotNull(latest.miner);
     assert.equal(
       await module.processRequest("qrl_getBlockTransactionCountByNumber", [
         "latest",
@@ -287,6 +292,73 @@ describe("QRL module", function () {
     assert.isNull(
       await module.processRequest("qrl_getBlockByHash", [UNKNOWN_HASH])
     );
+  });
+
+  it("answers with the header of a block, as go-qrl does", async function () {
+    const module = createModule();
+    const {
+      size,
+      transactions,
+      withdrawals,
+      ...header
+    } = await module.processRequest("qrl_getBlockByNumber", ["latest"]);
+
+    assert.deepEqual(
+      await module.processRequest("qrl_getHeaderByNumber", ["latest"]),
+      header
+    );
+    assert.deepEqual(
+      await module.processRequest("qrl_getHeaderByNumber", ["0x7"]),
+      header
+    );
+    assert.deepEqual(
+      await module.processRequest("qrl_getHeaderByHash", [BLOCK_HASH]),
+      header
+    );
+    assert.deepEqual(Object.keys(header).sort(), [
+      "baseFeePerGas",
+      "extraData",
+      "gasLimit",
+      "gasUsed",
+      "hash",
+      "logsBloom",
+      "miner",
+      "number",
+      "parentHash",
+      "prevRandao",
+      "receiptsRoot",
+      "stateRoot",
+      "timestamp",
+      "transactionsRoot",
+      "withdrawalsRoot",
+    ]);
+
+    const pending = await module.processRequest("qrl_getHeaderByNumber", [
+      "pending",
+    ]);
+    assert.equal(pending.number, "0x8");
+    assert.isNull(pending.hash);
+    assert.isNull(pending.miner);
+
+    // No header of a block that is not there.
+    assert.isNull(
+      await module.processRequest("qrl_getHeaderByNumber", ["0x99"])
+    );
+    assert.isNull(
+      await module.processRequest("qrl_getHeaderByHash", [UNKNOWN_HASH])
+    );
+    for (const [method, params] of [
+      ["qrl_getHeaderByNumber", []],
+      ["qrl_getHeaderByNumber", ["latest", true]],
+      ["qrl_getHeaderByNumber", ["soon"]],
+      ["qrl_getHeaderByHash", []],
+      ["qrl_getHeaderByHash", ["0x1234"]],
+    ] as Array<[string, any[]]>) {
+      await assertRejects(
+        () => module.processRequest(method, params),
+        InvalidArgumentsError
+      );
+    }
   });
 
   it("formats transaction lookups and receipts", async function () {

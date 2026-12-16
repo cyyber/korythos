@@ -37,11 +37,13 @@ import { KorythosNode, RunCallResult } from "../node";
 import {
   bufferToRpcData,
   getRpcBlock,
+  getRpcHeader,
   getRpcTransaction,
   getRpcTransactionReceipt,
   numberToRpcQuantity,
   RpcBlockOutput,
   RpcFeeHistoryOutput,
+  RpcHeaderOutput,
   RpcLogOutput,
   RpcTransactionOutput,
   RpcTransactionReceiptOutput,
@@ -141,6 +143,16 @@ export class QrlModule {
       case "qrl_getBlockByNumber":
         return this._getBlockByNumberAction(
           ...this._getBlockByNumberParams(params)
+        );
+
+      case "qrl_getHeaderByHash":
+        return this._getHeaderByHashAction(
+          ...this._getHeaderByHashParams(params)
+        );
+
+      case "qrl_getHeaderByNumber":
+        return this._getHeaderByNumberAction(
+          ...this._getHeaderByNumberParams(params)
         );
 
       case "qrl_getBlockReceipts":
@@ -530,7 +542,7 @@ export class QrlModule {
     const block = await this._resolveBlock(tag);
     return block === undefined
       ? null
-      : getRpcBlock(block, includeTransactions ?? false);
+      : getRpcBlock(block, includeTransactions ?? false, tag === "pending");
   }
 
   // qrl_getBlockReceipts
@@ -572,6 +584,32 @@ export class QrlModule {
       }
     }
     return receipts;
+  }
+
+  // qrl_getHeaderByHash
+
+  private _getHeaderByHashParams(params: any[]): [Uint8Array] {
+    return validateParams(params, rpcHash);
+  }
+
+  private async _getHeaderByHashAction(
+    hash: Uint8Array
+  ): Promise<RpcHeaderOutput | null> {
+    const block = await this._node.getBlockByHash(hash);
+    return block === undefined ? null : getRpcHeader(block);
+  }
+
+  // qrl_getHeaderByNumber
+
+  private _getHeaderByNumberParams(params: any[]): [BlockTag] {
+    return validateParams(params, rpcBlockTag);
+  }
+
+  private async _getHeaderByNumberAction(
+    tag: BlockTag
+  ): Promise<RpcHeaderOutput | null> {
+    const block = await this._resolveBlock(tag);
+    return block === undefined ? null : getRpcHeader(block, tag === "pending");
   }
 
   // qrl_getBlockTransactionCountByHash

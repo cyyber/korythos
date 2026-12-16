@@ -4,6 +4,7 @@ import {
   bufferToRpcData,
   getRpcBlock,
   getRpcDebugTrace,
+  getRpcHeader,
   getRpcLog,
   getRpcTransaction,
   getRpcTransactionReceipt,
@@ -132,6 +133,24 @@ describe("QRL RPC output", function () {
 
     const hashesOnly = getRpcBlock(block, false);
     assert.deepEqual(hashesOnly.transactions, [`0x${"01".repeat(64)}`]);
+
+    // A header is the block without its size, transactions and withdrawals.
+    const { size, transactions, withdrawals, ...header } = hashesOnly;
+    assert.deepEqual(getRpcHeader(block), header);
+    assert.equal(header.hash, `0x${"08".repeat(64)}`);
+    assert.equal(header.miner, address(5).toString());
+
+    // The pending block is not sealed: it has no hash and no miner yet.
+    assert.deepEqual(getRpcHeader(block, true), {
+      ...header,
+      hash: null,
+      miner: null,
+    });
+    assert.deepEqual(getRpcBlock(block, false, true), {
+      ...hashesOnly,
+      hash: null,
+      miner: null,
+    });
 
     const withTransactions = getRpcBlock(block, true);
     assert.equal(withTransactions.number, "0x7");

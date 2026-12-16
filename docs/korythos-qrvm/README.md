@@ -250,6 +250,8 @@ probes the connection on startup works against `korythosqrvm` too:
 - `web3_clientVersion`, `web3_sha3` (keccak-256, like go-qrl)
 - `qrl_syncing`
 - `qrl_getBlockReceipts`, by the number, the tag or the hash of a block
+- `qrl_getHeaderByNumber` and `qrl_getHeaderByHash`: the header of a block,
+  which is the block without its size, its transactions and its withdrawals
 - `qrl_feeHistory`: the base fee and the share of its gas that was used, block
   by block, and what the transactions of each block paid the coinbase at the
   percentiles asked for. As a go-qrl node does, it wants all three
@@ -271,8 +273,9 @@ transaction has `gasPrice`, `accessList`, `descriptor`, `extraParams`,
 `publicKey` and `signature`, a receipt has `type`, and a block has `size` and
 `withdrawals`. Where go-qrl answers `null`, so does the local network: `to`
 for a deployment, `contractAddress` for a transaction that deploys nothing,
-and `blockHash`, `blockNumber` and `transactionIndex` for a pending
-transaction. No other field is given: the input of a transaction is `input`,
+`blockHash`, `blockNumber` and `transactionIndex` for a pending
+transaction, and `hash` and `miner` for the pending block and its header,
+which is not sealed yet. No other field is given: the input of a transaction is `input`,
 its gas limit is `gas`, its fees are `maxFeePerGas` and
 `maxPriorityFeePerGas`, and a receipt is read with
 `qrl_getTransactionReceipt`.
@@ -386,9 +389,8 @@ are pending.
 - `qrl_coinbase` and `qrl_mining` are answered by `korythosqrvm` only. A
   go-qrl node has neither; the coinbase of a block is its `miner` field.
 - A go-qrl node has methods that `korythosqrvm` does not:
-  `qrl_getHeaderByNumber` / `...ByHash`, `qrl_getRawTransactionByHash`,
-  `qrl_fillTransaction`, `qrl_createAccessList`, `qrl_getProof` and
-  `txpool_*`.
+  `qrl_getRawTransactionByHash`, `qrl_fillTransaction`,
+  `qrl_createAccessList`, `qrl_getProof` and `txpool_*`.
 - A transaction with a nonce above the next one is refused (`nonce too
   high`), as is one that offers less than the base fee. A go-qrl node takes
   both and keeps them waiting, which a chain that mines every transaction

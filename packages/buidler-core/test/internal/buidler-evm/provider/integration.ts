@@ -1200,6 +1200,43 @@ describe("Korythos QRVM provider", function () {
     assert.deepEqual(await provider.send("qrl_getBlockReceipts", ["0x0"]), []);
     assert.isNull(await provider.send("qrl_getBlockReceipts", ["0x9"]));
 
+    // The header of a block is the block without its size, its transactions
+    // and its withdrawals.
+    const { size, transactions, withdrawals, ...header } = mined;
+    assert.deepEqual(
+      await provider.send("qrl_getHeaderByNumber", ["latest"]),
+      header
+    );
+    assert.deepEqual(
+      await provider.send("qrl_getHeaderByNumber", [mined.number]),
+      header
+    );
+    assert.deepEqual(
+      await provider.send("qrl_getHeaderByHash", [mined.hash]),
+      header
+    );
+    assert.equal(
+      (await provider.send("qrl_getHeaderByNumber", ["earliest"])).number,
+      "0x0"
+    );
+    assert.isNull(await provider.send("qrl_getHeaderByNumber", ["0x99"]));
+    assert.isNull(
+      await provider.send("qrl_getHeaderByHash", [`0x${"ab".repeat(64)}`])
+    );
+    // The pending block is the one after it, with no hash and no miner yet.
+    for (const pending of [
+      await provider.send("qrl_getHeaderByNumber", ["pending"]),
+      await provider.send("qrl_getBlockByNumber", ["pending", false]),
+    ]) {
+      assert.equal(
+        parseInt(pending.number, 16),
+        parseInt(mined.number, 16) + 1
+      );
+      assert.equal(pending.parentHash, mined.hash);
+      assert.isNull(pending.hash);
+      assert.isNull(pending.miner);
+    }
+
     // An estimation that names a fee the sender cannot pay for any gas at.
     const estimate = await refusal("qrl_estimateGas", {
       from: POOR,
