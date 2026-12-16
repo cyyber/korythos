@@ -12,6 +12,7 @@ import {
   OptionalBlockTag,
   optionalBlockTag,
   optionalBoolean,
+  RpcAccessList,
   rpcAddress,
   rpcCallRequest,
   RpcCallRequest,
@@ -54,13 +55,14 @@ interface QrlExecutionRequest {
   from?: Uint8Array;
   to?: Uint8Array;
   gas?: bigint;
-  gasLimit?: bigint;
-  gasPrice?: bigint;
   maxFeePerGas?: bigint;
   maxPriorityFeePerGas?: bigint;
   value?: bigint;
   data?: Uint8Array;
+  input?: Uint8Array;
+  accessList?: RpcAccessList;
   nonce?: bigint;
+  chainId?: bigint;
 }
 
 // tslint:disable only-korythos-error
@@ -725,21 +727,51 @@ export class QrlModule {
   private async _sendTransactionAction(
     request: RpcTransactionRequest
   ): Promise<string> {
+    // What go-qrl checks of a request, in the order it checks it.
+    if (
+      !this._node.hasLocalAccount(this._config.addressFromBytes(request.from))
+    ) {
+      throw new InvalidInputError("unknown account");
+    }
+
     const { gasTipCap, gasFeeCap } = await this._resolveFees(request, true);
     const withFees: QrlExecutionRequest = {
       ...request,
       maxFeePerGas: gasFeeCap,
       maxPriorityFeePerGas: gasTipCap,
     };
+
+    if (
+      request.data !== undefined &&
+      request.input !== undefined &&
+      !bytesEqual(request.data, request.input)
+    ) {
+      throw new InvalidInputError(
+        `both "data" and "input" are set and not equal. Please use "input" to pass transaction call data`
+      );
+    }
+    if (request.to === undefined && callDataOf(request).length === 0) {
+      throw new InvalidInputError(
+        "contract creation without any data provided"
+      );
+    }
+
     // As in go-qrl, a transaction that names no gas limit gets the gas it is
     // estimated to need.
     const gas: bigint =
-      request.gas === undefined && request.gasLimit === undefined
-        ? await this._estimateGas(withFees, true)
-        : this._resolveGasLimit(request, (global as any).BigInt(0));
+      request.gas ?? (await this._estimateGas(withFees, true));
+
+    if (
+      request.chainId !== undefined &&
+      request.chainId !== this._config.chainId
+    ) {
+      throw new InvalidInputError(
+        `chainId does not match node's (have=${request.chainId}, want=${this._config.chainId})`
+      );
+    }
 
     const { transaction, sender } = await this._createTransaction(
-      { ...withFees, gas, gasLimit: gas },
+      { ...withFees, gas },
       true,
       gas,
       true
@@ -845,7 +877,7 @@ export class QrlModule {
       (usePendingState
         ? await this._node.getPendingAccountNonce(sender)
         : await this._node.getAccountNonce(sender));
-    const gasLimit = this._resolveGasLimit(request, defaultGasLimit);
+    const gasLimit = request.gas ?? defaultGasLimit;
     const { gasTipCap, gasFeeCap } = await this._resolveFees(request, fillFees);
     const transaction = this._config.createTransaction({
       chainId: this._config.chainId,
@@ -858,7 +890,11 @@ export class QrlModule {
           ? undefined
           : this._config.addressFromBytes(request.to),
       value: request.value ?? (global as any).BigInt(0),
-      data: request.data ?? new Uint8Array(0),
+      data: callDataOf(request),
+      accessList: (request.accessList ?? []).map((entry) => ({
+        address: this._config.addressFromBytes(entry.address),
+        storageKeys: entry.storageKeys,
+      })),
     });
     return { transaction, sender };
   }
@@ -879,7 +915,7 @@ export class QrlModule {
     }
 
     const { transaction, sender } = await this._createTransaction(
-      { ...request, gas: highest, gasLimit: highest },
+      { ...request, gas: highest },
       usePendingState,
       highest
     );
@@ -930,7 +966,7 @@ export class QrlModule {
   ): Promise<bigint> {
     const zero: bigint = (global as any).BigInt(0);
     const blockGasLimit = await this._node.getBlockGasLimit();
-    const named = this._resolveGasLimit(request, blockGasLimit);
+    const named = request.gas ?? blockGasLimit;
     // tslint:disable-next-line:strict-comparisons
     const highest = named >= LEAST_TRANSACTION_GAS ? named : blockGasLimit;
 
@@ -974,6 +1010,21 @@ export class QrlModule {
       };
     }
 
+    if (
+      request.maxFeePerGas !== undefined &&
+      request.maxPriorityFeePerGas !== undefined &&
+      // tslint:disable-next-line:strict-comparisons
+      request.maxFeePerGas < request.maxPriorityFeePerGas
+    ) {
+      throw new InvalidInputError(
+        `maxFeePerGas (${numberToRpcQuantity(
+          request.maxFeePerGas
+        )}) < maxPriorityFeePerGas (${numberToRpcQuantity(
+          request.maxPriorityFeePerGas
+        )})`
+      );
+    }
+
     const gasTipCap: bigint =
       request.maxPriorityFeePerGas ??
       (await this._node.getMaxPriorityFeePerGas());
@@ -984,20 +1035,6 @@ export class QrlModule {
     const two: bigint = (global as any).BigInt(2);
     const baseFee: bigint = await this._node.getBaseFee();
     return { gasTipCap, gasFeeCap: gasTipCap + two * baseFee };
-  }
-
-  private _resolveGasLimit(
-    request: QrlExecutionRequest,
-    defaultGasLimit: bigint
-  ): bigint {
-    if (
-      request.gas !== undefined &&
-      request.gasLimit !== undefined &&
-      request.gas !== request.gasLimit
-    ) {
-      throw new InvalidArgumentsError("QRL gas and gasLimit cannot differ");
-    }
-    return request.gas ?? request.gasLimit ?? defaultGasLimit;
   }
 
   private async _submitTransaction(
@@ -1191,6 +1228,14 @@ function getRefusalMessage(error: any): string | undefined {
   }
 
   return undefined;
+}
+
+/**
+ * The call data of a request. As go-qrl does, it takes `input` where a
+ * request has both that and the older `data`.
+ */
+function callDataOf(request: QrlExecutionRequest): Uint8Array {
+  return request.input ?? request.data ?? new Uint8Array(0);
 }
 
 // The gas of a transaction that does nothing but move value.

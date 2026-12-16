@@ -86,6 +86,13 @@ const QRL_TRANSACTION_QUANTITY_FIELDS = [
   "chainId",
 ];
 
+/**
+ * Makes a request of Korythos's own helpers into one a go-qrl node reads:
+ * its quantities as hex, and the two fields go-qrl does not know as the ones
+ * it does. `gasLimit` is another name for `gas`, and `gasPrice` is what the
+ * transaction both offers and pays for a unit of gas. A node passes over
+ * both, so sent as they are they would mean nothing on any network.
+ */
 export function normalizeQrlTransactionQuantities(tx: any) {
   if (tx === undefined || tx === null) {
     return;
@@ -100,6 +107,16 @@ export function normalizeQrlTransactionQuantities(tx: any) {
     ) {
       tx[field] = rpcQuantityFrom(value);
     }
+  }
+
+  if (tx.gasLimit !== undefined) {
+    tx.gas = tx.gas ?? tx.gasLimit;
+    delete tx.gasLimit;
+  }
+  if (tx.gasPrice !== undefined) {
+    tx.maxFeePerGas = tx.maxFeePerGas ?? tx.gasPrice;
+    tx.maxPriorityFeePerGas = tx.maxPriorityFeePerGas ?? tx.gasPrice;
+    delete tx.gasPrice;
   }
 }
 

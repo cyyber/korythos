@@ -1,7 +1,10 @@
 import path from "path";
 
 import { IQrlProvider } from "../../../types";
-import { loadQrlJsTxRuntime } from "../../buidler-evm/provider/runtime";
+import {
+  loadQrlJsTxRuntime,
+  loadQrlJsUtilRuntime,
+} from "../../buidler-evm/provider/runtime";
 import {
   isValidQrlAddress,
   normalizeQrlAddress,
@@ -14,16 +17,24 @@ import { ERRORS } from "../errors-list";
 import { createChainIdGetter } from "./provider-utils";
 import { wrapSend } from "./wrapper";
 
+export interface JsonRpcAccessListEntry {
+  address: string;
+  storageKeys: string[];
+}
+
+// The fields go-qrl reads of a transaction request. It takes the call data as
+// `input`, and as `data` for older clients; it does not know `gasLimit`.
 export interface JsonRpcTransactionData {
   from?: string;
   to?: string;
   gas?: string | number;
-  gasLimit?: string | number;
   gasPrice?: string | number;
   maxFeePerGas?: string | number;
   maxPriorityFeePerGas?: string | number;
   value?: string | number;
   data?: string;
+  input?: string;
+  accessList?: JsonRpcAccessListEntry[];
   nonce?: string | number;
   chainId?: string | number;
 }
@@ -81,7 +92,7 @@ export function createLocalAccountsProvider(
     if (method === "qrl_sendTransaction" && params.length > 0) {
       const tx: JsonRpcTransactionData = params[0];
 
-      if (tx.gas === undefined && tx.gasLimit === undefined) {
+      if (tx.gas === undefined) {
         throw new KorythosError(
           ERRORS.NETWORK.MISSING_TX_PARAM_TO_SIGN_LOCALLY,
           { param: "gas" }
@@ -218,9 +229,14 @@ function createQrlDynamicFeeTransaction(
   tx: JsonRpcTransactionData,
   chainId: number
 ): any {
-  const data = tx.data ?? "0x";
+  // As go-qrl does, `input` is taken where a request has both.
+  const data = tx.input ?? tx.data ?? "0x";
 
   validateHexData(data);
+  for (const entry of tx.accessList ?? []) {
+    validateTransactionAddress(entry.address);
+    entry.storageKeys.forEach(validateHexData);
+  }
 
   const qrlJsTransaction = createQrlJsDynamicFeeTransaction(tx, chainId, data);
   if (qrlJsTransaction !== undefined) {
@@ -234,13 +250,13 @@ function createQrlDynamicFeeTransaction(
     type: "0x2",
     chainId: tx.chainId ?? chainId,
     nonce: tx.nonce,
-    gasLimit: tx.gasLimit ?? tx.gas,
+    gasLimit: tx.gas,
     maxFeePerGas: tx.maxFeePerGas ?? tx.gasPrice,
     maxPriorityFeePerGas: tx.maxPriorityFeePerGas ?? tx.gasPrice,
     to,
     value: tx.value,
     data,
-    accessList: [],
+    accessList: tx.accessList ?? [],
   });
 }
 
@@ -250,20 +266,25 @@ function createQrlJsDynamicFeeTransaction(
   data: string
 ): any | undefined {
   const txQrl = loadQrlJsTxRuntime();
+  const utilQrl = loadQrlJsUtilRuntime();
 
-  if (txQrl === undefined) {
+  if (txQrl === undefined || utilQrl === undefined) {
     return undefined;
   }
 
   return new txQrl.DynamicFeeTransaction({
     chainId: toBigInt(tx.chainId ?? chainId),
     nonce: toBigInt(tx.nonce),
-    gasLimit: toBigInt(tx.gasLimit ?? tx.gas),
+    gasLimit: toBigInt(tx.gas),
     gasFeeCap: toBigInt(tx.maxFeePerGas ?? tx.gasPrice),
     gasTipCap: toBigInt(tx.maxPriorityFeePerGas ?? tx.gasPrice),
     to: tx.to,
     value: toBigInt(tx.value ?? 0),
     data: hexDataToBytes(data),
+    accessList: (tx.accessList ?? []).map((entry) => ({
+      address: utilQrl.Address.fromBytes(qrlAddressToBytes(entry.address)),
+      storageKeys: entry.storageKeys.map(hexDataToBytes),
+    })),
     descriptor: ML_DSA_87_DESCRIPTOR,
     extraParams: EMPTY_EXTRA_PARAMS,
   });

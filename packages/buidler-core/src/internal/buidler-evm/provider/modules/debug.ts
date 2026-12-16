@@ -120,7 +120,8 @@ export class DebugModule {
       gasLimit,
       to: this._config.addressFromBytes(request.to),
       value: request.value ?? (global as any).BigInt(0),
-      data: request.data ?? new Uint8Array(0),
+      // As go-qrl does, `input` is taken where a request has both.
+      data: request.input ?? request.data ?? new Uint8Array(0),
     });
     const latestBlock = await this._node.getLatestBlock();
     const gasPrice = this._config.effectiveGasPrice(transaction, {
@@ -160,14 +161,7 @@ function resolveGasLimit(
   request: RpcCallRequest,
   defaultGasLimit: bigint
 ): bigint {
-  if (
-    request.gas !== undefined &&
-    request.gasLimit !== undefined &&
-    request.gas !== request.gasLimit
-  ) {
-    throw new InvalidArgumentsError("QRL gas and gasLimit cannot differ");
-  }
-  return request.gas ?? request.gasLimit ?? defaultGasLimit;
+  return request.gas ?? defaultGasLimit;
 }
 
 function parseTraceConfig(raw: unknown): QrlTraceConfig {

@@ -102,6 +102,16 @@ export function loadQrlJsTxRuntime(): any | undefined {
   return lastResolvedRuntime.txQrl;
 }
 
+/**
+ * The utilities of the runtime the tx module comes from, for the values a
+ * transaction is made of.
+ */
+export function loadQrlJsUtilRuntime(): any | undefined {
+  return loadQrlJsTxRuntime() === undefined
+    ? undefined
+    : lastResolvedRuntime?.utilQrl;
+}
+
 /** Exposed for --verbose diagnostics and the compatibility check. */
 export function readBundledRuntimeManifest(): any | undefined {
   const manifestPath = path.join(getBundleDir(), "manifest.json");

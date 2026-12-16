@@ -181,10 +181,15 @@ const txHash = await kre.qrl.sendTransaction({
 await kre.qrl.waitForTransaction(txHash, 300000);
 ~~~
 
-Transaction quantity fields such as `gas`, `gasLimit`, `gasPrice`, `value`,
-`nonce`, `chainId`, `maxFeePerGas`, and `maxPriorityFeePerGas` can be numbers,
-hex strings, or decimal strings. Korythos normalizes them before sending RPC
-requests.
+Transaction quantity fields such as `gas`, `value`, `nonce`, `chainId`,
+`maxFeePerGas`, and `maxPriorityFeePerGas` can be numbers, hex strings, or
+decimal strings. Korythos normalizes them before sending RPC requests.
+
+A go-qrl node reads neither `gasLimit` nor `gasPrice`, so the `kre.qrl`
+helpers send them as the fields it does read: `gasLimit` as `gas`, and
+`gasPrice` as both `maxFeePerGas` and `maxPriorityFeePerGas`, where the
+request leaves those out. The call data can be given as `input` or `data`,
+and a request can carry an `accessList`.
 
 ### Simulating calls
 

@@ -266,8 +266,14 @@ await tx.wait();
 ~~~
 
 Korythos normalizes numeric transaction quantity fields before sending RPC
-requests, including `gas`, `gasLimit`, `gasPrice`, `value`, `nonce`, `chainId`,
-`maxFeePerGas`, and `maxPriorityFeePerGas`.
+requests, including `gas`, `value`, `nonce`, `chainId`, `maxFeePerGas`, and
+`maxPriorityFeePerGas`.
+
+A go-qrl node reads neither `gasLimit` nor `gasPrice` and passes over them
+without an error, on `korythosqrvm` too. Sent straight to the provider
+(`network.provider.send("qrl_sendTransaction", ...)`) they have no effect: use
+`gas`, `maxFeePerGas` and `maxPriorityFeePerGas`. The `kre.qrl` helpers
+translate them for you.
 
 ## Transaction or deployment timeout
 

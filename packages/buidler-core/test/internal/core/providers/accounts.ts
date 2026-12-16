@@ -154,6 +154,71 @@ describe("Local accounts provider", () => {
     assert.isAbove(rawTransaction.length, 1000);
   });
 
+  it("Should sign the input and the access list of a transaction", async () => {
+    const key = `0x${"ab".repeat(64)}`;
+    const listed = `Q${"cd".repeat(64)}`;
+    const send = async (fields: Partial<JsonRpcTransactionData>) => {
+      await wrapper.send("qrl_sendTransaction", [
+        {
+          from: qrlAddresses[0],
+          to: qrlAddresses[1],
+          gas: 30000,
+          maxFeePerGas: 2250000007,
+          maxPriorityFeePerGas: 2250000000,
+          nonce: 0,
+          chainId: 123,
+          ...fields,
+        },
+      ]);
+      return mock.getLatestParams("qrl_sendRawTransaction")[0] as string;
+    };
+
+    const plain = await send({});
+    assert.notInclude(plain, "cd".repeat(64));
+
+    // As go-qrl reads a request: the call data is `input`, or `data` for
+    // older clients, and `input` where a request has both.
+    assert.include(
+      await send({ input: "0x1122334455667788" }),
+      "1122334455667788"
+    );
+    assert.include(
+      await send({ data: "0x1122334455667788" }),
+      "1122334455667788"
+    );
+    const both = await send({
+      input: "0x1122334455667788",
+      data: "0x8877665544332211",
+    });
+    assert.include(both, "1122334455667788");
+    assert.notInclude(both, "8877665544332211");
+
+    const withList = await send({
+      accessList: [{ address: listed, storageKeys: [key] }],
+    });
+    assert.include(withList, "cd".repeat(64));
+    assert.include(withList, "ab".repeat(64));
+  });
+
+  it("Should not take gasLimit for the gas of a transaction", async () => {
+    await expectKorythosErrorAsync(
+      () =>
+        wrapper.send("qrl_sendTransaction", [
+          {
+            from: qrlAddresses[0],
+            to: qrlAddresses[1],
+            gasLimit: 21000,
+            maxFeePerGas: 2250000007,
+            maxPriorityFeePerGas: 2250000000,
+            nonce: 0,
+            chainId: 123,
+          },
+        ]),
+      ERRORS.NETWORK.MISSING_TX_PARAM_TO_SIGN_LOCALLY,
+      "gas"
+    );
+  });
+
   it("Should throw if trying to send from an account that isnt local", async () => {
     await expectKorythosErrorAsync(
       () =>

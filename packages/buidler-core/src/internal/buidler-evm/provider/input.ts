@@ -130,17 +130,38 @@ export type OptionalBlockTag = t.TypeOf<typeof optionalBlockTag>;
 
 export const optionalBoolean = optional(t.boolean);
 
+// The accounts and storage slots a transaction says it will touch. go-qrl
+// wants both fields of every entry, and a storage key of all 64 bytes.
+export const rpcAccessList = t.array(
+  t.type({
+    address: rpcAddress,
+    storageKeys: t.array(rpcHash),
+  }),
+  "ACCESS_LIST"
+);
+
+export type RpcAccessList = t.TypeOf<typeof rpcAccessList>;
+
+export interface RpcAccessListInput {
+  address: string;
+  storageKeys: string[];
+}
+
+// A request has the fields go-qrl reads, and no others: go-qrl knows neither
+// `gasLimit` nor `gasPrice`, and passes over them as over any field it does
+// not know. It takes the call data as `input`, and as `data` for older
+// clients.
 export const rpcTransactionRequest = t.type(
   {
     from: rpcAddress,
     to: optional(rpcAddress),
     gas: optional(rpcQuantity),
-    gasLimit: optional(rpcQuantity),
-    gasPrice: optional(rpcQuantity),
     maxFeePerGas: optional(rpcQuantity),
     maxPriorityFeePerGas: optional(rpcQuantity),
     value: optional(rpcQuantity),
     data: optional(rpcData),
+    input: optional(rpcData),
+    accessList: optional(rpcAccessList),
     nonce: optional(rpcQuantity),
     chainId: optional(rpcQuantity),
   },
@@ -151,12 +172,12 @@ export interface RpcTransactionRequestInput {
   from: string;
   to?: string;
   gas?: string;
-  gasLimit?: string;
-  gasPrice?: string;
   maxFeePerGas?: string;
   maxPriorityFeePerGas?: string;
   value?: string;
   data?: string;
+  input?: string;
+  accessList?: RpcAccessListInput[];
   nonce?: string;
   chainId?: string;
 }
@@ -168,12 +189,12 @@ export const rpcCallRequest = t.type(
     from: optional(rpcAddress),
     to: optional(rpcAddress),
     gas: optional(rpcQuantity),
-    gasLimit: optional(rpcQuantity),
-    gasPrice: optional(rpcQuantity),
     maxFeePerGas: optional(rpcQuantity),
     maxPriorityFeePerGas: optional(rpcQuantity),
     value: optional(rpcQuantity),
     data: optional(rpcData),
+    input: optional(rpcData),
+    accessList: optional(rpcAccessList),
   },
   "RpcCallRequest"
 );
@@ -182,12 +203,12 @@ export interface RpcCallRequestInput {
   from?: string;
   to: string;
   gas?: string;
-  gasLimit?: string;
-  gasPrice?: string;
   maxFeePerGas?: string;
   maxPriorityFeePerGas?: string;
   value?: string;
   data?: string;
+  input?: string;
+  accessList?: RpcAccessListInput[];
 }
 
 export type RpcCallRequest = t.TypeOf<typeof rpcCallRequest>;

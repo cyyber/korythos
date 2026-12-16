@@ -8,6 +8,7 @@ import {
   optionalBlockTag,
   optionalBoolean,
   rpcAddress,
+  rpcCallRequest,
   rpcData,
   rpcHash,
   rpcQuantity,
@@ -185,8 +186,6 @@ describe("validateParams", function () {
             from: QRL_ADDRESS,
             to: QRL_ADDRESS,
             gas: "0x5208",
-            gasLimit: "0x5208",
-            gasPrice: "0x2",
             maxFeePerGas: "0x2",
             maxPriorityFeePerGas: "0x1",
             value: "0x3",
@@ -200,14 +199,78 @@ describe("validateParams", function () {
 
       assert.deepEqual(request.from, request.to);
       assert.equal(request.gas, bigint(21000));
-      assert.equal(request.gasLimit, bigint(21000));
-      assert.equal(request.gasPrice, bigint(2));
       assert.equal(request.maxFeePerGas, bigint(2));
       assert.equal(request.maxPriorityFeePerGas, bigint(1));
       assert.equal(request.value, bigint(3));
       assert.equal(request.nonce, bigint(0));
       assert.equal(request.chainId, bigint(1));
       assert.deepEqual(request.data, new Uint8Array([0x12, 0x34]));
+    });
+
+    it("Decodes the input and the access list of a request", function () {
+      const key = `0x${"ab".repeat(64)}`;
+      for (const type of [rpcTransactionRequest, rpcCallRequest]) {
+        const [request] = validateParams(
+          [
+            {
+              from: QRL_ADDRESS,
+              to: QRL_ADDRESS,
+              input: "0x5678",
+              accessList: [
+                { address: QRL_ADDRESS, storageKeys: [key] },
+                { address: QRL_ADDRESS, storageKeys: [] },
+              ],
+            },
+          ],
+          type as any
+        ) as any[];
+
+        assert.deepEqual(request.input, new Uint8Array([0x56, 0x78]));
+        assert.lengthOf(request.accessList, 2);
+        assert.deepEqual(request.accessList[0].address, request.from);
+        assert.deepEqual(request.accessList[0].storageKeys, [
+          new Uint8Array(64).fill(0xab),
+        ]);
+        assert.deepEqual(request.accessList[1].storageKeys, []);
+      }
+    });
+
+    it("Takes an access list only as go-qrl takes one", function () {
+      for (const accessList of [
+        // go-qrl wants both fields of an entry, and every byte of a key
+        [{ address: QRL_ADDRESS }],
+        [{ storageKeys: [] }],
+        [{ address: QRL_ADDRESS, storageKeys: ["0x01"] }],
+        [{ address: "0x1234", storageKeys: [] }],
+        { address: QRL_ADDRESS, storageKeys: [] },
+      ]) {
+        assert.throws(
+          () =>
+            validateParams(
+              [{ from: QRL_ADDRESS, to: QRL_ADDRESS, accessList }],
+              rpcTransactionRequest
+            ),
+          InvalidArgumentsError
+        );
+      }
+    });
+
+    it("Passes over the fields go-qrl does not know", function () {
+      const [request] = validateParams(
+        [
+          {
+            from: QRL_ADDRESS,
+            to: QRL_ADDRESS,
+            gasLimit: "0x5208",
+            gasPrice: "not even a quantity",
+          },
+        ],
+        rpcTransactionRequest
+      ) as any[];
+
+      // They are neither checked nor read: the request names no gas limit.
+      assert.isUndefined(request.gas);
+      assert.equal(request.gasLimit, "0x5208");
     });
   });
 });

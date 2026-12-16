@@ -247,8 +247,10 @@ describe("Korythos QRL node transactions", function () {
 
     await assertRejects(
       () => node.runTransactionInNewBlock(tx(), "unknown"),
-      "unknown account unknown"
+      "unknown account"
     );
+    assert.isTrue(node.hasLocalAccount("sender"));
+    assert.isFalse(node.hasLocalAccount("unknown"));
     assert.equal(await node.getLatestBlockNumber(), bigint(0));
   });
 

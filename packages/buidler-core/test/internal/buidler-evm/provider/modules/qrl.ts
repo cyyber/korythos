@@ -467,14 +467,99 @@ describe("QRL module", function () {
     ]);
     assert.lengthOf(createdTransactions, 3);
     assert.equal(createdTransactions[2].gasLimit, bigint(100));
+  });
 
-    await assertRejects(
-      () =>
-        module.processRequest("qrl_sendTransaction", [
-          { from: ADDRESS, gas: "0x1", gasLimit: "0x2" },
-        ]),
-      InvalidArgumentsError
+  it("reads a transaction request as go-qrl reads it", async function () {
+    const createdTransactions: Array<Record<string, any>> = [];
+    const module = createModule({ createdTransactions });
+    const send = (request: Record<string, any>) =>
+      module.processRequest("qrl_sendTransaction", [
+        { from: ADDRESS, gas: "0x64", ...request },
+      ]);
+    const last = () => createdTransactions[createdTransactions.length - 1];
+    const refusal = async (request: Record<string, any>) => {
+      const error = await captureError(() => send(request));
+      assert.instanceOf(error, InvalidInputError);
+      return error.message;
+    };
+
+    // The call data is `input`, or `data` for older clients.
+    await send({ to: COINBASE, data: "0x1234" });
+    assert.deepEqual(last().data, new Uint8Array([0x12, 0x34]));
+    await send({ to: COINBASE, input: "0x5678" });
+    assert.deepEqual(last().data, new Uint8Array([0x56, 0x78]));
+    await send({ to: COINBASE, input: "0x5678", data: "0x5678" });
+    assert.deepEqual(last().data, new Uint8Array([0x56, 0x78]));
+    assert.equal(
+      await refusal({ to: COINBASE, input: "0x5678", data: "0x1234" }),
+      'both "data" and "input" are set and not equal. Please use "input" to pass transaction call data'
     );
+
+    // A call and an estimation take `input` where they are given both.
+    await module.processRequest("qrl_call", [
+      { from: ADDRESS, to: COINBASE, input: "0x5678", data: "0x1234" },
+    ]);
+    assert.deepEqual(last().data, new Uint8Array([0x56, 0x78]));
+    await module.processRequest("qrl_estimateGas", [
+      { from: ADDRESS, to: COINBASE, input: "0x5678", data: "0x1234" },
+    ]);
+    assert.deepEqual(last().data, new Uint8Array([0x56, 0x78]));
+
+    // The access list.
+    const key = `0x${"ab".repeat(64)}`;
+    await send({
+      to: COINBASE,
+      accessList: [{ address: COINBASE, storageKeys: [key] }],
+    });
+    assert.lengthOf(last().accessList, 1);
+    assert.equal(last().accessList[0].address.toString(), COINBASE);
+    assert.deepEqual(last().accessList[0].storageKeys, [
+      new Uint8Array(64).fill(0xab),
+    ]);
+    await send({ to: COINBASE });
+    assert.deepEqual(last().accessList, []);
+
+    // `gasLimit` is not a field go-qrl knows: the gas limit is `gas`, and
+    // without it the transaction is estimated.
+    await module.processRequest("qrl_sendTransaction", [
+      { from: ADDRESS, to: COINBASE, gasLimit: "0x2" },
+    ]);
+    assert.equal(last().gasLimit, bigint(42));
+    await send({ to: COINBASE, gasLimit: "0x2" });
+    assert.equal(last().gasLimit, bigint(100));
+
+    // What it refuses before it runs anything.
+    const created = createdTransactions.length;
+    assert.equal(
+      await refusal({}),
+      "contract creation without any data provided"
+    );
+    assert.equal(
+      await refusal({ to: COINBASE, chainId: "0x5" }),
+      "chainId does not match node's (have=5, want=1337)"
+    );
+    assert.equal(
+      await refusal({
+        to: COINBASE,
+        maxFeePerGas: "0x1",
+        maxPriorityFeePerGas: "0x2",
+      }),
+      "maxFeePerGas (0x1) < maxPriorityFeePerGas (0x2)"
+    );
+    assert.lengthOf(createdTransactions, created);
+    await send({ to: COINBASE, chainId: "0x539" });
+    await send({ data: "0x6000" });
+    assert.lengthOf(createdTransactions, created + 2);
+
+    const stranger = await captureError(() =>
+      createModule({
+        localAccount: false,
+      }).processRequest("qrl_sendTransaction", [
+        { from: ADDRESS, to: COINBASE, gas: "0x64" },
+      ])
+    );
+    assert.instanceOf(stranger, InvalidInputError);
+    assert.equal(stranger.message, "unknown account");
   });
 
   it("deserializes and submits raw QRL transactions", async function () {
@@ -514,7 +599,9 @@ describe("QRL module", function () {
     assert.equal(
       await createModule({
         transactionResult,
-      }).processRequest("qrl_sendTransaction", [{ from: ADDRESS }]),
+      }).processRequest("qrl_sendTransaction", [
+        { from: ADDRESS, to: COINBASE },
+      ]),
       TRANSACTION_HASH
     );
 
@@ -522,7 +609,9 @@ describe("QRL module", function () {
       createModule({
         transactionResult,
         throwOnTransactionFailures: true,
-      }).processRequest("qrl_sendTransaction", [{ from: ADDRESS }])
+      }).processRequest("qrl_sendTransaction", [
+        { from: ADDRESS, to: COINBASE },
+      ])
     );
 
     assert.instanceOf(error, QrlExecutionError);
@@ -715,6 +804,7 @@ describe("QRL module", function () {
 });
 
 interface ModuleTestOptions {
+  localAccount?: boolean;
   baseFee?: bigint;
   suggestedTip?: bigint;
   seenAddresses?: string[];
@@ -745,6 +835,7 @@ function createModule(options: ModuleTestOptions = {}): QrlModule {
     Object.create(KorythosNode.prototype),
     {
       getLocalAccountAddresses: async () => [ADDRESS],
+      hasLocalAccount: () => options.localAccount ?? true,
       getLatestBlockNumber: async () => bigint(7),
       getLatestBlock: async () => block,
       getPendingBlock: async () => pendingBlock,

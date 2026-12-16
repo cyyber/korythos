@@ -322,6 +322,12 @@ are pending.
   [stack traces guide](../guides/stack-traces.md).
 - Gas estimation of a reverting transaction fails before anything is sent;
   pass an explicit `gas` value to submit a transaction you expect to revert.
+- A request is read as go-qrl reads one. The call data is `input`, or `data`
+  for older clients; a request with both that differ is refused. The gas
+  limit is `gas`: `gasLimit` and `gasPrice` are not fields go-qrl knows, and
+  are passed over on both networks. An `accessList` is taken, and charged
+  for. A `chainId` that is not the network's is refused, and so is a
+  transaction with neither `to` nor call data.
 - A transaction that is refused before it runs is refused in the words of
   go-qrl, with the code `-32000`: `insufficient funds for gas * price +
   value`, `nonce too low`, `nonce too high`, `intrinsic gas too low`,

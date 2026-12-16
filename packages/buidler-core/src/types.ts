@@ -358,12 +358,22 @@ export interface QrlTransactionRequest {
   from?: string;
   to?: string;
   gas?: string | number;
+  /** Another name for `gas`, which is the one a go-qrl node reads. */
   gasLimit?: string | number;
+  /**
+   * What the transaction both offers and pays for a unit of gas: it stands
+   * for `maxFeePerGas` and `maxPriorityFeePerGas` where they are left out.
+   */
   gasPrice?: string | number;
   maxFeePerGas?: string | number;
   maxPriorityFeePerGas?: string | number;
   value?: string | number;
+  /** The call data, by the name older clients use. */
   data?: string;
+  /** The call data, by the name go-qrl prefers. */
+  input?: string;
+  /** The accounts and storage slots the transaction says it will touch. */
+  accessList?: Array<{ address: string; storageKeys: string[] }>;
   nonce?: string | number;
   chainId?: string | number;
 }

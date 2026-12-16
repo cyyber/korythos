@@ -1023,6 +1023,14 @@ export class KorythosNode extends EventEmitter {
     };
   }
 
+  /**
+   * Whether the node sends transactions for this account, as a go-qrl node
+   * does for the accounts it holds the keys of.
+   */
+  public hasLocalAccount(address: any): boolean {
+    return this._localAccounts.has(accountKey(address));
+  }
+
   public async getLocalAccountAddresses(): Promise<string[]> {
     return [...this._localAccounts.values()].map((address) =>
       address.toString()
@@ -2146,7 +2154,7 @@ export class KorythosNode extends EventEmitter {
     const key = accountKey(sender);
     const account = this._localAccounts.get(key);
     if (account === undefined) {
-      throw new InvalidInputError(`unknown account ${key}`);
+      throw new InvalidInputError("unknown account");
     }
     return account;
   }

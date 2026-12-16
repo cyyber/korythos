@@ -248,9 +248,10 @@ const sample = await Sample.deploy(
 ~~~
 
 Transaction quantity fields can be numbers, hex strings, or decimal strings.
-Korythos normalizes fields such as `gas`, `gasLimit`, `gasPrice`, `value`,
-`nonce`, `chainId`, `maxFeePerGas`, and `maxPriorityFeePerGas` before sending
-RPC requests.
+Korythos normalizes fields such as `gas`, `value`, `nonce`, `chainId`,
+`maxFeePerGas`, and `maxPriorityFeePerGas` before sending RPC requests. The
+`kre.qrl` helpers also take `gasLimit` for `gas` and `gasPrice` for both fee
+fields; a go-qrl node itself reads neither.
 
 ## Waiting for deployment
 

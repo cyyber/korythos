@@ -704,7 +704,17 @@ describe("Korythos QRVM provider", function () {
       [{ ...transfer, nonce: "0x5" }, "nonce too high"],
       [
         { ...transfer, maxFeePerGas: "0x1", maxPriorityFeePerGas: "0x2" },
-        "max priority fee per gas higher than max fee per gas",
+        "maxFeePerGas (0x1) < maxPriorityFeePerGas (0x2)",
+      ],
+      [{ ...transfer, from: RECEIVER }, "unknown account"],
+      [
+        { ...transfer, chainId: "0x5" },
+        "chainId does not match node's (have=5, want=1337)",
+      ],
+      [{ from: SENDER }, "contract creation without any data provided"],
+      [
+        { ...transfer, data: "0x12", input: "0x34" },
+        'both "data" and "input" are set and not equal. Please use "input" to pass transaction call data',
       ],
     ] as Array<[Record<string, string>, string]>) {
       const error = await refusal("qrl_sendTransaction", request);
@@ -742,6 +752,53 @@ describe("Korythos QRVM provider", function () {
     });
     assert.equal(transfer1000.message, "insufficient funds for transfer");
     assert.equal(transfer1000.code, -32000);
+  });
+
+  it("reads the input and the access list of a request, as go-qrl does", async () => {
+    const provider = new KorythosQrvmProvider({
+      chainId: 1337,
+      qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+      accounts: [{ address: SENDER, balance: RICH_BALANCE }],
+    });
+    const key = `0x${"00".repeat(63)}01`;
+    const accessList = [{ address: RECEIVER, storageKeys: [key] }];
+    const sent = async (request: Record<string, any>) => {
+      const txHash = await provider.send("qrl_sendTransaction", [
+        { from: SENDER, to: RECEIVER, ...request },
+      ]);
+      return {
+        tx: await provider.send("qrl_getTransactionByHash", [txHash]),
+        receipt: await provider.send("qrl_getTransactionReceipt", [txHash]),
+      };
+    };
+
+    // go-qrl charges 2400 gas for an address on the list and 1900 for a
+    // storage key, over the 21000 of a transfer.
+    const listed = await sent({ value: "0x1", accessList });
+    assert.equal(listed.receipt.status, "0x1");
+    assert.equal(listed.receipt.gasUsed, "0x62d4");
+    assert.equal(listed.tx.gas, "0x62d4");
+    assert.deepEqual(listed.tx.accessList, accessList);
+    assert.equal(
+      await provider.send("qrl_estimateGas", [
+        { from: SENDER, to: RECEIVER, value: "0x1", accessList },
+      ]),
+      "0x62d4"
+    );
+
+    // The call data as go-qrl prefers it, and as older clients send it: two
+    // bytes that are not zero cost 16 gas each.
+    for (const field of ["input", "data"]) {
+      const withData = await sent({ [field]: "0x1234" });
+      assert.equal(withData.tx.input, "0x1234");
+      assert.equal(withData.receipt.gasUsed, "0x5228");
+    }
+    assert.equal(
+      await provider.send("qrl_estimateGas", [
+        { from: SENDER, to: RECEIVER, input: "0x1234" },
+      ]),
+      "0x5228"
+    );
   });
 
   it("estimates with no more gas than the sender can pay for, as go-qrl does", async () => {
