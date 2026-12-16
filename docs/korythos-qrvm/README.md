@@ -180,8 +180,9 @@ probes the connection on startup works against `korythosqrvm` too:
   see the [stack traces guide](../guides/stack-traces.md))
 
 As in go-qrl, block hashes, transaction hashes and storage keys are 64 bytes.
-A method that takes one of them, such as `qrl_getBlockByHash`,
-`qrl_getTransactionReceipt` or `qrl_getStorageAt`, rejects a 32-byte value.
+A method that takes a hash, such as `qrl_getBlockByHash` or
+`qrl_getTransactionReceipt`, rejects a 32-byte value. `qrl_getStorageAt` also
+takes a shorter key, such as `0x0`, and pads it on the left to 64 bytes.
 
 The local provider also supports local test helpers such as:
 

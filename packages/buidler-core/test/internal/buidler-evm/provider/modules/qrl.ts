@@ -150,8 +150,16 @@ describe("QRL module", function () {
       ]),
       "0x".concat("06".repeat(64))
     );
+    assert.equal(
+      await module.processRequest("qrl_getStorageAt", [ADDRESS, "0x01"]),
+      "0x".concat("05".repeat(64))
+    );
     await assertRejects(
-      () => module.processRequest("qrl_getStorageAt", [ADDRESS, "0x01"]),
+      () =>
+        module.processRequest("qrl_getStorageAt", [
+          ADDRESS,
+          "0x".concat("03".repeat(65)),
+        ]),
       InvalidArgumentsError
     );
   });

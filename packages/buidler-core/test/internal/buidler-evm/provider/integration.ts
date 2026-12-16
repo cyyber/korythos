@@ -751,6 +751,11 @@ describe("Korythos QRVM provider", function () {
       await provider.send("qrl_getStorageAt", [contractAddress, ZERO_WORD]),
       minedBlock.prevRandao
     );
+    // go-qrl also takes a short key and pads it to 64 bytes.
+    assert.equal(
+      await provider.send("qrl_getStorageAt", [contractAddress, "0x0"]),
+      minedBlock.prevRandao
+    );
   });
 
   it("answers BLOCKHASH with the hashes of the blocks before the current one", async () => {

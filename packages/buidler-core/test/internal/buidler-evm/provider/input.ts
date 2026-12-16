@@ -141,7 +141,7 @@ describe("validateParams", function () {
       );
     });
 
-    it("Validates block lookup params and 64-byte storage keys", function () {
+    it("Validates block lookup params and storage keys", function () {
       assert.deepEqual(validateParams(["latest"], blockTag, optionalBoolean), [
         "latest",
         undefined,
@@ -153,14 +153,29 @@ describe("validateParams", function () {
       assert.deepEqual(validateParams([RPC_STORAGE_KEY], rpcStorageKey), [
         Uint8Array.from(Buffer.from(RPC_STORAGE_KEY.slice(2), "hex")),
       ]);
-      assert.throws(
-        () => validateParams(["0x01"], rpcStorageKey),
-        InvalidArgumentsError
-      );
-      assert.throws(
-        () => validateParams([`0x${"4".repeat(64)}`], rpcStorageKey),
-        InvalidArgumentsError
-      );
+
+      // Like go-qrl, a shorter key is padded on the left to 64 bytes. The 0x
+      // prefix is optional and the number of digits may be odd.
+      const slotOne = new Uint8Array(64);
+      slotOne[63] = 1;
+      for (const key of ["0x01", "0x1", "0X1", "1", `0x${"0".repeat(63)}1`]) {
+        assert.deepEqual(validateParams([key], rpcStorageKey), [slotOne]);
+      }
+      for (const key of ["0x", "", "0x0"]) {
+        assert.deepEqual(validateParams([key], rpcStorageKey), [
+          new Uint8Array(64),
+        ]);
+      }
+      assert.deepEqual(validateParams([`0x${"4".repeat(64)}`], rpcStorageKey), [
+        Uint8Array.from(Buffer.from("0".repeat(64) + "4".repeat(64), "hex")),
+      ]);
+
+      for (const key of [`0x${"4".repeat(130)}`, "0xzz", "0x 1", 1]) {
+        assert.throws(
+          () => validateParams([key], rpcStorageKey),
+          InvalidArgumentsError
+        );
+      }
     });
 
     it("Decodes QRL transaction fee and gas fields", function () {
