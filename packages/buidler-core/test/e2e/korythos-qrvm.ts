@@ -571,7 +571,7 @@ module.exports = {
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
       accounts: [{ address: localAccountAddress, balance: "1000000000000" }],
-      blockGasLimit: 30000000,
+      blockGasLimit: 20000000,
     },
   },
 };
@@ -580,8 +580,8 @@ module.exports = {
 
 function getManualConfigSource(): string {
   return getConfigSource().replace(
-    "      blockGasLimit: 30000000,",
-    "      automine: false,\n      blockGasLimit: 30000000,"
+    "      blockGasLimit: 20000000,",
+    "      automine: false,\n      blockGasLimit: 20000000,"
   );
 }
 
@@ -878,7 +878,7 @@ module.exports = {
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
       accounts: [{ address: localAccountAddress, balance: "1000000000000" }],
-      blockGasLimit: 30000000,
+      blockGasLimit: 20000000,
       stackTraces: false,
     },
   },
@@ -1066,7 +1066,7 @@ module.exports = {
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccountAddress,
       accounts: [{ address: localAccountAddress, balance: "1000000000000" }],
-      blockGasLimit: 30000000,
+      blockGasLimit: 20000000,
       initialDate: "2026-01-01T00:00:00Z",
     },
   },

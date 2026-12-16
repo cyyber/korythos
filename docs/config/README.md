@@ -35,7 +35,7 @@ module.exports = {
           balance: "1000000000000000000000000",
         },
       ],
-      blockGasLimit: 30000000,
+      blockGasLimit: 20000000,
     },
     qrl: {
       url: process.env.QRL_RPC_URL || "http://127.0.0.1:33462",
@@ -129,7 +129,7 @@ module.exports = {
       gas: "auto",
       gasPrice: "auto",
       gasMultiplier: 1,
-      blockGasLimit: 30000000,
+      blockGasLimit: 20000000,
       automine: true,
     },
   },
@@ -148,7 +148,8 @@ seeds in environment variables and never commit them.
 
 `from` sets the default sender address for transactions on this network.
 
-`blockGasLimit` sets the local block gas limit. It defaults to `30000000`.
+`blockGasLimit` sets the local block gas limit. It defaults to `20000000`, the
+most go-qrl allows a block.
 
 `automine` controls local mining behavior. The default local config enables it.
 

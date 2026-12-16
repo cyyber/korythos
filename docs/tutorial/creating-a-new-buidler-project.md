@@ -46,7 +46,7 @@ module.exports = {
       qrlJsMonorepoPath: process.env.QRLJS_MONOREPO_PATH,
       from: localAccounts[0].address,
       accounts: localAccounts,
-      blockGasLimit: 30000000,
+      blockGasLimit: 20000000,
     },
     qrl: {
       url: process.env.QRL_RPC_URL || "http://127.0.0.1:33462",

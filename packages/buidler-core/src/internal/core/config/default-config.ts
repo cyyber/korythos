@@ -17,7 +17,7 @@ const defaultConfig: KorythosConfig = {
       chainId: 1,
       accounts: [],
       automine: true,
-      blockGasLimit: 30000000,
+      blockGasLimit: 20000000,
     },
   },
   mocha: {

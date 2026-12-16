@@ -107,7 +107,7 @@ module.exports = {
           balance: "1000000000000000000000000",
         },
       ],
-      blockGasLimit: 30000000,
+      blockGasLimit: 20000000,
     },
   },
 };

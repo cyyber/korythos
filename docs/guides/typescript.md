@@ -79,7 +79,7 @@ export default {
           balance: "1000000000000000000000000",
         },
       ],
-      blockGasLimit: 30000000,
+      blockGasLimit: 20000000,
     },
     qrl: {
       url: process.env.QRL_RPC_URL || "http://127.0.0.1:33462",

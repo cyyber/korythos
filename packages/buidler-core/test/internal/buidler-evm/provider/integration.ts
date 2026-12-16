@@ -49,7 +49,7 @@ function createLocalProviderWithReverter(
 ) {
   return new KorythosQrvmProvider({
     chainId: 1337,
-    blockGasLimit: 30000000,
+    blockGasLimit: 20000000,
     qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
     accounts: [{ address: SENDER, balance: "1000000000000" }],
     ...overrides,
@@ -180,7 +180,7 @@ function createConsoleProvider(
 } {
   const provider = new KorythosQrvmProvider({
     chainId: 1337,
-    blockGasLimit: 30000000,
+    blockGasLimit: 20000000,
     qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
     accounts: [{ address: SENDER, balance: "1000000000000" }],
     automine,
@@ -920,7 +920,7 @@ describe("Korythos QRVM provider", function () {
 
     const provider = new KorythosQrvmProvider({
       chainId: 1337,
-      blockGasLimit: 30000000,
+      blockGasLimit: 20000000,
       qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
       accounts: [{ address: signerAddress, balance: "1000000000000" }],
     });

@@ -153,7 +153,7 @@ module.exports = {
         balance: "1000000000000",
         seed: process.env.QRL_NODE_E2E_SEED,
       }],
-      blockGasLimit: 30000000,
+      blockGasLimit: 20000000,
     },
     nodeHttp: {
       url: process.env.NODE_URL || "http://localhost:8545",

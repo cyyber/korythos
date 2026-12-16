@@ -60,7 +60,7 @@ module.exports = {
       gas: "auto",
       gasPrice: "auto",
       gasMultiplier: 1,
-      blockGasLimit: 30000000,
+      blockGasLimit: 20000000,
       automine: true,
     },
   },
@@ -82,7 +82,9 @@ number. `nonce` is optional.
 
 `from` sets the default sender for transactions on this network.
 
-`blockGasLimit` defaults to `30000000`.
+`blockGasLimit` defaults to `20000000`, the most go-qrl allows a block. A
+transaction that fits in a larger local block may not fit in a block of a
+go-qrl network.
 
 `automine` defaults to `true`.
 

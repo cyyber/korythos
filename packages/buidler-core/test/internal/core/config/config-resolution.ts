@@ -32,6 +32,11 @@ describe("Config resolution", () => {
           "http://127.0.0.1:33462"
         );
       });
+
+      it("should give the local network the block gas limit of go-qrl", () => {
+        const config = loadConfigAndTasks() as any;
+        assert.equal(config.networks.korythosqrvm.blockGasLimit, 20000000);
+      });
     });
 
     describe("With custom config", () => {

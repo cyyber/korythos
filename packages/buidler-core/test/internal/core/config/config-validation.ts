@@ -286,7 +286,7 @@ describe("Config validation", function () {
                 ],
                 automine: true,
                 loggingEnabled: true,
-                blockGasLimit: 30000000,
+                blockGasLimit: 20000000,
                 qrlJsMonorepoPath: "/tmp/qrljs-monorepo",
               },
             },

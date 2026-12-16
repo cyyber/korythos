@@ -56,7 +56,8 @@ const ansiEscapes: AnsiEscapes = require("ansi-escapes");
 const log = debug("buidler:core:qrl:stack-traces");
 
 const DEFAULT_CHAIN_ID = 1;
-const DEFAULT_BLOCK_GAS_LIMIT = 30000000;
+// The most go-qrl allows a block (params.MaxGasLimit).
+const DEFAULT_BLOCK_GAS_LIMIT = 20000000;
 
 const PRIVATE_RPC_METHODS = new Set(["qrl_getStackTraceFailuresCount"]);
 
