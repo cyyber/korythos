@@ -1,3 +1,5 @@
+import { bigintToBytes, rlpEncode } from "./proof";
+
 // go-qrl has one transaction type.
 const DYNAMIC_FEE_TX_TYPE = 2;
 
@@ -382,6 +384,37 @@ export interface RpcProofOutput {
 export interface RpcFilledTransactionOutput {
   raw: string;
   tx: RpcTransactionJsonOutput;
+}
+
+/**
+ * The bytes of a receipt, as go-qrl encodes it and as the root of the
+ * receipts of a block is taken of them: the type of its transaction, and
+ * after it the status, the gas the block used up to it, its bloom and its
+ * logs.
+ */
+export function getRpcRawReceipt(receipt: {
+  status: 0 | 1;
+  cumulativeGasUsed: bigint;
+  logsBloom: Uint8Array;
+  logs: ReadonlyArray<{
+    address: { toBytes(): Uint8Array };
+    topics: ReadonlyArray<Uint8Array>;
+    data: Uint8Array;
+  }>;
+}): string {
+  const encoded = rlpEncode([
+    receipt.status === 1 ? new Uint8Array([1]) : new Uint8Array(0),
+    bigintToBytes(receipt.cumulativeGasUsed),
+    receipt.logsBloom,
+    receipt.logs.map((log) => [
+      log.address.toBytes(),
+      log.topics.map((topic) => new Uint8Array(topic)),
+      log.data,
+    ]),
+  ]);
+  return bufferToRpcData(
+    Buffer.concat([Buffer.from([DYNAMIC_FEE_TX_TYPE]), Buffer.from(encoded)])
+  );
 }
 
 export function getRpcTransactionJson(

@@ -27,7 +27,7 @@ import {
   numberToRpcQuantity,
   RpcLogOutput,
 } from "./output";
-import { AccountProof, getAccountProof } from "./proof";
+import { AccountProof, getAccountProof, readState, StateView } from "./proof";
 
 export interface QrlNodeRuntime {
   blockQrl: {
@@ -406,58 +406,85 @@ export class KorythosNode extends EventEmitter {
     if (block === undefined) {
       throw new InvalidInputError("QRL block not found for transaction");
     }
-    const stateBefore = this._stateBeforeByBlock.get(hashKey(block.hash()));
-    if (stateBefore === undefined) {
-      throw new InvalidInputError(
-        "QRL historical state for the block is not retained; cannot replay the transaction"
-      );
+    const target = hashKey(hash);
+    let outcome: QrlTransactionReplayResult | undefined;
+    await this._replayBlock(block, false, {
+      // Nothing after the transaction is run.
+      until: () => outcome !== undefined,
+      listenerOf: (index, transaction) =>
+        hashKey(transaction.hash()) === target ? traceListener : undefined,
+      ran: async (index, transaction, result) => {
+        if (hashKey(transaction.hash()) === target) {
+          outcome = replayResultOf(transaction, result);
+        }
+      },
+    });
+    if (outcome === undefined) {
+      throw new InvalidInputError("QRL transaction not found in its block");
+    }
+    return outcome;
+  }
+
+  /**
+   * The trace of every transaction of a block, each run on the state the
+   * one before it left: what debug_traceBlockByNumber of go-qrl answers
+   * with. The pending block is the one that is being made.
+   */
+  public async debugTraceBlock(
+    block: Block,
+    isPending: boolean,
+    config: QrlTraceConfig = {}
+  ): Promise<Array<{ txHash: Uint8Array; result: any }>> {
+    const createRawStructLogCollector = this._runtime.vmQrl
+      .createRawStructLogCollector;
+    const opcodeName = this._runtime.vmQrl.opcodeName;
+    if (createRawStructLogCollector === undefined || opcodeName === undefined) {
+      throw new InvalidInputError("QRL struct log collector is unavailable");
     }
 
-    const stateManager = stateBefore.shallowCopy();
-    const blockEnvironment = await this._getBlockEnvironment(
-      block.header.number,
-      block.header.random
-    );
-    for (const transaction of block.transactions) {
-      const indexed = await this.getIndexedTransactionByHash(
-        transaction.hash()
-      );
-      if (indexed === undefined) {
-        throw new InvalidInputError("QRL block transaction is not indexed");
-      }
+    const traces: Array<{ txHash: Uint8Array; result: any }> = [];
+    let collector = createRawStructLogCollector(config);
+    await this._replayBlock(block, isPending, {
+      listenerOf: () => {
+        collector = createRawStructLogCollector(config);
+        return collector.listener;
+      },
+      ran: async (index, transaction, result) => {
+        const outcome = replayResultOf(transaction, result);
+        const steps = collector.finish({
+          gasLimit: outcome.gasLimit,
+          gasUsed: outcome.gasUsed,
+        });
+        traces.push({
+          txHash: transaction.hash(),
+          result: getRpcDebugTrace(outcome, steps, opcodeName),
+        });
+      },
+    });
+    return traces;
+  }
 
-      const isTarget = hashKey(transaction.hash()) === hashKey(hash);
-      const vm = this._createVm(
-        stateManager,
-        false,
-        isTarget ? traceListener : undefined
-      );
-      const result = await vm.runTx({
-        tx: transaction,
-        sender: indexed.sender,
-        context: {
-          chainId: transaction.chainId,
-          baseFee: block.header.baseFee,
-          coinbase: block.header.coinbase,
-          blockNumber: block.header.number,
-          timestamp: block.header.timestamp,
-          gasLimit: block.header.gasLimit,
-          noBaseFee: this._context.noBaseFee ?? true,
-          ...blockEnvironment,
-        },
-      });
-      if (isTarget) {
-        return {
-          gasUsed: result.gasUsed,
-          gasLimit: transaction.gasLimit,
-          returnValue: result.returnValue,
-          failed: result.status === 0,
-          errorMessage: result.executionError?.message,
-        };
-      }
+  /** The root of the state after each transaction of a block. */
+  public async getIntermediateRoots(block: Block): Promise<Uint8Array[]> {
+    const roots: Uint8Array[] = [];
+    await this._replayBlock(block, false, {
+      ran: async (index, transaction, result, stateManager) => {
+        roots.push(await stateManager.getStateRoot());
+      },
+    });
+    return roots;
+  }
+
+  /**
+   * A block of the bytes go-qrl keeps one in. It need not be a block of the
+   * chain.
+   */
+  public decodeBlock(bytes: Uint8Array): Block {
+    const fromSerialized = (this._runtime.blockQrl.Block as any).fromSerialized;
+    if (typeof fromSerialized !== "function") {
+      throw new InvalidInputError("QRL blocks cannot be decoded");
     }
-
-    throw new InvalidInputError("QRL transaction not found in its block");
+    return fromSerialized(bytes);
   }
 
   public async traceTransactionFrames(
@@ -662,6 +689,32 @@ export class KorythosNode extends EventEmitter {
       await this._getStateManager({ usePendingState, block }),
       address,
       storageKeys
+    );
+  }
+
+  /**
+   * The accounts of the state a block left, with their code and their
+   * storage: of the latest block if none is named, or of the pending one.
+   */
+  public async getStateView(
+    of: { usePendingState?: boolean; block?: Block } = {}
+  ): Promise<StateView> {
+    return readState(await this._getStateManager(of));
+  }
+
+  /**
+   * The accounts of the state a transaction of a block started from: the
+   * one the transactions before it left.
+   */
+  public async getStateViewBeforeTransaction(
+    block: Block,
+    isPending: boolean,
+    index: number
+  ): Promise<StateView> {
+    return readState(
+      await this._replayBlock(block, isPending, {
+        until: (transaction, at) => at >= index,
+      })
     );
   }
 
@@ -1217,6 +1270,70 @@ export class KorythosNode extends EventEmitter {
     return true;
   }
 
+  /**
+   * Takes the chain back to an older block of it, as debug_setHead of go-qrl
+   * does: the blocks after it are gone with their transactions, the state is
+   * the one that block left, and nothing waits to be mined.
+   */
+  public async setHead(blockNumber: bigint): Promise<void> {
+    const one: bigint = (global as any).BigInt(1);
+    const latestNumber = await this.getLatestBlockNumber();
+    // tslint:disable-next-line:strict-comparisons
+    if (latestNumber <= blockNumber) {
+      throw new InvalidInputError("not allowed to rewind to a future block");
+    }
+    const head = await this._getBlock(blockNumber);
+    if (head === undefined) {
+      throw new InvalidInputError(
+        `QRL block ${blockNumber.toString()} not found`
+      );
+    }
+    const stateManager = await this._getStateManager({ block: head });
+
+    const removedBlocks: Block[] = [];
+    // tslint:disable-next-line:strict-comparisons
+    for (let at = blockNumber + one; at <= latestNumber; at += one) {
+      const block = await this._getBlock(at);
+      if (block !== undefined) {
+        removedBlocks.push(block);
+      }
+    }
+
+    this._blockchain.deleteAllFollowingBlocks(head);
+    this._replaceStateManager(stateManager.shallowCopy());
+    for (const block of removedBlocks) {
+      this._stateBeforeByBlock.delete(hashKey(block.hash()));
+      for (const transaction of block.transactions) {
+        const key = hashKey(transaction.hash());
+        this._transactionsByHash.delete(key);
+        this._receiptsByTransactionHash.delete(key);
+        this._transactionHashToBlockHash.delete(key);
+      }
+    }
+    // What waited to be mined was made for the block that is gone.
+    for (const entry of this._pendingTransactions) {
+      this._transactionsByHash.delete(hashKey(entry.transactionHash));
+    }
+    this._pendingTransactions.splice(0);
+    this._pendingStateManager = undefined;
+    this._pendingVm = undefined;
+    this._pendingBlockTimestamp = undefined;
+
+    // A snapshot of a block that is gone has nothing to go back to.
+    const firstGone = this._snapshots.findIndex(
+      // tslint:disable-next-line:strict-comparisons
+      (snapshot) => snapshot.latestBlock.header.number > blockNumber
+    );
+    if (firstGone !== -1) {
+      this._snapshots.splice(firstGone);
+    }
+
+    this._resetFilterCursors(blockNumber);
+    for (const block of removedBlocks) {
+      this._notifyRemovedLogSubscriptions(block);
+    }
+  }
+
   public async mineEmptyBlock(options: MineBlockOptions = {}): Promise<Block> {
     const latestBlock = await this._getLatestBlock();
     const one: bigint = (global as any).BigInt(1);
@@ -1371,6 +1488,110 @@ export class KorythosNode extends EventEmitter {
       );
     }
     return state;
+  }
+
+  /**
+   * Runs the transactions of a block again, in their order, on a copy of the
+   * state the block started from, and answers with that copy: the state the
+   * transactions that were run left.
+   *
+   * `listenerOf` gives what a transaction is traced with, and `ran` is told
+   * what came of each. No transaction is run once `until` says so.
+   *
+   * The block may be one the chain does not have, if it has the block before
+   * it: then its transactions have to be signed, to know who sent them.
+   */
+  private async _replayBlock(
+    block: Block,
+    isPending: boolean,
+    visitor: {
+      until?: (transaction: any, index: number) => boolean;
+      listenerOf?: (index: number, transaction: any) => any;
+      ran?: (
+        index: number,
+        transaction: any,
+        result: any,
+        stateManager: any
+      ) => Promise<void>;
+    }
+  ): Promise<any> {
+    const stateBefore = isPending
+      ? this._stateManager
+      : this._stateBeforeByBlock.get(hashKey(block.hash())) ??
+        (await this._getStateBeforeForeignBlock(block));
+    if (stateBefore === undefined) {
+      throw new InvalidInputError(
+        "QRL historical state for the block is not retained; cannot replay the transaction"
+      );
+    }
+
+    const stateManager = stateBefore.shallowCopy();
+    const blockEnvironment = await this._getBlockEnvironment(
+      block.header.number,
+      block.header.random
+    );
+    const transactions: any[] = block.transactions;
+    for (let index = 0; index < transactions.length; index++) {
+      const transaction = transactions[index];
+      if (visitor.until?.(transaction, index) === true) {
+        break;
+      }
+      const indexed = await this.getIndexedTransactionByHash(
+        transaction.hash()
+      );
+      const sender =
+        indexed !== undefined
+          ? indexed.sender
+          : await this._getForeignTransactionSender(block, transaction);
+
+      const vm = this._createVm(
+        stateManager,
+        false,
+        visitor.listenerOf?.(index, transaction)
+      );
+      const result = await vm.runTx({
+        tx: transaction,
+        sender,
+        context: {
+          chainId: transaction.chainId,
+          baseFee: block.header.baseFee,
+          coinbase: block.header.coinbase,
+          blockNumber: block.header.number,
+          timestamp: block.header.timestamp,
+          gasLimit: block.header.gasLimit,
+          noBaseFee: this._context.noBaseFee ?? true,
+          ...blockEnvironment,
+        },
+      });
+      await visitor.ran?.(index, transaction, result, stateManager);
+    }
+    return stateManager;
+  }
+
+  // The state a block that is not of the chain starts from: the one the
+  // block before it left, if the chain has that one.
+  private async _getStateBeforeForeignBlock(
+    block: Block
+  ): Promise<any | undefined> {
+    if ((await this.getBlockByHash(block.hash())) !== undefined) {
+      return undefined;
+    }
+    const parent = await this.getBlockByHash(block.header.parentHash);
+    return parent === undefined
+      ? undefined
+      : this._getStateManager({ block: parent });
+  }
+
+  // Who sent a transaction of a block: the chain knows it of its own
+  // transactions only, so that of another block has to be signed.
+  private async _getForeignTransactionSender(
+    block: Block,
+    transaction: any
+  ): Promise<any> {
+    if ((await this.getBlockByHash(block.hash())) !== undefined) {
+      throw new InvalidInputError("QRL block transaction is not indexed");
+    }
+    return this._getRawTransactionSender(transaction);
   }
 
   // The block an older call runs in: the block it names.
@@ -2290,6 +2511,19 @@ export class KorythosNode extends EventEmitter {
       });
     });
   }
+}
+
+function replayResultOf(
+  transaction: any,
+  result: any
+): QrlTransactionReplayResult {
+  return {
+    gasUsed: result.gasUsed,
+    gasLimit: transaction.gasLimit,
+    returnValue: result.returnValue,
+    failed: result.status === 0,
+    errorMessage: result.executionError?.message,
+  };
 }
 
 function combineQrlTraceListeners(

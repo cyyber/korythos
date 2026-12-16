@@ -307,6 +307,44 @@ probes the connection on startup works against `korythosqrvm` too:
 - `qrl_getTransactionByBlockNumberAndIndex` / `...ByBlockHashAndIndex`
 - `debug_traceCall`, `debug_traceTransaction` (go-qrl-shaped `structLogs`;
   see the [stack traces guide](../guides/stack-traces.md))
+- `debug_traceBlockByNumber`, `debug_traceBlockByHash`, `debug_traceBlock`:
+  the trace of every transaction of a block, as `{ txHash, result }`, each
+  run on the state the one before it left. `debug_traceBlock` takes the
+  bytes of a block, and takes one the chain does not have if it has the
+  block before it and the transactions are signed. `pending` is the block
+  that is being made. The first block of the chain has nothing to trace
+  (`genesis is not traceable`)
+- `debug_intermediateRoots`: the state root after each transaction of a
+  block
+- `debug_getRawHeader`, `debug_getRawBlock`, `debug_getRawReceipts`,
+  `debug_getRawTransaction`: the bytes go-qrl keeps a header, a block, the
+  receipts of a block and a transaction in. The hash of the bytes of a
+  header is the hash of the block, and the `size` of a block is the length
+  of its bytes
+- `debug_dumpBlock`, `debug_accountRange`: the accounts of the state a block
+  left, each with its balance, nonce, storage root, code and storage.
+  `debug_accountRange` answers with some of them at a time, in the order of
+  the state trie, and with where the next ones start as `next`
+- `debug_storageRangeAt`: the storage of an account as a transaction of a
+  block found it, some slots at a time
+- `debug_getModifiedAccountsByNumber`, `debug_getModifiedAccountsByHash`:
+  the accounts a block changed, or the blocks from one to another
+- `debug_preimage`: what a hash is the hash of, for the addresses of the
+  accounts of the state and the storage slots they wrote to
+- `debug_getAccessibleState`: the first block, from one to another, whose
+  state is there. `korythosqrvm` keeps the state of every block
+- `debug_setHead`: takes the chain back to an older block. The blocks after
+  it are gone with their transactions, what waited to be mined is dropped,
+  and the snapshots of `qrl_snapshot` that were taken after that block have
+  nothing to go back to
+- `debug_getBadBlocks`, `debug_traceBadBlock`: the local network makes its
+  blocks itself and has no bad one, so the first answers with `[]` and the
+  second with `bad block 0x… not found`
+
+The `debug_*` methods take their parameters as go-qrl does. Some of them are
+numbers of JSON and not numbers in hex: the index of the transaction and the
+count of `debug_storageRangeAt`, the count of `debug_accountRange`, and the
+blocks of `debug_getModifiedAccountsByNumber`.
 
 As in go-qrl, block hashes, transaction hashes and storage keys are 64 bytes.
 A method that takes a hash, such as `qrl_getBlockByHash` or
@@ -433,8 +471,29 @@ are pending.
   range that ends before it starts with `invalid block range params`.
 - `qrl_coinbase` and `qrl_mining` are answered by `korythosqrvm` only. A
   go-qrl node has neither; the coinbase of a block is its `miner` field.
-- A go-qrl node has methods that `korythosqrvm` does not: the `debug_*`
-  methods other than `debug_traceCall` and `debug_traceTransaction`.
+- The methods a go-qrl node has that `korythosqrvm` does not are about the
+  node itself and not about the chain: `admin_*`, `miner_*`, `engine_*`, and
+  the `debug_*` methods that read its database, profile its process or write
+  to its disk (`debug_chaindbProperty`, `debug_dbGet`, `debug_gcStats`,
+  `debug_cpuProfile`, `debug_printBlock`, `debug_traceChain`,
+  `debug_standardTraceBlockToFile`, and so on).
+- A trace is made of `structLogs`. A go-qrl node can trace with another
+  tracer, such as `callTracer`; `korythosqrvm` refuses the `tracer` option.
+- The bytes of a header and of a block are made up as those of go-qrl, and
+  are not the same length: a go-qrl node that mines by itself writes 24
+  bytes of `extraData` into each block, and `korythosqrvm` writes none.
+- Code that ends without `STOP` or `RETURN` stops there. A go-qrl node adds
+  a `STOP` step to the trace for it, and `korythosqrvm` does not, so such a
+  trace is one step shorter.
+- `debug_getAccessibleState` and `debug_storageRangeAt` answer where a
+  go-qrl node with its default settings does not: that one has no answer to
+  the first (`state history is not yet available in path-based scheme`), and
+  none to the second for a contract the block itself changed (`missing trie
+  node`).
+- `debug_preimage` knows the addresses and the storage slots of the state. A
+  go-qrl node knows the ones it has written to its database, if it was
+  started with `--cache.preimages`, and without that `debug_dumpBlock` and
+  `debug_accountRange` name no account there. `korythosqrvm` names them all.
 - A go-qrl node signs the transaction it sends for one of its accounts, and
   so does `korythosqrvm` for an account that is configured with its `seed`.
   An account without a seed still sends, which a go-qrl node has no way to

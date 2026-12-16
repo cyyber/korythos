@@ -286,7 +286,8 @@ function withoutLeadingZeros(bytes: Uint8Array): Uint8Array {
   return bytes.subarray(start);
 }
 
-function bigintToBytes(value: bigint): Uint8Array {
+/** A number as go-qrl encodes it: its bytes, without leading zeros. */
+export function bigintToBytes(value: bigint): Uint8Array {
   const hex = (value as any).toString(16);
   return withoutLeadingZeros(fromHex(hex.length % 2 === 1 ? `0${hex}` : hex));
 }
@@ -294,36 +295,72 @@ function bigintToBytes(value: bigint): Uint8Array {
 // The storage trie of an account, as go-qrl builds it: a value without its
 // leading zeros, RLP encoded, under the hash of its slot. A slot that holds
 // zero is not in it.
-function storageProver(storage?: Map<string, Uint8Array>): MerkleProver {
-  const entries: Array<[Uint8Array, Uint8Array]> = [];
-  for (const [slot, value] of storage ?? []) {
-    const kept = withoutLeadingZeros(value);
-    if (kept.length > 0) {
-      entries.push([keccak512(fromHex(slot)), rlpEncode(kept)]);
-    }
-  }
-  return new MerkleProver(entries);
+function storageProver(slots: StateSlot[]): MerkleProver {
+  return new MerkleProver(
+    slots.map((held) => [
+      held.slotHash,
+      rlpEncode(withoutLeadingZeros(held.value)),
+    ])
+  );
+}
+
+/** A storage slot of an account that holds something. */
+export interface StateSlot {
+  slot: Uint8Array;
+  /** The Keccak-512 hash of the slot: what the storage trie keeps it under. */
+  slotHash: Uint8Array;
+  /** The value, as the 64 bytes of a word. */
+  value: Uint8Array;
+}
+
+/** An account of a state, with what it keeps. */
+export interface StateAccount {
+  address: Uint8Array;
+  /** The Keccak-512 hash of the address: what the state trie keeps it under. */
+  addressHash: Uint8Array;
+  nonce: bigint;
+  balance: bigint;
+  codeHash: Uint8Array;
+  storageRoot: Uint8Array;
+  code: Uint8Array;
+  /** The slots that hold something, in the order of their hashes. */
+  storage: StateSlot[];
+  /** The slots the account has written to that hold nothing. */
+  emptySlots: Uint8Array[];
+  /** The account as the state trie holds it. */
+  encoded: Uint8Array;
+}
+
+/** The accounts of a state, in the order go-qrl goes through them. */
+export interface StateView {
+  root: Uint8Array;
+  /** In the order of the hashes of their addresses, as the trie has them. */
+  accounts: StateAccount[];
+}
+
+interface ReadState {
+  root: Uint8Array;
+  accounts: Map<string, StateAccount>;
+  stateProver: MerkleProver;
+  storageProvers: Map<string, MerkleProver>;
 }
 
 /**
- * The proof of an account and of some of its storage slots in the state a
- * state manager of the QRL runtime holds: the nodes of the state trie, and of
- * the storage trie of the account, that lead to them.
+ * The accounts a state manager of the QRL runtime holds.
  *
- * The runtime has no way to ask it for a proof, nor for all the accounts of
- * its state, which a proof is made of. So this reads the state where the
+ * The runtime has no way to ask it for all the accounts of its state, nor
+ * for a proof, which is made of them. So this reads the state where the
  * runtime keeps it, and makes sure of what it read: the root of the trie it
  * builds has to be the state root the runtime gives. If the runtime comes to
- * keep its state another way, no proof is given, and never a wrong one.
+ * keep its state another way, nothing is answered, and never a wrong thing.
  */
-export async function getAccountProof(
+async function readVerifiedState(
   stateManager: any,
-  address: { toBytes(): Uint8Array; toHex(): string },
-  storageKeys: Uint8Array[]
-): Promise<AccountProof> {
+  refusal: string
+): Promise<ReadState> {
   // It also drops the empty accounts a transaction touched, as go-qrl does
   // before it takes a root.
-  const stateRoot: Uint8Array = await stateManager.getStateRoot();
+  const root: Uint8Array = await stateManager.getStateRoot();
 
   const layers = stateManager.stack;
   const state = Array.isArray(layers) ? layers[layers.length - 1] : undefined;
@@ -333,41 +370,104 @@ export async function getAccountProof(
     !(state.storage instanceof Map)
   ) {
     throw new InvalidInputError(
-      "The QRL runtime does not show the accounts of its state: no proof can be made"
+      `The QRL runtime does not show the accounts of its state: ${refusal}`
     );
   }
-  const accounts: Map<string, any> = state.accounts;
+  const held: Map<string, any> = state.accounts;
   const storage: Map<string, Map<string, Uint8Array>> = state.storage;
+  const code: Map<string, Uint8Array> | undefined =
+    state.code instanceof Map ? state.code : undefined;
 
+  const accounts: Map<string, StateAccount> = new Map();
   const storageProvers: Map<string, MerkleProver> = new Map();
   const entries: Array<[Uint8Array, Uint8Array]> = [];
-  for (const [holder, held] of accounts) {
-    if (held === undefined) {
+  for (const [holder, account] of held) {
+    if (account === undefined) {
       continue;
     }
-    const prover = storageProver(storage.get(holder));
+    const slots: StateSlot[] = [];
+    const emptySlots: Uint8Array[] = [];
+    for (const [slotHex, value] of storage.get(holder) ?? []) {
+      const slot = fromHex(slotHex);
+      if (withoutLeadingZeros(value).length === 0) {
+        emptySlots.push(slot);
+      } else {
+        slots.push({ slot, slotHash: keccak512(slot), value });
+      }
+    }
+    slots.sort((left, right) =>
+      Buffer.compare(Buffer.from(left.slotHash), Buffer.from(right.slotHash))
+    );
+    const prover = storageProver(slots);
     storageProvers.set(holder, prover);
-    entries.push([
-      keccak512(fromHex(holder)),
-      rlpEncode([
-        bigintToBytes(held.nonce),
-        bigintToBytes(held.balance),
-        prover.root(),
-        held.codeHash,
-      ]),
+
+    const address = fromHex(holder);
+    const addressHash = keccak512(address);
+    const encoded = rlpEncode([
+      bigintToBytes(account.nonce),
+      bigintToBytes(account.balance),
+      prover.root(),
+      account.codeHash,
     ]);
+    entries.push([addressHash, encoded]);
+    accounts.set(holder, {
+      address,
+      addressHash,
+      nonce: account.nonce,
+      balance: account.balance,
+      codeHash: account.codeHash,
+      storageRoot: prover.root(),
+      code: code?.get(holder) ?? new Uint8Array(0),
+      storage: slots,
+      emptySlots,
+      encoded,
+    });
   }
 
   const stateProver = new MerkleProver(entries);
-  if (!sameBytes(stateProver.root(), stateRoot)) {
+  if (!sameBytes(stateProver.root(), root)) {
     throw new InvalidInputError(
-      "The accounts of the QRL runtime do not make its state root: no proof can be made"
+      `The accounts of the QRL runtime do not make its state root: ${refusal}`
     );
   }
+  return { root, accounts, stateProver, storageProvers };
+}
+
+/**
+ * The accounts of the state a state manager of the QRL runtime holds, with
+ * their code and their storage, in the order of the state trie.
+ */
+export async function readState(stateManager: any): Promise<StateView> {
+  const state = await readVerifiedState(
+    stateManager,
+    "its accounts cannot be listed"
+  );
+  return {
+    root: state.root,
+    accounts: [...state.accounts.values()].sort((left, right) =>
+      Buffer.compare(
+        Buffer.from(left.addressHash),
+        Buffer.from(right.addressHash)
+      )
+    ),
+  };
+}
+
+/**
+ * The proof of an account and of some of its storage slots in the state a
+ * state manager of the QRL runtime holds: the nodes of the state trie, and of
+ * the storage trie of the account, that lead to them.
+ */
+export async function getAccountProof(
+  stateManager: any,
+  address: { toBytes(): Uint8Array; toHex(): string },
+  storageKeys: Uint8Array[]
+): Promise<AccountProof> {
+  const state = await readVerifiedState(stateManager, "no proof can be made");
 
   const key = address.toHex();
-  const account = accounts.get(key);
-  const accountStorage = storageProvers.get(key);
+  const account = state.accounts.get(key);
+  const accountStorage = state.storageProvers.get(key);
   const storageHash = accountStorage?.root();
   const hasStorage =
     storageHash !== undefined && !sameBytes(storageHash, EMPTY_ROOT);
@@ -379,7 +479,7 @@ export async function getAccountProof(
     // As go-qrl answers for an account the state does not have: no hashes.
     codeHash: account?.codeHash ?? new Uint8Array(HASH_BYTES),
     storageHash: storageHash ?? new Uint8Array(HASH_BYTES),
-    accountProof: stateProver.prove(keccak512(address.toBytes())),
+    accountProof: state.stateProver.prove(keccak512(address.toBytes())),
     storageProof: await Promise.all(
       storageKeys.map(async (slot) => ({
         value: hasStorage

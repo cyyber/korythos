@@ -1,17 +1,24 @@
+import { Block } from "../blockchain";
 import {
   InvalidArgumentsError,
   InvalidInputError,
   MethodNotFoundError,
 } from "../errors";
 import {
-  OptionalBlockTag,
+  BlockTag,
+  blockTag as rpcBlockTag,
   optionalBlockTag,
+  rpcAddress,
   rpcCallRequest,
   RpcCallRequest,
+  rpcData,
   rpcHash,
+  rpcQuantity,
   validateParams,
 } from "../input";
 import { KorythosNode, QrlTraceConfig } from "../node";
+import { bufferToRpcData, getRpcRawReceipt } from "../output";
+import { keccak512, StateView } from "../proof";
 import {
   getCallGasLimit,
   getCallRefusalMessage,
@@ -19,10 +26,20 @@ import {
 } from "../refusals";
 import {
   BlockParam,
+  finalizedBlockNumber,
   StateBlock,
   stateBlockOf,
   takeBlockParam,
 } from "../state-block";
+import {
+  accountOf,
+  dumpState,
+  modifiedAccounts,
+  preimageOf,
+  RpcDumpAccount,
+  RpcStorageRange,
+  storageRange,
+} from "../state-dump";
 
 export interface DebugModuleConfig {
   chainId: bigint;
@@ -34,6 +51,18 @@ export interface DebugModuleConfig {
 
 // The bytes of an address.
 const QRL_ADDRESS_BYTES = 64;
+
+// The most accounts go-qrl answers with at once.
+const ACCOUNT_RANGE_MAX_RESULTS = 256;
+
+/** The block a request names, as far as the chain has it. */
+interface NamedBlock {
+  /** The block: the one that is being made, for the pending one. */
+  block?: Block;
+  isPending: boolean;
+  /** The hash the request named it by, if it named it by one. */
+  hash?: Uint8Array;
+}
 
 // tslint:disable only-korythos-error
 
@@ -48,6 +77,84 @@ export class DebugModule {
     params: any[] = []
   ): Promise<any> {
     switch (method) {
+      case "debug_accountRange":
+        return this._accountRangeAction(...this._accountRangeParams(params));
+
+      case "debug_dumpBlock":
+        return this._dumpBlockAction(
+          blockNumberParam(takeParams(params, 1, 1), 0)
+        );
+
+      case "debug_getAccessibleState":
+        return this._getAccessibleStateAction(
+          ...this._getAccessibleStateParams(params)
+        );
+
+      case "debug_getModifiedAccountsByHash":
+        return this._getModifiedAccountsByHashAction(
+          ...this._getModifiedAccountsByHashParams(params)
+        );
+
+      case "debug_getModifiedAccountsByNumber":
+        return this._getModifiedAccountsByNumberAction(
+          ...this._getModifiedAccountsByNumberParams(params)
+        );
+
+      case "debug_getRawBlock":
+        return this._getRawBlockAction(blockParamOf(takeParams(params, 1, 1)));
+
+      case "debug_getRawHeader":
+        return this._getRawHeaderAction(blockParamOf(takeParams(params, 1, 1)));
+
+      case "debug_getRawReceipts":
+        return this._getRawReceiptsAction(
+          blockParamOf(takeParams(params, 1, 1))
+        );
+
+      case "debug_getRawTransaction":
+        return this._getRawTransactionAction(
+          ...validateParams(takeParams(params, 1, 1), rpcHash)
+        );
+
+      case "debug_getBadBlocks":
+        takeParams(params, 0, 0);
+        // The local network makes its blocks itself: none of them is bad.
+        return [];
+
+      case "debug_intermediateRoots":
+        return this._intermediateRootsAction(
+          ...this._hashAndConfigParams(params)
+        );
+
+      case "debug_preimage":
+        return this._preimageAction(
+          ...validateParams(takeParams(params, 1, 1), rpcHash)
+        );
+
+      case "debug_setHead":
+        return this._setHeadAction(...this._setHeadParams(params));
+
+      case "debug_storageRangeAt":
+        return this._storageRangeAtAction(
+          ...this._storageRangeAtParams(params)
+        );
+
+      case "debug_traceBadBlock":
+        return this._traceBadBlockAction(...this._hashAndConfigParams(params));
+
+      case "debug_traceBlock":
+        return this._traceBlockAction(...this._traceBlockParams(params));
+
+      case "debug_traceBlockByHash":
+        return this._traceBlockByHashAction(
+          ...this._hashAndConfigParams(params)
+        );
+
+      case "debug_traceBlockByNumber":
+        return this._traceBlockByNumberAction(
+          ...this._traceBlockByNumberParams(params)
+        );
+
       case "debug_traceCall":
         return this._traceCallAction(...this._traceCallParams(params));
 
@@ -58,6 +165,563 @@ export class DebugModule {
     }
 
     throw MethodNotFoundError.of(method);
+  }
+
+  // debug_getRawHeader
+  // debug_getRawBlock
+  // debug_getRawReceipts
+  // debug_getRawTransaction
+
+  // What go-qrl keeps of a block, in the bytes it keeps it in. As from
+  // go-qrl, a number the chain has not come to is answered with no bytes,
+  // and a hash of no block with an error that writes the hash as Go writes
+  // an array of bytes. The pending block is of no chain yet, and is answered
+  // as a hash of no block is.
+
+  private async _getRawHeaderAction(param: BlockParam): Promise<string> {
+    const named = await this._namedBlock(param);
+    if (named.block === undefined && named.hash === undefined) {
+      return "0x";
+    }
+    if (named.block === undefined || named.isPending) {
+      throw new InvalidInputError(
+        `header #${goBytes(named.hash ?? named.block!.hash())} not found`
+      );
+    }
+    return bufferToRpcData(named.block.header.serialize());
+  }
+
+  private async _getRawBlockAction(param: BlockParam): Promise<string> {
+    const named = await this._namedBlock(param);
+    if (named.block === undefined && named.hash === undefined) {
+      return "0x";
+    }
+    if (named.block === undefined || named.isPending) {
+      throw new InvalidInputError(
+        `block #${goBytes(named.hash ?? named.block!.hash())} not found`
+      );
+    }
+    return bufferToRpcData(named.block.serialize());
+  }
+
+  private async _getRawReceiptsAction(
+    param: BlockParam
+  ): Promise<string[] | null> {
+    const named = await this._namedBlock(param);
+    if (named.block === undefined) {
+      return named.hash === undefined ? null : [];
+    }
+    if (named.isPending) {
+      return [];
+    }
+    return named.block.receipts.map((receipt: any) =>
+      getRpcRawReceipt(receipt)
+    );
+  }
+
+  // A transaction that is mined, or one that waits to be: what
+  // qrl_getRawTransactionByHash answers with.
+  private async _getRawTransactionAction(hash: Uint8Array): Promise<string> {
+    const indexed = await this._node.getIndexedTransactionByHash(hash);
+    return bufferToRpcData(
+      indexed === undefined
+        ? new Uint8Array(0)
+        : indexed.transaction.serialize()
+    );
+  }
+
+  private async _namedBlock(param: BlockParam): Promise<NamedBlock> {
+    if (param instanceof Uint8Array) {
+      return {
+        block: await this._node.getBlockByHash(param),
+        isPending: false,
+        hash: param,
+      };
+    }
+    if (param === "pending") {
+      return { block: await this._node.getPendingBlock(), isPending: true };
+    }
+    const latest = await this._node.getLatestBlock();
+    if (param === undefined || param === "latest" || param === "safe") {
+      return { block: latest, isPending: false };
+    }
+    const latestNumber: bigint = latest.header.number;
+    const number: bigint =
+      param === "earliest"
+        ? (global as any).BigInt(0)
+        : param === "finalized"
+        ? finalizedBlockNumber(latestNumber)
+        : param;
+    // tslint:disable-next-line:strict-comparisons
+    const isAhead = number > latestNumber;
+    return {
+      block: isAhead ? undefined : await this._node.getBlockByNumber(number),
+      isPending: false,
+    };
+  }
+
+  // debug_dumpBlock
+
+  // The accounts of the state a block left, with their code and their
+  // storage. As from go-qrl, they are 256 at most: debug_accountRange goes
+  // through a state that has more.
+  private async _dumpBlockAction(
+    param: BlockTag
+  ): Promise<{
+    root: string;
+    accounts: { [address: string]: RpcDumpAccount };
+  }> {
+    const named = await this._namedBlock(param);
+    if (named.block === undefined) {
+      throw new InvalidInputError(`block #${param.toString()} not found`);
+    }
+    const { root, accounts } = dumpState(
+      await this._stateViewOf(named),
+      this._addressOf,
+      { max: ACCOUNT_RANGE_MAX_RESULTS }
+    );
+    return { root, accounts };
+  }
+
+  // debug_accountRange
+
+  private _accountRangeParams(
+    params: any[]
+  ): [BlockParam, Uint8Array, number, boolean, boolean] {
+    takeParams(params, 6, 6);
+    const [start] = validateParams([params[1]], rpcData);
+    // The last one asks for the accounts whose address is not known too.
+    // The local network knows the address of every account it has.
+    boolParam(params, 5);
+    return [
+      blockParamOf(params),
+      start,
+      intParam(params, 2, "int"),
+      boolParam(params, 3),
+      boolParam(params, 4),
+    ];
+  }
+
+  // Some accounts of the state a block left, from the one `start` is the
+  // hash of. As from go-qrl, `next` is where the ones after them start, in
+  // base64, which is how Go writes bytes that are not said to be hex.
+  private async _accountRangeAction(
+    param: BlockParam,
+    start: Uint8Array,
+    maxResults: number,
+    skipCode: boolean,
+    skipStorage: boolean
+  ): Promise<{
+    root: string;
+    accounts: { [address: string]: RpcDumpAccount };
+    next?: string;
+  }> {
+    const named = await this._namedBlock(param);
+    if (named.block === undefined) {
+      throw new InvalidInputError(
+        named.hash !== undefined
+          ? `block ${bufferToRpcData(named.hash)} not found`
+          : `block #${(param as bigint).toString()} not found`
+      );
+    }
+    const { root, accounts, next } = dumpState(
+      await this._stateViewOf(named),
+      this._addressOf,
+      {
+        start,
+        max:
+          maxResults <= 0 || maxResults > ACCOUNT_RANGE_MAX_RESULTS
+            ? ACCOUNT_RANGE_MAX_RESULTS
+            : maxResults,
+        skipCode,
+        skipStorage,
+      }
+    );
+    return next === undefined
+      ? { root, accounts }
+      : { root, accounts, next: Buffer.from(next).toString("base64") };
+  }
+
+  // debug_storageRangeAt
+
+  private _storageRangeAtParams(
+    params: any[]
+  ): [BlockParam, number, Uint8Array, Uint8Array, number] {
+    takeParams(params, 5, 5);
+    const [address] = validateParams([params[2]], rpcAddress);
+    const [start] = validateParams([params[3]], rpcData);
+    return [
+      blockParamOf(params),
+      intParam(params, 1, "int"),
+      address,
+      start,
+      intParam(params, 4, "int"),
+    ];
+  }
+
+  // Some of the storage of an account as a transaction of a block found
+  // it: before that transaction, and after the ones before it.
+  private async _storageRangeAtAction(
+    param: BlockParam,
+    index: number,
+    address: Uint8Array,
+    start: Uint8Array,
+    maxResult: number
+  ): Promise<RpcStorageRange> {
+    const named = await this._namedBlock(param);
+    if (named.block === undefined) {
+      throw new InvalidInputError(
+        named.hash !== undefined
+          ? "header for hash not found"
+          : `block #${(param as bigint).toString()} not found`
+      );
+    }
+    const block = named.block;
+    // tslint:disable-next-line:strict-comparisons
+    if (block.header.number === (global as any).BigInt(0)) {
+      throw new InvalidInputError("no transaction in genesis");
+    }
+    const count: number = block.transactions.length;
+    // As go-qrl has it: a block without transactions is asked for its
+    // transaction 0, which is the state it started from.
+    if (!(index === 0 && count === 0) && (index < 0 || index >= count)) {
+      throw new InvalidInputError(
+        `transaction index ${index} out of range for block ${bufferToRpcData(
+          block.hash()
+        )}`
+      );
+    }
+    const view = await this._node.getStateViewBeforeTransaction(
+      block,
+      named.isPending,
+      index
+    );
+    return storageRange(accountOf(view, address), start, maxResult);
+  }
+
+  // debug_getModifiedAccountsByNumber
+  // debug_getModifiedAccountsByHash
+
+  private _getModifiedAccountsByNumberParams(
+    params: any[]
+  ): [number, number | undefined] {
+    takeParams(params, 1, 2);
+    return [
+      intParam(params, 0, "uint64"),
+      params[1] === undefined || params[1] === null
+        ? undefined
+        : intParam(params, 1, "uint64"),
+    ];
+  }
+
+  private async _getModifiedAccountsByNumberAction(
+    start: number,
+    end?: number
+  ): Promise<string[] | null> {
+    const startBlock = await this._blockAt(start);
+    if (startBlock === undefined) {
+      throw new InvalidInputError(
+        `start block ${start.toString(16)} not found`
+      );
+    }
+    if (end === undefined) {
+      return this._modifiedAccounts(undefined, startBlock);
+    }
+    const endBlock = await this._blockAt(end);
+    if (endBlock === undefined) {
+      throw new InvalidInputError(`end block ${end} not found`);
+    }
+    return this._modifiedAccounts(startBlock, endBlock);
+  }
+
+  private _getModifiedAccountsByHashParams(
+    params: any[]
+  ): [Uint8Array, Uint8Array | undefined] {
+    takeParams(params, 1, 2);
+    const [start] = validateParams([params[0]], rpcHash);
+    return [
+      start,
+      params[1] === undefined || params[1] === null
+        ? undefined
+        : validateParams([params[1]], rpcHash)[0],
+    ];
+  }
+
+  private async _getModifiedAccountsByHashAction(
+    start: Uint8Array,
+    end?: Uint8Array
+  ): Promise<string[] | null> {
+    const startBlock = await this._node.getBlockByHash(start);
+    if (startBlock === undefined) {
+      throw new InvalidInputError(
+        `start block ${Buffer.from(start).toString("hex")} not found`
+      );
+    }
+    if (end === undefined) {
+      return this._modifiedAccounts(undefined, startBlock);
+    }
+    const endBlock = await this._node.getBlockByHash(end);
+    if (endBlock === undefined) {
+      throw new InvalidInputError(
+        `end block ${Buffer.from(end).toString("hex")} not found`
+      );
+    }
+    return this._modifiedAccounts(startBlock, endBlock);
+  }
+
+  // The accounts the state of a block has that the state of an older block
+  // does not have as they are, in the order of the state trie. Of one block
+  // alone, they are those the block itself changed. As from go-qrl, no
+  // account at all is no list.
+  private async _modifiedAccounts(
+    startBlock: Block | undefined,
+    endBlock: Block
+  ): Promise<string[] | null> {
+    const one: bigint = (global as any).BigInt(1);
+    const endNumber: bigint = endBlock.header.number;
+    let older = startBlock;
+    if (older === undefined) {
+      older =
+        // tslint:disable-next-line:strict-comparisons
+        endNumber === (global as any).BigInt(0)
+          ? undefined
+          : await this._node.getBlockByHash(endBlock.header.parentHash);
+      if (older === undefined) {
+        throw new InvalidInputError(
+          `block ${(endNumber as any).toString(16)} has no parent`
+        );
+      }
+    }
+    const startNumber: bigint = older.header.number;
+    // tslint:disable-next-line:strict-comparisons
+    if (startNumber >= endNumber) {
+      throw new InvalidInputError(
+        `start block height (${startNumber}) must be less than end block height (${endNumber})`
+      );
+    }
+    const changed = modifiedAccounts(
+      await this._node.getStateView({ block: older }),
+      await this._node.getStateView({ block: endBlock })
+    );
+    return changed.length === 0 ? null : changed.map(this._addressOf);
+  }
+
+  // debug_preimage
+
+  // What a hash is the hash of. The local network knows it of the addresses
+  // of its accounts and of the storage slots they wrote to.
+  private async _preimageAction(hash: Uint8Array): Promise<string> {
+    const preimage = preimageOf(
+      await this._node.getStateView({ usePendingState: true }),
+      hash,
+      keccak512
+    );
+    if (preimage === undefined) {
+      throw new InvalidInputError("unknown preimage");
+    }
+    return bufferToRpcData(preimage);
+  }
+
+  // debug_setHead
+
+  private _setHeadParams(params: any[]): [bigint] {
+    takeParams(params, 1, 1);
+    // As go-qrl has it: the number of the block, in hex.
+    if (typeof params[0] !== "string") {
+      throw new InvalidArgumentsError(
+        "invalid argument 0: json: cannot unmarshal non-string into Go value of type hexutil.Uint64"
+      );
+    }
+    return validateParams(params, rpcQuantity);
+  }
+
+  // Takes the chain back to an older block of it. The blocks after it are
+  // gone, and so is what waited to be mined.
+  private async _setHeadAction(blockNumber: bigint): Promise<null> {
+    await this._node.setHead(blockNumber);
+    return null;
+  }
+
+  // debug_getAccessibleState
+
+  private _getAccessibleStateParams(params: any[]): [BlockTag, BlockTag] {
+    takeParams(params, 2, 2);
+    return [blockNumberParam(params, 0), blockNumberParam(params, 1)];
+  }
+
+  // The first block from one to another, the other not among them, that
+  // the state of is there. The local network keeps the state of every block
+  // it has: so it is the first of them. As go-qrl does, a tag other than
+  // "earliest" is taken as the latest block.
+  private async _getAccessibleStateAction(
+    from: BlockTag,
+    to: BlockTag
+  ): Promise<number> {
+    const latest: bigint = (await this._node.getLatestBlock()).header.number;
+    const numberOf = (tag: BlockTag): bigint =>
+      tag === "earliest"
+        ? (global as any).BigInt(0)
+        : typeof tag === "string"
+        ? latest
+        : tag;
+    const start = numberOf(from);
+    // tslint:disable-next-line:strict-comparisons
+    if (start === numberOf(to)) {
+      throw new InvalidInputError("from and to needs to be different");
+    }
+    // tslint:disable-next-line:strict-comparisons
+    if (start > latest) {
+      throw new InvalidInputError(`missing header ${start.toString()}`);
+    }
+    return Number(start);
+  }
+
+  private readonly _addressOf = (address: Uint8Array): string =>
+    this._config.addressFromBytes(address).toString();
+
+  // The accounts of the state a block left.
+  private async _stateViewOf(named: NamedBlock): Promise<StateView> {
+    return named.isPending
+      ? this._node.getStateView({ usePendingState: true })
+      : this._node.getStateView({ block: named.block });
+  }
+
+  // The block of a number, if the chain has come to it.
+  private async _blockAt(height: number): Promise<Block | undefined> {
+    const latest: bigint = (await this._node.getLatestBlock()).header.number;
+    const wanted: bigint = (global as any).BigInt(height);
+    // tslint:disable-next-line:strict-comparisons
+    return wanted > latest ? undefined : this._node.getBlockByNumber(wanted);
+  }
+
+  // debug_traceBlockByNumber
+  // debug_traceBlockByHash
+  // debug_traceBlock
+  // debug_traceBadBlock
+  // debug_intermediateRoots
+
+  private _traceBlockByNumberParams(
+    params: any[]
+  ): [BlockParam, QrlTraceConfig] {
+    takeParams(params, 1, 2);
+    return [blockNumberParam(params, 0), parseTraceConfig(params[1])];
+  }
+
+  private async _traceBlockByNumberAction(
+    param: BlockParam,
+    config: QrlTraceConfig
+  ): Promise<any[]> {
+    const named = await this._namedBlock(param);
+    if (named.block === undefined) {
+      throw new InvalidInputError(
+        `block #${(param as bigint).toString()} not found`
+      );
+    }
+    return this._traceBlock(named.block, named.isPending, config);
+  }
+
+  private _hashAndConfigParams(params: any[]): [Uint8Array, QrlTraceConfig] {
+    takeParams(params, 1, 2);
+    const [hash] = validateParams([params[0]], rpcHash);
+    return [hash, parseTraceConfig(params[1])];
+  }
+
+  private async _traceBlockByHashAction(
+    hash: Uint8Array,
+    config: QrlTraceConfig
+  ): Promise<any[]> {
+    const block = await this._node.getBlockByHash(hash);
+    if (block === undefined) {
+      throw new InvalidInputError(`block ${bufferToRpcData(hash)} not found`);
+    }
+    return this._traceBlock(block, false, config);
+  }
+
+  private _traceBlockParams(params: any[]): [Uint8Array, QrlTraceConfig] {
+    takeParams(params, 1, 2);
+    const [bytes] = validateParams([params[0]], rpcData);
+    return [bytes, parseTraceConfig(params[1])];
+  }
+
+  // A block that is given as its bytes. As go-qrl does, it takes one the
+  // chain does not have too, and runs it on the state the block before it
+  // left, which the chain has to have.
+  private async _traceBlockAction(
+    bytes: Uint8Array,
+    config: QrlTraceConfig
+  ): Promise<any[]> {
+    let block: Block;
+    try {
+      block = this._node.decodeBlock(bytes);
+    } catch (error) {
+      throw new InvalidInputError(`could not decode block: ${error.message}`);
+    }
+    const zero: bigint = (global as any).BigInt(0);
+    const one: bigint = (global as any).BigInt(1);
+    const number: bigint = block.header.number;
+    // tslint:disable-next-line:strict-comparisons
+    if (number !== zero) {
+      const parentHash: Uint8Array = block.header.parentHash;
+      const before = await this._node.getBlockByNumber(number - one);
+      if (before === undefined) {
+        throw new InvalidInputError(
+          `block #${(number - one).toString()} not found`
+        );
+      }
+      if (
+        !Buffer.from(before.hash()).equals(Buffer.from(parentHash)) &&
+        (await this._node.getBlockByHash(parentHash)) === undefined
+      ) {
+        throw new InvalidInputError(
+          `block ${bufferToRpcData(parentHash)} not found`
+        );
+      }
+    }
+    return this._traceBlock(block, false, config);
+  }
+
+  // The local network makes its blocks itself, and keeps no bad one.
+  private async _traceBadBlockAction(
+    hash: Uint8Array,
+    config: QrlTraceConfig
+  ): Promise<any[]> {
+    throw new InvalidInputError(`bad block ${bufferToRpcData(hash)} not found`);
+  }
+
+  private async _traceBlock(
+    block: Block,
+    isPending: boolean,
+    config: QrlTraceConfig
+  ): Promise<any[]> {
+    // tslint:disable-next-line:strict-comparisons
+    if (block.header.number === (global as any).BigInt(0)) {
+      throw new InvalidInputError("genesis is not traceable");
+    }
+    const traces = await this._node.debugTraceBlock(block, isPending, config);
+    return traces.map((trace) => ({
+      txHash: bufferToRpcData(trace.txHash),
+      result: trace.result,
+    }));
+  }
+
+  // The root of the state after each transaction of a block. As from
+  // go-qrl, a block without transactions has no list of them at all.
+  private async _intermediateRootsAction(
+    hash: Uint8Array,
+    config: QrlTraceConfig
+  ): Promise<string[] | null> {
+    const block = await this._node.getBlockByHash(hash);
+    if (block === undefined) {
+      throw new InvalidInputError(`block ${bufferToRpcData(hash)} not found`);
+    }
+    // tslint:disable-next-line:strict-comparisons
+    if (block.header.number === (global as any).BigInt(0)) {
+      throw new InvalidInputError("genesis is not traceable");
+    }
+    const roots = await this._node.getIntermediateRoots(block);
+    return roots.length === 0
+      ? null
+      : roots.map((root) => bufferToRpcData(root));
   }
 
   private _traceCallParams(
@@ -165,6 +829,106 @@ export class DebugModule {
 
     return { transaction, sender };
   }
+}
+
+/**
+ * The parameters of a method, as go-qrl takes them: it names the first one
+ * that is missing, and says how many it takes when it is given more.
+ */
+function takeParams(params: any[], required: number, most: number): any[] {
+  if (params.length > most) {
+    throw new InvalidArgumentsError(`too many arguments, want at most ${most}`);
+  }
+  for (let index = 0; index < required; index++) {
+    if (params[index] === undefined || params[index] === null) {
+      throw new InvalidArgumentsError(
+        `missing value for required argument ${index}`
+      );
+    }
+  }
+  return params;
+}
+
+/**
+ * The block a parameter names: by its number, by a tag, by its hash, or as
+ * EIP-1898 has it.
+ */
+function blockParamOf(params: any[], index: number = 0): BlockParam {
+  const [rest, block] = takeBlockParam(params, index);
+  return block ?? validateParams([rest[index]], rpcBlockTag)[0];
+}
+
+/**
+ * The block a parameter names by its number or by a tag, where go-qrl takes
+ * nothing else: a hash is a number too large to be one of a block.
+ */
+function blockNumberParam(params: any[], index: number): BlockTag {
+  const [block] = validateParams([params[index]], rpcBlockTag);
+  if (
+    typeof block !== "string" &&
+    // tslint:disable-next-line:strict-comparisons
+    block >= (global as any).BigInt(2) ** (global as any).BigInt(64)
+  ) {
+    throw new InvalidArgumentsError(
+      `invalid argument ${index}: hex number > 64 bits`
+    );
+  }
+  return block;
+}
+
+// What Go calls a JSON value it cannot read as the type it wants.
+function goJsonKind(value: unknown): string {
+  if (typeof value === "string") {
+    return "string";
+  }
+  if (typeof value === "boolean") {
+    return "bool";
+  }
+  if (typeof value === "number") {
+    return `number ${value}`;
+  }
+  return Array.isArray(value) ? "array" : "object";
+}
+
+/**
+ * A parameter that go-qrl reads as a number of JSON, and not as one in hex:
+ * an `int`, or a `uint64`, which is not below zero.
+ */
+function intParam(
+  params: any[],
+  index: number,
+  type: "int" | "uint64"
+): number {
+  const value = params[index];
+  if (
+    typeof value !== "number" ||
+    !Number.isSafeInteger(value) ||
+    (type === "uint64" && value < 0)
+  ) {
+    throw new InvalidArgumentsError(
+      `invalid argument ${index}: json: cannot unmarshal ${goJsonKind(
+        value
+      )} into Go value of type ${type}`
+    );
+  }
+  return value;
+}
+
+function boolParam(params: any[], index: number): boolean {
+  const value = params[index];
+  if (typeof value !== "boolean") {
+    throw new InvalidArgumentsError(
+      `invalid argument ${index}: json: cannot unmarshal ${goJsonKind(
+        value
+      )} into Go value of type bool`
+    );
+  }
+  return value;
+}
+
+// Bytes, as Go writes an array of them: "[171 205 1]".
+function goBytes(bytes: Uint8Array): string {
+  return `[${Array.from(bytes).join(" ")}]`;
 }
 
 function parseTraceConfig(raw: unknown): QrlTraceConfig {
