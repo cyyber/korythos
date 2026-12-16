@@ -3252,7 +3252,9 @@ describe("Korythos QRVM provider", function () {
       assert.equal(error.message, message);
       assert.equal(error.code, -32000);
     }
-    assert.equal((await refusal("qrl_signTransaction")).code, -32602);
+    const unasked = await refusal("qrl_signTransaction");
+    assert.equal(unasked.message, "missing value for required argument 0");
+    assert.equal(unasked.code, -32602);
 
     // Nothing is checked of what is only signed: not the nonce, not the gas,
     // not what the sender has.

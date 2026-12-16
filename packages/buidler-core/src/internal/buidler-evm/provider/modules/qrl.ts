@@ -1283,6 +1283,9 @@ export class QrlModule {
   // qrl_signTransaction
 
   private _signTransactionParams(params: any[]): [RpcCallRequest] {
+    if (params[0] === undefined || params[0] === null) {
+      throw new InvalidArgumentsError("missing value for required argument 0");
+    }
     return validateParams(params, rpcCallRequest);
   }
 
