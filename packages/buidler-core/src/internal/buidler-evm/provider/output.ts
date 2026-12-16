@@ -106,7 +106,6 @@ export interface RpcBlockOutput {
   size: string;
   transactions: string[] | RpcTransactionOutput[];
   withdrawals: RpcWithdrawalOutput[];
-  receipts: RpcTransactionReceiptOutput[];
 }
 
 export interface RpcWithdrawalOutput {
@@ -129,15 +128,11 @@ export interface RpcTransactionOutput {
   from?: string;
   to: string | null;
   gas: string;
-  gasLimit: string;
   gasPrice: string;
-  gasFeeCap: string;
-  gasTipCap: string;
   maxFeePerGas: string;
   maxPriorityFeePerGas: string;
   value: string;
   input: string;
-  data: string;
   accessList: RpcAccessTupleOutput[];
   descriptor: string;
   extraParams: string;
@@ -260,9 +255,6 @@ export function getRpcBlock(
       address: withdrawal.address.toString(),
       amount: numberToRpcQuantity(withdrawal.amount),
     })),
-    receipts: block.receipts.map((receipt) =>
-      getRpcTransactionReceipt(receipt)
-    ),
   };
 }
 
@@ -309,15 +301,11 @@ export function getRpcTransaction(
     from: from?.toString(),
     to: tx.to === undefined ? null : tx.to.toString(),
     gas: numberToRpcQuantity(tx.gasLimit),
-    gasLimit: numberToRpcQuantity(tx.gasLimit),
     gasPrice: numberToRpcQuantity(getRpcGasPrice(tx, block, index)),
-    gasFeeCap: numberToRpcQuantity(tx.gasFeeCap),
-    gasTipCap: numberToRpcQuantity(tx.gasTipCap),
     maxFeePerGas: numberToRpcQuantity(tx.gasFeeCap),
     maxPriorityFeePerGas: numberToRpcQuantity(tx.gasTipCap),
     value: numberToRpcQuantity(tx.value),
     input: bufferToRpcData(tx.data),
-    data: bufferToRpcData(tx.data),
     accessList: tx.accessList.map((tuple) => ({
       address: tuple.address.toString(),
       storageKeys: tuple.storageKeys.map((key) => bufferToRpcData(key)),

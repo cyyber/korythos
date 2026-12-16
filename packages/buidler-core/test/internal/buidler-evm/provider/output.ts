@@ -152,7 +152,12 @@ describe("QRL RPC output", function () {
       (withTransactions.transactions[0] as any).from,
       address(1).toString()
     );
-    assert.equal(withTransactions.receipts[0].status, "0x1");
+
+    // Only what go-qrl gives a block and a transaction is given.
+    assert.notProperty(withTransactions, "receipts");
+    for (const field of ["data", "gasLimit", "gasFeeCap", "gasTipCap"]) {
+      assert.notProperty(transaction, field);
+    }
   });
 
   it("Gives a transaction the gas price go-qrl gives it", function () {

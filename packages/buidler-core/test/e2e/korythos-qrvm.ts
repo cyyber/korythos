@@ -788,7 +788,6 @@ describe("Korythos QRVM pending", function () {
     assert.strictEqual(pendingBlock.transactions[0].hash, transferHash);
     assert.strictEqual(pendingBlock.transactions[0].from, from);
     assert.strictEqual(pendingBlock.transactions[0].to, RECEIVER);
-    assert.strictEqual(pendingBlock.receipts[0].status, "0x1");
 
     await kre.network.provider.send("qrl_mine");
     const transferReceipt = await kre.network.provider.send("qrl_getTransactionReceipt", [
@@ -815,9 +814,6 @@ describe("Korythos QRVM pending", function () {
     ]);
     assert.strictEqual(logPendingBlock.number, "0x2");
     assert.strictEqual(logPendingBlock.transactions[0], logTxHash);
-    assert.strictEqual(logPendingBlock.receipts[0].logs.length, 1);
-    assert.strictEqual(logPendingBlock.receipts[0].logs[0].topics[0], LOG_TOPIC);
-    assert.strictEqual(logPendingBlock.receipts[0].logs[0].data, LOG_DATA);
     assert.deepStrictEqual(
       await kre.network.provider.send("qrl_getLogs", [{ fromBlock: "0x2", toBlock: "latest" }]),
       []

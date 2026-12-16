@@ -192,9 +192,10 @@ transaction has `gasPrice`, `accessList`, `descriptor`, `extraParams`,
 `withdrawals`. Where go-qrl answers `null`, so does the local network: `to`
 for a deployment, `contractAddress` for a transaction that deploys nothing,
 and `blockHash`, `blockNumber` and `transactionIndex` for a pending
-transaction. The local network also keeps a few fields of its own: `data`,
-`gasLimit`, `gasFeeCap` and `gasTipCap` on a transaction, and `receipts` on a
-block.
+transaction. No other field is given: the input of a transaction is `input`,
+its gas limit is `gas`, its fees are `maxFeePerGas` and
+`maxPriorityFeePerGas`, and a receipt is read with
+`qrl_getTransactionReceipt`.
 
 The local provider also supports local test helpers such as:
 
