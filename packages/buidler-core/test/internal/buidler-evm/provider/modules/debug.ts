@@ -143,6 +143,18 @@ describe("Debug module", function () {
       () => module.processRequest("debug_traceCall", [request, "0x0"]),
       InvalidInputError
     );
+    // The latest block may be named by its number, and one that does not
+    // exist yet is refused in the words of go-qrl.
+    assert.deepEqual(
+      await module.processRequest("debug_traceCall", [request, "0x4"]),
+      { kind: "call-trace" }
+    );
+    try {
+      await module.processRequest("debug_traceCall", [request, "0x5"]);
+      assert.fail("a block that does not exist should be refused");
+    } catch (error) {
+      assert.equal((error as Error).message, "header not found");
+    }
     await assertRejects(
       () =>
         module.processRequest("debug_traceTransaction", [
@@ -174,6 +186,7 @@ function createModule(calls: any[], callError?: Error): DebugModule {
     }),
     getCoinbaseAddress: async () => ({ id: "coinbase" }),
     getBlockGasLimit: async () => bigint(1000),
+    getLatestBlockNumber: async () => bigint(4),
     getAccountBalance: async () => bigint(0),
     getPendingAccountBalance: async () => bigint(0),
     getCallBaseFee: async () => bigint(0),

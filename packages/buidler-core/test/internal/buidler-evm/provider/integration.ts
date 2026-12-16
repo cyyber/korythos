@@ -679,9 +679,13 @@ describe("Korythos QRVM provider", function () {
       qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
       accounts: [{ address: SENDER, balance: RICH_BALANCE }],
     });
-    const refusal = async (method: string, request: Record<string, any>) => {
+    const refusal = async (
+      method: string,
+      request: Record<string, any>,
+      ...more: any[]
+    ) => {
       try {
-        await provider.send(method, [request]);
+        await provider.send(method, [request, ...more]);
       } catch (error) {
         return error as any;
       }
@@ -745,6 +749,21 @@ describe("Korythos QRVM provider", function () {
       `err: insufficient funds for gas * price + value: address ${stranger} have 0 want 1 (supplied gas 20000000)`
     );
     assert.equal(estimate.code, -32000);
+
+    // The latest block may be named by its number, here the genesis block;
+    // one that does not exist yet is refused in the words of go-qrl.
+    for (const blockTag of ["0x0", "earliest", "latest"]) {
+      assert.equal(
+        await provider.send("qrl_call", [
+          { from: SENDER, to: RECEIVER },
+          blockTag,
+        ]),
+        "0x"
+      );
+    }
+    const missing = await refusal("qrl_getBalance", SENDER as any, "0x1");
+    assert.equal(missing.message, "header not found");
+    assert.equal(missing.code, -32000);
 
     // A call that the sender can pay for is answered, and moves nothing.
     assert.equal(

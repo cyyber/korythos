@@ -43,6 +43,7 @@ import {
   getCallRefusalMessage,
   getRefusalMessage,
 } from "../refusals";
+import { usesPendingState } from "../state-block";
 
 import { ModulesLogger } from "./logger";
 
@@ -262,8 +263,7 @@ export class QrlModule {
     request: RpcCallRequest,
     blockTag: OptionalBlockTag
   ): Promise<string> {
-    this._validateStateBlockTag(blockTag);
-    const usePendingState = blockTag === "pending";
+    const usePendingState = await this._usesPendingState(blockTag);
 
     // As go-qrl does, a call is run as a transaction of which nothing is
     // kept: with the gas limit of a call, from the zero address if it names
@@ -324,9 +324,8 @@ export class QrlModule {
     request: RpcCallRequest,
     blockTag: OptionalBlockTag
   ): Promise<string> {
-    this._validateStateBlockTag(blockTag);
     return numberToRpcQuantity(
-      await this._estimateGas(request, blockTag === "pending")
+      await this._estimateGas(request, await this._usesPendingState(blockTag))
     );
   }
 
@@ -360,12 +359,11 @@ export class QrlModule {
     addressBytes: Uint8Array,
     blockTag: OptionalBlockTag
   ): Promise<string> {
-    this._validateStateBlockTag(blockTag);
+    const usePendingState = await this._usesPendingState(blockTag);
     const address = this._config.addressFromBytes(addressBytes);
-    const balance =
-      blockTag === "pending"
-        ? await this._node.getPendingAccountBalance(address)
-        : await this._node.getAccountBalance(address);
+    const balance = usePendingState
+      ? await this._node.getPendingAccountBalance(address)
+      : await this._node.getAccountBalance(address);
     return numberToRpcQuantity(balance);
   }
 
@@ -445,12 +443,11 @@ export class QrlModule {
     addressBytes: Uint8Array,
     blockTagValue: OptionalBlockTag
   ): Promise<string> {
-    this._validateStateBlockTag(blockTagValue);
+    const usePendingState = await this._usesPendingState(blockTagValue);
     const address = this._config.addressFromBytes(addressBytes);
-    const code =
-      blockTagValue === "pending"
-        ? await this._node.getPendingCode(address)
-        : await this._node.getCode(address);
+    const code = usePendingState
+      ? await this._node.getPendingCode(address)
+      : await this._node.getCode(address);
     return bufferToRpcData(code);
   }
 
@@ -525,12 +522,11 @@ export class QrlModule {
     key: Uint8Array,
     blockTagValue: OptionalBlockTag
   ): Promise<string> {
-    this._validateStateBlockTag(blockTagValue);
+    const usePendingState = await this._usesPendingState(blockTagValue);
     const address = this._config.addressFromBytes(addressBytes);
-    const value =
-      blockTagValue === "pending"
-        ? await this._node.getPendingStorageAt(address, key)
-        : await this._node.getStorageAt(address, key);
+    const value = usePendingState
+      ? await this._node.getPendingStorageAt(address, key)
+      : await this._node.getStorageAt(address, key);
     return bufferToRpcData(value);
   }
 
@@ -609,12 +605,11 @@ export class QrlModule {
     addressBytes: Uint8Array,
     blockTag: OptionalBlockTag
   ): Promise<string> {
-    this._validateStateBlockTag(blockTag);
+    const usePendingState = await this._usesPendingState(blockTag);
     const address = this._config.addressFromBytes(addressBytes);
-    const nonce =
-      blockTag === "pending"
-        ? await this._node.getPendingAccountNonce(address)
-        : await this._node.getAccountNonce(address);
+    const nonce = usePendingState
+      ? await this._node.getPendingAccountNonce(address)
+      : await this._node.getAccountNonce(address);
     return numberToRpcQuantity(nonce);
   }
 
@@ -1338,16 +1333,8 @@ export class QrlModule {
     );
   }
 
-  private _validateStateBlockTag(blockTag: OptionalBlockTag): void {
-    if (
-      blockTag !== undefined &&
-      blockTag !== "latest" &&
-      blockTag !== "pending"
-    ) {
-      throw new InvalidInputError(
-        `Received unsupported QRL state block param ${blockTag.toString()}. Only latest and pending are supported.`
-      );
-    }
+  private _usesPendingState(blockTag: OptionalBlockTag): Promise<boolean> {
+    return usesPendingState(blockTag, () => this._node.getLatestBlockNumber());
   }
 }
 

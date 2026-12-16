@@ -135,6 +135,60 @@ describe("QRL module", function () {
     assert.deepEqual(seenAddresses, [ADDRESS, ADDRESS, ADDRESS, ADDRESS]);
   });
 
+  it("answers for the state of the latest block by its number, as go-qrl does", async function () {
+    // The latest block of the fake chain is block 7.
+    const calls: any[] = [];
+    const module = createModule({ calls });
+
+    assert.equal(
+      await module.processRequest("qrl_getBalance", [ADDRESS, "0x7"]),
+      "0xa"
+    );
+    assert.equal(
+      await module.processRequest("qrl_getTransactionCount", [ADDRESS, "0x7"]),
+      "0x2"
+    );
+    await module.processRequest("qrl_getCode", [ADDRESS, "0x7"]);
+    await module.processRequest("qrl_getStorageAt", [ADDRESS, "0x0", "0x7"]);
+    await module.processRequest("qrl_estimateGas", [
+      { from: ADDRESS, to: COINBASE },
+      "0x7",
+    ]);
+    await module.processRequest("qrl_call", [
+      { from: ADDRESS, to: COINBASE },
+      "0x7",
+    ]);
+    assert.isFalse(calls[0].options.usePendingState);
+
+    // A block that does not exist yet, in the words of go-qrl.
+    for (const [method, params] of [
+      ["qrl_getBalance", [ADDRESS, "0x8"]],
+      ["qrl_getTransactionCount", [ADDRESS, "0xffffff"]],
+      ["qrl_getCode", [ADDRESS, "0x8"]],
+      ["qrl_getStorageAt", [ADDRESS, "0x0", "0x8"]],
+      ["qrl_call", [{ from: ADDRESS, to: COINBASE }, "0x8"]],
+      ["qrl_estimateGas", [{ from: ADDRESS, to: COINBASE }, "0x8"]],
+    ] as Array<[string, any[]]>) {
+      const error = await captureError(() =>
+        module.processRequest(method, params)
+      );
+      assert.instanceOf(error, InvalidInputError);
+      assert.equal(error.message, "header not found");
+    }
+
+    // An older block, of which the local network does not keep the state.
+    for (const blockTag of ["0x6", "0x0", "earliest"]) {
+      const error = await captureError(() =>
+        module.processRequest("qrl_getBalance", [ADDRESS, blockTag])
+      );
+      assert.instanceOf(error, InvalidInputError);
+      assert.match(
+        error.message,
+        /^Received unsupported QRL state block param/
+      );
+    }
+  });
+
   it("reads latest and pending code and storage", async function () {
     const module = createModule();
 

@@ -139,6 +139,12 @@ kept. So a call:
 `qrl_estimateGas` and `debug_traceCall` run the same way; a traced call that
 is refused answers `tracing failed: …`.
 
+A request for state (`qrl_call`, `qrl_estimateGas`, `qrl_getBalance`,
+`qrl_getCode`, `qrl_getStorageAt`, `qrl_getTransactionCount`) is answered for
+`latest`, for `pending`, and for the latest block named by its number. A
+number above it is answered with `header not found`, as by a go-qrl node. The
+state of older blocks is not kept, and asking for it is an error.
+
 As a go-qrl node does, `korythosqrvm` refuses a transaction that could pay
 more than 1 Quanta in fees: its gas limit times its `maxFeePerGas`. At the
 fee of a new chain that is a gas limit of five million. It answers

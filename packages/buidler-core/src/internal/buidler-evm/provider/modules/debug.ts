@@ -17,6 +17,7 @@ import {
   getCallRefusalMessage,
   getRefusalMessage,
 } from "../refusals";
+import { usesPendingState } from "../state-block";
 
 export interface DebugModuleConfig {
   chainId: bigint;
@@ -75,8 +76,9 @@ export class DebugModule {
     blockTag: OptionalBlockTag,
     traceConfig: QrlTraceConfig
   ): Promise<any> {
-    this._validateStateBlockTag(blockTag);
-    const usePendingState = blockTag === "pending";
+    const usePendingState = await usesPendingState(blockTag, () =>
+      this._node.getLatestBlockNumber()
+    );
     const { transaction, sender } = await this._createCall(
       request,
       usePendingState
@@ -155,18 +157,6 @@ export class DebugModule {
     });
 
     return { transaction, sender };
-  }
-
-  private _validateStateBlockTag(blockTag: OptionalBlockTag): void {
-    if (
-      blockTag !== undefined &&
-      blockTag !== "latest" &&
-      blockTag !== "pending"
-    ) {
-      throw new InvalidInputError(
-        `Received unsupported QRL state block param ${blockTag.toString()}. Only latest and pending are supported.`
-      );
-    }
   }
 }
 
