@@ -104,7 +104,9 @@ which goes to the coinbase, so:
 - an account needs a balance that covers its fees: a transfer costs about
   `0.002` Quanta at the starting base fee, so give test accounts whole Quanta
   (`"1000000000000000000000000"` planck is a million of them),
-- a transaction that offers less than the base fee of its block is refused,
+- a transaction that offers less than the base fee of its block is refused
+  (`max fee per gas less than block base fee`); a go-qrl node keeps it
+  waiting instead, which on a test network would only look like a hang,
 - `qrl_gasPrice` answers the base fee of the latest block plus the suggested
   tip, and `qrl_maxPriorityFeePerGas` answers the suggested tip. That tip is
   always 1 planck, which is what go-qrl's developer mode suggests on a new
@@ -315,6 +317,10 @@ are pending.
   [stack traces guide](../guides/stack-traces.md).
 - Gas estimation of a reverting transaction fails before anything is sent;
   pass an explicit `gas` value to submit a transaction you expect to revert.
+- A transaction that is refused before it runs is refused in the words of
+  go-qrl, with the code `-32000`: `insufficient funds for gas * price +
+  value`, `nonce too low`, `nonce too high`, `intrinsic gas too low`,
+  `max fee per gas less than block base fee`, and so on.
 
 Two network options change this, for tests that want it otherwise:
 
@@ -378,8 +384,8 @@ addresses, not Ethereum-style `0x` addresses.
 If deployment fails because the sender is not managed, set `from` to one of the
 addresses in `networks.korythosqrvm.accounts` or pass `{ from }` explicitly.
 
-If a transaction fails with `QRL sender has insufficient funds`, the balance of
-the sender does not cover the value and the fee (the gas limit times the most
+If a transaction fails with `insufficient funds for gas * price + value`, the
+balance of the sender does not cover the value and the fee (the gas limit times the most
 the transaction pays for a unit of gas). Give the account a larger `balance`,
 or set `initialBaseFeePerGas: 0` to have no base fee; see [Fees](#fees).
 

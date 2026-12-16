@@ -931,7 +931,13 @@ export class QrlModule {
   private async _submitTransaction(
     resultPromise: Promise<any>
   ): Promise<string> {
-    const result = await resultPromise;
+    let result: any;
+    try {
+      result = await resultPromise;
+    } catch (error) {
+      const refusal = getRefusalMessage(error);
+      throw refusal === undefined ? error : new InvalidInputError(refusal);
+    }
     const hash = bufferToRpcData(result.transaction.hash());
     await this._logTransaction(result, hash);
     if (
@@ -1073,6 +1079,48 @@ function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {
   return Buffer.from(left).equals(Buffer.from(right));
 }
 
+// What go-qrl says when it refuses a transaction, for each reason the QRL
+// runtime gives for refusing one.
+const REFUSAL_MESSAGES: Map<string, string> = new Map([
+  ["INSUFFICIENT_FUNDS", "insufficient funds for gas * price + value"],
+  ["INTRINSIC_GAS_TOO_LOW", "intrinsic gas too low"],
+  ["FEE_CAP_VERY_HIGH", "max fee per gas higher than 2^256-1"],
+  ["TIP_VERY_HIGH", "max priority fee per gas higher than 2^256-1"],
+  ["FEE_CAP_BELOW_TIP", "max priority fee per gas higher than max fee per gas"],
+  ["FEE_CAP_BELOW_BASE_FEE", "max fee per gas less than block base fee"],
+  ["NONCE_TOO_HIGH", "nonce too high"],
+  ["NONCE_TOO_LOW", "nonce too low"],
+  ["NONCE_MAX", "nonce has max value"],
+  ["SENDER_NOT_EOA", "sender not an eoa"],
+  ["INIT_CODE_SIZE_EXCEEDED", "max initcode size exceeded"],
+  ["WRONG_CHAIN_ID", "invalid chain id for signer"],
+]);
+
+/**
+ * The words of go-qrl for a transaction that was refused before it ran, and
+ * undefined for an error that is something else.
+ */
+function getRefusalMessage(error: any): string | undefined {
+  if (error === undefined || error === null) {
+    return undefined;
+  }
+
+  if (typeof error.code === "string") {
+    return REFUSAL_MESSAGES.get(error.code);
+  }
+
+  // An estimation takes the fee without looking at the balance first, so a
+  // sender that cannot pay is found out when the balance runs out.
+  if (
+    typeof error.message === "string" &&
+    /balance underflow$/.test(error.message)
+  ) {
+    return REFUSAL_MESSAGES.get("INSUFFICIENT_FUNDS");
+  }
+
+  return undefined;
+}
+
 function isRevert(error: Error): boolean {
   return /execution reverted$/.test(error.message);
 }
@@ -1090,6 +1138,16 @@ function createExecutionError(
   transactionHash?: string,
   traceFrame?: any
 ): QrlExecutionError {
+  const refusal = getRefusalMessage(error);
+  if (refusal !== undefined) {
+    return new QrlExecutionError(
+      refusal,
+      undefined,
+      transactionHash,
+      traceFrame
+    );
+  }
+
   if (!isRevert(error)) {
     return new QrlExecutionError(
       error.message,

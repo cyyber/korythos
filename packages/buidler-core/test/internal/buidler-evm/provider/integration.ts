@@ -657,7 +657,8 @@ describe("Korythos QRVM provider", function () {
     }
 
     assert.isDefined(caught);
-    assert.match(caught.message, /below base fee/);
+    assert.equal(caught.message, "max fee per gas less than block base fee");
+    assert.equal(caught.code, -32000);
     assert.equal(await provider.send("qrl_blockNumber"), "0x0");
 
     // A call or an estimation that names no fee pays none, as in go-qrl.
@@ -667,6 +668,72 @@ describe("Korythos QRVM provider", function () {
       ]),
       "0x5208"
     );
+  });
+
+  it("refuses a transaction in the words of go-qrl", async () => {
+    const POOR = `Q${"03".repeat(64)}`;
+    const provider = new KorythosQrvmProvider({
+      chainId: 1337,
+      qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+      accounts: [
+        { address: SENDER, balance: RICH_BALANCE },
+        { address: POOR, balance: "1000" },
+      ],
+    });
+    const refusal = async (method: string, request: Record<string, string>) => {
+      try {
+        await provider.send(method, [request]);
+      } catch (error) {
+        return error as any;
+      }
+      assert.fail(`${method} was not refused`);
+    };
+    const transfer = {
+      from: SENDER,
+      to: RECEIVER,
+      value: "0x1",
+      gas: "0x5208",
+    };
+
+    for (const [request, message] of [
+      [
+        { ...transfer, from: POOR },
+        "insufficient funds for gas * price + value",
+      ],
+      [{ ...transfer, gas: "0x1" }, "intrinsic gas too low"],
+      [{ ...transfer, nonce: "0x5" }, "nonce too high"],
+      [
+        { ...transfer, maxFeePerGas: "0x1", maxPriorityFeePerGas: "0x2" },
+        "max priority fee per gas higher than max fee per gas",
+      ],
+    ] as Array<[Record<string, string>, string]>) {
+      const error = await refusal("qrl_sendTransaction", request);
+      assert.equal(error.message, message);
+      assert.equal(error.code, -32000);
+    }
+    assert.equal(await provider.send("qrl_blockNumber"), "0x0");
+
+    await provider.send("qrl_sendTransaction", [transfer]);
+    const reused = await refusal("qrl_sendTransaction", {
+      ...transfer,
+      nonce: "0x0",
+    });
+    assert.equal(reused.message, "nonce too low");
+    assert.equal(reused.code, -32000);
+
+    // An estimation that names a fee the sender cannot pay.
+    const estimate = await refusal("qrl_estimateGas", {
+      from: POOR,
+      to: RECEIVER,
+      value: "0x1",
+      maxFeePerGas: "0x174876e800",
+      maxPriorityFeePerGas: "0x1",
+    });
+    assert.equal(
+      estimate.message,
+      "insufficient funds for gas * price + value"
+    );
+    assert.equal(estimate.code, -32000);
   });
 
   it("has no base fee with initialBaseFeePerGas 0", async () => {
