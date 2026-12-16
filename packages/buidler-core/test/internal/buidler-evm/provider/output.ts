@@ -247,7 +247,7 @@ describe("QRL RPC output", function () {
     assert.deepEqual(trace, {
       gas: 7,
       failed: false,
-      returnValue: "ab",
+      returnValue: "0xab",
       structLogs: [
         {
           pc: 2,

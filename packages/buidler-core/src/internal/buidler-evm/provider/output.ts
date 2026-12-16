@@ -410,7 +410,8 @@ export function getRpcDebugTrace(
   return {
     gas: Number(result.gasUsed),
     failed: result.failed,
-    returnValue: Buffer.from(result.returnValue).toString("hex"),
+    // As from go-qrl: with its 0x, and 0x alone if nothing was returned.
+    returnValue: bufferToRpcData(result.returnValue),
     structLogs: steps.map((step) => {
       const output: RpcStructLogOutput = {
         pc: step.pc,

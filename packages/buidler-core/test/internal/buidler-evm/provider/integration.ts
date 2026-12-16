@@ -842,6 +842,8 @@ describe("Korythos QRVM provider", function () {
     assert.equal(trace.structLogs[0].op, "GAS");
     assert.equal(trace.structLogs[0].gas, 100000 - 21000);
     assert.isAbove(trace.gas, 21000);
+    // The word it returns, as go-qrl gives it: with its 0x.
+    assert.equal(trace.returnValue, `0x${"00".repeat(61)}013496`);
     const refusedTrace = await refusal("debug_traceCall", {
       from: SENDER,
       to: contract,
