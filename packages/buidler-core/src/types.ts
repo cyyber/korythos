@@ -50,6 +50,13 @@ export interface KorythosQrvmNetworkConfig extends CommonNetworkConfig {
    */
   initialBaseFeePerGas?: string | number;
   /**
+   * The most a transaction sent to the node may pay in fees, in Quanta: its
+   * gas limit times its `maxFeePerGas`. A go-qrl node refuses one that goes
+   * above its `--rpc.txfeecap`, and as there it defaults to 1 and `0` means
+   * no cap.
+   */
+  txFeeCap?: number;
+  /**
    * Genesis block timestamp as an ISO 8601 date string. Later blocks are then
    * `parent + 1` second. Without it the chain keeps the time of the clock, as
    * a go-qrl node does. Either way `qrl_increaseTime` /

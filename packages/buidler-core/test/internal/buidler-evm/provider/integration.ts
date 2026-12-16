@@ -71,6 +71,7 @@ function createLocalProviderWithReverter(
     throwOnTransactionFailures: boolean;
     throwOnCallFailures: boolean;
     allowUnlimitedContractSize: boolean;
+    txFeeCap: number;
   }> = {}
 ) {
   return new KorythosQrvmProvider({
@@ -698,9 +699,21 @@ describe("Korythos QRVM provider", function () {
     for (const [request, message] of [
       [
         { ...transfer, from: POOR },
-        "insufficient funds for gas * price + value",
+        "insufficient funds for gas * price + value: balance 1000, tx cost 4200000000021001, overshot 4200000000020001",
       ],
-      [{ ...transfer, gas: "0x1" }, "intrinsic gas too low"],
+      [
+        { ...transfer, gas: "0x1" },
+        "intrinsic gas too low: gas 1, minimum needed 21000",
+      ],
+      // 20 million gas at 200 Shor and a planck for each.
+      [
+        { ...transfer, gas: "0x1312d00" },
+        "tx fee (4.00 quanta) exceeds the configured cap (1.00 quanta)",
+      ],
+      [
+        { ...transfer, gas: "0x1312d01", maxFeePerGas: "0x174876e800" },
+        "tx fee (2.00 quanta) exceeds the configured cap (1.00 quanta)",
+      ],
       [{ ...transfer, nonce: "0x5" }, "nonce too high"],
       [
         { ...transfer, maxFeePerGas: "0x1", maxPriorityFeePerGas: "0x2" },
@@ -728,7 +741,7 @@ describe("Korythos QRVM provider", function () {
       ...transfer,
       nonce: "0x0",
     });
-    assert.equal(reused.message, "nonce too low");
+    assert.equal(reused.message, "nonce too low: next nonce 1, tx nonce 0");
     assert.equal(reused.code, -32000);
 
     // An estimation that names a fee the sender cannot pay for any gas at.
@@ -861,6 +874,61 @@ describe("Korythos QRVM provider", function () {
     assert.equal(receipt.gasUsed, "0x5208");
   });
 
+  it("lets a transaction pay no more in fees than txFeeCap, as a go-qrl node does", async () => {
+    const send = async (config: Record<string, any>, gas: string) => {
+      const provider = new KorythosQrvmProvider({
+        chainId: 1337,
+        qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+        accounts: [{ address: SENDER, balance: RICH_BALANCE }],
+        ...config,
+      });
+      try {
+        const txHash = await provider.send("qrl_sendTransaction", [
+          { from: SENDER, to: RECEIVER, value: "0x1", gas },
+        ]);
+        const receipt = await provider.send("qrl_getTransactionReceipt", [
+          txHash,
+        ]);
+        return receipt.status;
+      } catch (error) {
+        return (error as Error).message;
+      }
+    };
+    // At the fee of a new chain, 200 Shor and a planck, five million gas is
+    // a planck or so over one Quanta.
+    const FIVE_MILLION = "0x4c4b40";
+    const BLOCK = "0x1312d00";
+
+    assert.equal(
+      await send({}, FIVE_MILLION),
+      "tx fee (1.00 quanta) exceeds the configured cap (1.00 quanta)"
+    );
+    assert.equal(await send({}, "0x4c4b3f"), "0x1");
+    assert.equal(await send({ txFeeCap: 5 }, BLOCK), "0x1");
+    assert.equal(
+      await send({ txFeeCap: 0.5 }, "0x2625a0"),
+      "tx fee (0.50 quanta) exceeds the configured cap (0.50 quanta)"
+    );
+    // No cap: only the gas limit of a block is in the way.
+    assert.equal(await send({ txFeeCap: 0 }, BLOCK), "0x1");
+    assert.equal(
+      await send({ txFeeCap: 0 }, "0x1312d01"),
+      "exceeds block gas limit"
+    );
+
+    for (const txFeeCap of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const provider = new KorythosQrvmProvider({
+        chainId: 1337,
+        qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+        txFeeCap,
+      });
+      await expectKorythosErrorAsync(
+        () => provider.send("qrl_blockNumber"),
+        ERRORS.NETWORK.INVALID_TX_FEE_CAP
+      );
+    }
+  });
+
   it("has no base fee with initialBaseFeePerGas 0", async () => {
     const provider = createLocalProvider();
     const latestBlock = () =>
@@ -950,12 +1018,14 @@ describe("Korythos QRVM provider", function () {
     } catch (error) {
       assert.equal((error as any).code, -32601);
     }
-    // Raw transactions are supported now; junk payloads fail parsing.
+    // Bytes that are not a transaction are refused as go-qrl refuses them:
+    // as an error of the transaction, of a type it does not know.
     try {
       await provider.send("qrl_sendRawTransaction", ["0x00"]);
       assert.fail("junk raw transaction should be rejected");
     } catch (error) {
-      assert.equal((error as any).code, -32602);
+      assert.equal((error as any).code, -32000);
+      assert.equal((error as any).message, "transaction type not supported");
     }
   });
 
@@ -1338,6 +1408,8 @@ describe("Korythos QRVM provider", function () {
   it("deploys oversized contracts with allowUnlimitedContractSize", async () => {
     const provider = createLocalProviderWithReverter({
       allowUnlimitedContractSize: true,
+      // Ten million gas is more in fees than a node lets a transaction pay.
+      txFeeCap: 0,
     });
 
     // Init code returning 24577 zeroed bytes: PUSH3 size, PUSH0, RETURN.
@@ -1469,7 +1541,54 @@ describe("Korythos QRVM provider", function () {
       await provider.send("qrl_sendRawTransaction", [rawTampered]);
       assert.fail("tampered raw transaction should be rejected");
     } catch (error) {
-      assert.match((error as any).message, /Invalid transaction signature/);
+      assert.equal(
+        (error as any).message,
+        "invalid sender: invalid ML-DSA-87 signature: verification failed"
+      );
+      assert.equal((error as any).code, -32000);
+    }
+
+    // And so must one that is signed for another chain.
+    const elsewhere = {
+      chainId: (global as any).BigInt(5),
+      nonce: (global as any).BigInt(1),
+      gasTipCap: (global as any).BigInt(1),
+      gasFeeCap: (global as any).BigInt("200000000001"),
+      gasLimit: (global as any).BigInt(21000),
+      to: RECEIVER,
+      value: (global as any).BigInt(7),
+      data: new Uint8Array(0),
+      descriptor,
+      extraParams: new Uint8Array(),
+    };
+    const signedElsewhere = new txQrl.DynamicFeeTransaction({
+      ...elsewhere,
+      signature: wallet.sign(
+        new txQrl.DynamicFeeTransaction(elsewhere).getMessageToSign()
+      ),
+      publicKey: wallet.getPK(),
+    });
+    try {
+      await provider.send("qrl_sendRawTransaction", [
+        `0x${Buffer.from(signedElsewhere.serialize()).toString("hex")}`,
+      ]);
+      assert.fail("a raw transaction of another chain should be rejected");
+    } catch (error) {
+      assert.equal(
+        (error as any).message,
+        "invalid sender: invalid chain id for signer: have 5 want 1337"
+      );
+    }
+
+    // The one that was mined cannot be sent again.
+    try {
+      await provider.send("qrl_sendRawTransaction", [raw]);
+      assert.fail("a mined raw transaction should be rejected");
+    } catch (error) {
+      assert.equal(
+        (error as any).message,
+        "nonce too low: next nonce 1, tx nonce 0"
+      );
     }
   });
 

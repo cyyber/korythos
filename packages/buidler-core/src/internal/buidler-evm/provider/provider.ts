@@ -62,6 +62,9 @@ const DEFAULT_CHAIN_ID = 1;
 const DEFAULT_BLOCK_GAS_LIMIT = 20000000;
 // The base fee a go-qrl chain starts at (params.InitialBaseFee): 100 Shor.
 const DEFAULT_INITIAL_BASE_FEE = "100000000000";
+// What a go-qrl node lets a transaction sent to it pay in fees: 1 Quanta,
+// its --rpc.txfeecap.
+const DEFAULT_TX_FEE_CAP = 1;
 
 const PRIVATE_RPC_METHODS = new Set(["qrl_getStackTraceFailuresCount"]);
 
@@ -372,6 +375,11 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
       addressFromBytes: (value: Uint8Array) => utilQrl.Address.fromBytes(value),
       defaultGasLimit: toRuntimeBigInt(this._blockGasLimit),
       noBaseFee: true,
+      txFeeCap:
+        config.txFeeCap === undefined
+          ? DEFAULT_TX_FEE_CAP
+          : parseTxFeeCap(config.txFeeCap),
+      intrinsicGas: (transaction: any) => vmQrl.intrinsicGas(transaction),
       createTransaction: (data: Record<string, any>) =>
         new txQrl.DynamicFeeTransaction(data),
       transactionFromSerialized: (data: Uint8Array) =>
@@ -751,6 +759,16 @@ function parseInitialBaseFee(value: string | number): any {
   }
 
   return toRuntimeBigInt(value);
+}
+
+function parseTxFeeCap(value: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    throw new KorythosError(ERRORS.NETWORK.INVALID_TX_FEE_CAP, {
+      value: String(value),
+    });
+  }
+
+  return value;
 }
 
 function parseInitialDate(initialDate: string): any {

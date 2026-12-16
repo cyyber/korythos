@@ -1047,10 +1047,21 @@ export class KorythosNode extends EventEmitter {
       : this._runTransactionInPendingBlock(transaction, localSender);
   }
 
+  /**
+   * The account that signed a raw transaction. It is refused, as go-qrl
+   * refuses it, where it is signed for another chain or its signature is not
+   * that of its public key.
+   */
+  public async getRawTransactionSender(transaction: any): Promise<any> {
+    return this._getRawTransactionSender(transaction);
+  }
+
   public async runRawTransaction(
-    transaction: any
+    transaction: any,
+    knownSender?: any
   ): Promise<RunTransactionResult> {
-    const sender = await this._getRawTransactionSender(transaction);
+    const sender =
+      knownSender ?? (await this._getRawTransactionSender(transaction));
     return this._automine
       ? this._runTransactionInNewBlock(transaction, sender)
       : this._runTransactionInPendingBlock(transaction, sender);
@@ -1591,7 +1602,7 @@ export class KorythosNode extends EventEmitter {
     const chainId: bigint = this._context.chainId ?? (global as any).BigInt(1);
     if (transaction.chainId !== chainId) {
       throw new InvalidInputError(
-        `Invalid transaction chain id ${transaction.chainId}; expected ${chainId}`
+        `invalid sender: invalid chain id for signer: have ${transaction.chainId} want ${chainId}`
       );
     }
 
@@ -1602,13 +1613,15 @@ export class KorythosNode extends EventEmitter {
       signatureIsValid = false;
     }
     if (!signatureIsValid) {
-      throw new InvalidInputError("Invalid transaction signature");
+      throw new InvalidInputError(
+        "invalid sender: invalid ML-DSA-87 signature: verification failed"
+      );
     }
 
     try {
       return await signer.sender(transaction);
     } catch (_error) {
-      throw new InvalidInputError("Invalid transaction sender");
+      throw new InvalidInputError("invalid sender");
     }
   }
 

@@ -41,7 +41,7 @@ constructor arguments second:
 
 ~~~js
 const token = await Token.deploy(
-  { gas: 15000000 },
+  { gas: 3000000 },
   ["Example Token", "EXT", 18],
   { timeoutMs: 300000 }
 );
@@ -241,7 +241,7 @@ limit:
 
 ~~~js
 const sample = await Sample.deploy(
-  { gas: 15000000 },
+  { gas: 3000000 },
   [],
   { timeoutMs: 300000 }
 );

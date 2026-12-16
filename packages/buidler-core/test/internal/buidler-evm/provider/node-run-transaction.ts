@@ -295,7 +295,7 @@ describe("Korythos QRL node transactions", function () {
 
     await assertRejects(
       () => node.runRawTransactionInNewBlock(tx()),
-      "Invalid transaction signature"
+      "invalid sender: invalid ML-DSA-87 signature: verification failed"
     );
     assert.equal(await node.getLatestBlockNumber(), bigint(0));
   });
@@ -309,7 +309,7 @@ describe("Korythos QRL node transactions", function () {
 
     await assertRejects(
       () => node.runRawTransactionInNewBlock(tx()),
-      "Invalid transaction chain id 1; expected 2"
+      "invalid sender: invalid chain id for signer: have 1 want 2"
     );
     assert.equal(await node.getLatestBlockNumber(), bigint(0));
   });
@@ -322,7 +322,7 @@ describe("Korythos QRL node transactions", function () {
 
     await assertRejects(
       () => node.runRawTransactionInNewBlock(tx()),
-      "Invalid transaction sender"
+      "invalid sender"
     );
     assert.equal(await node.getLatestBlockNumber(), bigint(0));
   });

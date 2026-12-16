@@ -146,7 +146,7 @@ lower-level helper, which is unchanged and returns
 ~~~js
 const deployment = await kre.qrl.deployContract(
   "Sample",
-  { from, gas: 15000000 },
+  { from, gas: 3000000 },
   [42],
   { timeoutMs: 300000 }
 );
@@ -287,7 +287,7 @@ original behavior and do not resolve a default sender.
 ### Explicit maps
 
 ~~~js
-await sample.functions.store(42, { from, gas: 15000000 });
+await sample.functions.store(42, { from, gas: 3000000 });
 const [stored] = await sample.callStatic.retrieve({ from });
 const txHash = await sample.send.store(43, { from });
 await kre.qrl.waitForTransaction(txHash);

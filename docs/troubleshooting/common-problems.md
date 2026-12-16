@@ -255,12 +255,20 @@ curl -s -X POST "$QRL_RPC_URL" \
   --data '{"jsonrpc":"2.0","method":"qrl_getBlockByNumber","params":["latest",false],"id":1}'
 ~~~
 
+A gas limit can also be too high for the node the transaction is sent to. A
+go-qrl node refuses a transaction that could pay more than 1 Quanta in fees
+(its gas limit times its `maxFeePerGas`), with
+`tx fee (N quanta) exceeds the configured cap (1.00 quanta)`, and so does
+`korythosqrvm`. Leave `gas` out for Korythos to estimate it, or name a lower
+one. The cap is the `--rpc.txfeecap` of a go-qrl node and the `txFeeCap` of
+`korythosqrvm`; `0` means no cap.
+
 If needed, pass a gas value below the private network block gas limit in the
 trailing transaction overrides:
 
 ~~~js
 const tx = await contract.method(arg1, arg2, {
-  gas: 15000000,
+  gas: 3000000,
 });
 await tx.wait();
 ~~~

@@ -120,6 +120,14 @@ which goes to the coinbase, so:
   `gas required exceeds allowance (N)`,
 - a `qrl_call` or `qrl_estimateGas` that names no fee pays none.
 
+As a go-qrl node does, `korythosqrvm` refuses a transaction that could pay
+more than 1 Quanta in fees: its gas limit times its `maxFeePerGas`. At the
+fee of a new chain that is a gas limit of five million. It answers
+`tx fee (N quanta) exceeds the configured cap (1.00 quanta)`. Leave `gas` out
+for Korythos to estimate it, or name a lower one. `txFeeCap` sets another cap
+for the local network, and `0` none, as `--rpc.txfeecap` does for a go-qrl
+node.
+
 Set `initialBaseFeePerGas` to start at another base fee. `0` turns the base
 fee off: it stays `0`, `qrl_gasPrice` answers `0x0`, and a transaction may pay
 nothing, which suits tests that count every planck of a balance:
@@ -328,10 +336,19 @@ are pending.
   are passed over on both networks. An `accessList` is taken, and charged
   for. A `chainId` that is not the network's is refused, and so is a
   transaction with neither `to` nor call data.
-- A transaction that is refused before it runs is refused in the words of
-  go-qrl, with the code `-32000`: `insufficient funds for gas * price +
-  value`, `nonce too low`, `nonce too high`, `intrinsic gas too low`,
-  `max fee per gas less than block base fee`, and so on.
+- A transaction that is refused before it runs is refused as go-qrl refuses
+  it, in its words and with the code `-32000`:
+  `insufficient funds for gas * price + value: balance 1000, tx cost
+  4200000000021001, overshot 4200000000020001`,
+  `nonce too low: next nonce 6, tx nonce 0`,
+  `intrinsic gas too low: gas 1, minimum needed 21000`,
+  `exceeds block gas limit`,
+  `tx fee (4.00 quanta) exceeds the configured cap (1.00 quanta)`,
+  `invalid sender: invalid chain id for signer: have 5 want 1337`, and so on.
+- A transaction with a nonce above the next one is refused (`nonce too
+  high`), as is one that offers less than the base fee. A go-qrl node takes
+  both and keeps them waiting, which a chain that mines every transaction
+  as it comes cannot do.
 
 Two network options change this, for tests that want it otherwise:
 

@@ -104,7 +104,7 @@ data. For a constructor with arguments:
 
 ~~~js
 const token = await Token.deploy(
-  { gas: 15000000 },
+  { gas: 3000000 },
   ["Example Token", "EXT", 18],
   { timeoutMs: 300000 }
 );
@@ -148,7 +148,7 @@ async function main() {
   const token = await qrl.getContractAt("Token", process.env.TOKEN_ADDRESS);
 
   const tx = await token.transfer(process.env.RECIPIENT, 100, {
-    gas: 15000000,
+    gas: 3000000,
   });
 
   const receipt = await tx.wait(300000);
@@ -181,7 +181,7 @@ async function main() {
     from,
     to: token.address,
     data,
-    gas: 15000000,
+    gas: 3000000,
   });
 
   await qrl.waitForTransaction(txHash, 300000);

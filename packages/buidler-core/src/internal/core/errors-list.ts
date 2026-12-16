@@ -376,6 +376,15 @@ Use an ISO 8601 date string, e.g. \`2026-01-01T00:00:00Z\`.`,
 
 Use a number, or a decimal or 0x string for a value above the safe integers, e.g. \`"100000000000"\` for 100 Shor. \`0\` turns the base fee off.`,
     },
+    INVALID_TX_FEE_CAP: {
+      number: 133,
+      message:
+        "Invalid txFeeCap %value%. Use a number of Quanta that is not negative; 0 means no cap.",
+      title: "Invalid txFeeCap network config value",
+      description: `The \`txFeeCap\` value of the \`korythosqrvm\` network is not a number of Quanta that is zero or more.
+
+It is the most a transaction sent to the node may pay in fees, as the \`--rpc.txfeecap\` of a go-qrl node. It defaults to \`1\`, and \`0\` means no cap.`,
+    },
   },
   TASK_DEFINITIONS: {
     PARAM_AFTER_VARIADIC: {

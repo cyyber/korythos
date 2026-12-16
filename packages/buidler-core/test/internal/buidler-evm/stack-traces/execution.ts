@@ -166,6 +166,9 @@ async function runFixture(
     const provider = new KorythosQrvmProvider({
       chainId: 1337,
       blockGasLimit: 50000000,
+      // The fixtures send every transaction with the gas of a whole block,
+      // which is more in fees than a node lets a transaction pay.
+      txFeeCap: 0,
       qrlJsMonorepoPath,
       throwOnTransactionFailures: false,
       throwOnCallFailures: false,

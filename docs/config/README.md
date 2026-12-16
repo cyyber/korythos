@@ -157,6 +157,12 @@ unit of gas, as a number or a decimal or `0x` string. It defaults to
 moves with every block as go-qrl moves it. `0` turns the base fee off; see the
 [korythosqrvm guide](../korythos-qrvm/README.md#fees).
 
+`txFeeCap` is the most a transaction sent to the local node may pay in fees, in
+Quanta: its gas limit times its `maxFeePerGas`. A go-qrl node refuses a
+transaction above its `--rpc.txfeecap`, and as there the cap defaults to `1`
+and `0` means no cap. See the
+[korythosqrvm guide](../korythos-qrvm/README.md#fees).
+
 `automine` controls local mining behavior. The default local config enables it.
 
 `initialDate` sets the genesis block timestamp as an ISO 8601 date string

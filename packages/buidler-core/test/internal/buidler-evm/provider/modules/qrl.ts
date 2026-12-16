@@ -564,7 +564,7 @@ describe("QRL module", function () {
 
   it("deserializes and submits raw QRL transactions", async function () {
     const sentTransactions: any[] = [];
-    const rawTransaction = { hash: () => bytes(4) };
+    const rawTransaction = rawTransactionOf({});
     const module = createModule({ sentTransactions, rawTransaction });
 
     assert.equal(
@@ -573,13 +573,110 @@ describe("QRL module", function () {
     );
     assert.strictEqual(sentTransactions[0].tx, rawTransaction);
     assert.isTrue(sentTransactions[0].raw);
+    // The account that signed it is found once, and the node is told.
+    assert.equal(sentTransactions[0].sender.toString(), ADDRESS);
 
-    await assertRejects(
-      () =>
+    // As from go-qrl, bytes that are not a transaction are an error of the
+    // transaction (-32000), not of the parameters of the request.
+    const undecodable = await captureError(() =>
+      createModule({
+        rawTransactionError: new Error("invalid encoding"),
+      }).processRequest("qrl_sendRawTransaction", ["0x0102"])
+    );
+    assert.instanceOf(undecodable, InvalidInputError);
+    assert.equal(
+      undecodable.message,
+      "Invalid raw QRL transaction: invalid encoding"
+    );
+
+    const unknownType = await captureError(() =>
+      createModule({
+        rawTransactionError: new Error("Invalid QRL transaction type=18"),
+      }).processRequest("qrl_sendRawTransaction", ["0x1234"])
+    );
+    assert.instanceOf(unknownType, InvalidInputError);
+    assert.equal(unknownType.message, "transaction type not supported");
+  });
+
+  it("refuses a transaction go-qrl does not take, in its words", async function () {
+    // The fake chain: a block gas limit of 1000, an account whose next nonce
+    // is 3 and that holds 20, and a transaction that needs 10 gas to start.
+    const refusalOf = async (
+      fields: Record<string, any>,
+      options: ModuleTestOptions = {}
+    ) => {
+      const sentTransactions: any[] = [];
+      const error = await captureError(() =>
         createModule({
-          rawTransactionError: new Error("invalid encoding"),
-        }).processRequest("qrl_sendRawTransaction", ["0x0102"]),
-      InvalidArgumentsError
+          sentTransactions,
+          intrinsicGas: bigint(10),
+          rawTransaction: rawTransactionOf(fields),
+          ...options,
+        }).processRequest("qrl_sendRawTransaction", ["0x0102"])
+      );
+      assert.instanceOf(error, InvalidInputError);
+      assert.equal((error as InvalidInputError).code, -32000);
+      assert.lengthOf(sentTransactions, 0);
+      return error.message;
+    };
+
+    assert.equal(
+      await refusalOf({ gasLimit: bigint(1001), gasFeeCap: bigint(0) }),
+      "exceeds block gas limit"
+    );
+    assert.equal(
+      await refusalOf({ gasFeeCap: bigint(1), gasTipCap: bigint(2) }),
+      "max priority fee per gas higher than max fee per gas"
+    );
+    assert.equal(
+      await refusalOf({ gasLimit: bigint(9) }),
+      "intrinsic gas too low: gas 9, minimum needed 10"
+    );
+    assert.equal(
+      await refusalOf({ nonce: bigint(2) }),
+      "nonce too low: next nonce 3, tx nonce 2"
+    );
+    assert.equal(
+      await refusalOf({ value: bigint(11) }),
+      "insufficient funds for gas * price + value: balance 20, tx cost 21, overshot 1"
+    );
+
+    // What a node lets a transaction pay in fees comes before all of them.
+    const quanta = bigint("1000000000000000000");
+    assert.equal(
+      await refusalOf(
+        { gasLimit: bigint(1500), gasFeeCap: quanta / bigint(1000) },
+        { txFeeCap: 1 }
+      ),
+      "tx fee (1.50 quanta) exceeds the configured cap (1.00 quanta)"
+    );
+    assert.equal(
+      await refusalOf(
+        { gasLimit: bigint(1500), gasFeeCap: quanta / bigint(1000) },
+        { txFeeCap: 0.25 }
+      ),
+      "tx fee (1.50 quanta) exceeds the configured cap (0.25 quanta)"
+    );
+    // Without a cap, the next check is the one that refuses it.
+    assert.equal(
+      await refusalOf(
+        { gasLimit: bigint(1500), gasFeeCap: quanta / bigint(1000) },
+        { txFeeCap: 0 }
+      ),
+      "exceeds block gas limit"
+    );
+
+    // A transaction sent by the node is refused the same way.
+    const sent = await captureError(() =>
+      createModule({
+        intrinsicGas: bigint(10),
+      }).processRequest("qrl_sendTransaction", [
+        { from: ADDRESS, to: COINBASE, gas: "0x9" },
+      ])
+    );
+    assert.equal(
+      sent.message,
+      "intrinsic gas too low: gas 9, minimum needed 10"
     );
   });
 
@@ -758,10 +855,11 @@ describe("QRL module", function () {
       createdTransactions,
       baseFee: bigint(10),
       suggestedTip: bigint(1),
+      pendingBalance: bigint(1000000),
     });
     const send = (fees: Record<string, string>) =>
       module.processRequest("qrl_sendTransaction", [
-        { from: ADDRESS, to: COINBASE, gas: "0x5208", ...fees },
+        { from: ADDRESS, to: COINBASE, gas: "0x64", ...fees },
       ]);
 
     assert.equal(
@@ -805,6 +903,9 @@ describe("QRL module", function () {
 
 interface ModuleTestOptions {
   localAccount?: boolean;
+  pendingBalance?: bigint;
+  txFeeCap?: number;
+  intrinsicGas?: bigint;
   baseFee?: bigint;
   suggestedTip?: bigint;
   seenAddresses?: string[];
@@ -827,6 +928,19 @@ interface ModuleTestOptions {
   throwOnCallFailures?: boolean;
   stackTracesEnabled?: boolean;
   traceFrames?: any[];
+}
+
+// A raw transaction the fake chain takes: see the test of what is refused.
+function rawTransactionOf(fields: Record<string, any>): any {
+  return {
+    hash: () => bytes(4),
+    nonce: bigint(3),
+    gasLimit: bigint(10),
+    gasFeeCap: bigint(1),
+    gasTipCap: bigint(1),
+    value: bigint(0),
+    ...fields,
+  };
 }
 
 function createModule(options: ModuleTestOptions = {}): QrlModule {
@@ -961,8 +1075,9 @@ function createModule(options: ModuleTestOptions = {}): QrlModule {
           }
         );
       },
-      runRawTransaction: async (tx: any) => {
-        options.sentTransactions?.push({ tx, raw: true });
+      getRawTransactionSender: async () => qrlAddress(1),
+      runRawTransaction: async (tx: any, sender: any) => {
+        options.sentTransactions?.push({ tx, sender, raw: true });
         return (
           options.transactionResult ?? {
             transaction: tx,
@@ -980,7 +1095,7 @@ function createModule(options: ModuleTestOptions = {}): QrlModule {
       },
       getPendingAccountBalance: async (address: any) => {
         options.seenAddresses?.push(address.toString());
-        return bigint(20);
+        return options.pendingBalance ?? bigint(20);
       },
       getAccountNonce: async (address: any) => {
         options.seenAddresses?.push(address.toString());
@@ -998,6 +1113,11 @@ function createModule(options: ModuleTestOptions = {}): QrlModule {
       toString: () => `Q${Buffer.from(value).toString("hex")}`,
     }),
     defaultGasLimit: bigint(1000),
+    txFeeCap: options.txFeeCap,
+    intrinsicGas:
+      options.intrinsicGas === undefined
+        ? undefined
+        : () => options.intrinsicGas!,
     createTransaction: (data) => {
       options.createdTransactions?.push(data);
       return { ...data, hash: () => bytes(4) };

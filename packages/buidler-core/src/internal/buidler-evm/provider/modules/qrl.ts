@@ -46,6 +46,13 @@ export interface QrlModuleConfig {
   addressFromBytes: (value: Uint8Array) => any;
   defaultGasLimit: bigint;
   noBaseFee?: boolean;
+  /**
+   * The most a transaction sent to the node may pay in fees, in Quanta, as
+   * the --rpc.txfeecap of a go-qrl node. Neither 0 nor undefined is a cap.
+   */
+  txFeeCap?: number;
+  /** The gas a transaction is charged before it runs anything. */
+  intrinsicGas?: (transaction: any) => bigint;
   createTransaction: (data: Record<string, any>) => any;
   transactionFromSerialized: (data: Uint8Array) => any;
   effectiveGasPrice: (transaction: any, context: Record<string, any>) => bigint;
@@ -711,11 +718,20 @@ export class QrlModule {
     try {
       transaction = this._config.transactionFromSerialized(serialized);
     } catch (error) {
-      throw new InvalidArgumentsError(
-        "Invalid raw QRL transaction: ".concat((error as Error).message)
+      // As from go-qrl, these are errors of the transaction (-32000), not of
+      // the parameters of the request.
+      const message = (error as Error).message;
+      throw new InvalidInputError(
+        /transaction type/.test(message)
+          ? "transaction type not supported"
+          : `Invalid raw QRL transaction: ${message}`
       );
     }
-    return this._submitTransaction(this._node.runRawTransaction(transaction));
+    const sender = await this._node.getRawTransactionSender(transaction);
+    await this._refuseWhatGoQrlRefuses(transaction, sender, false);
+    return this._submitTransaction(
+      this._node.runRawTransaction(transaction, sender)
+    );
   }
 
   // qrl_sendTransaction
@@ -776,6 +792,7 @@ export class QrlModule {
       gas,
       true
     );
+    await this._refuseWhatGoQrlRefuses(transaction, sender, true);
     return this._submitTransaction(
       this._node.runTransaction(transaction, sender)
     );
@@ -897,6 +914,77 @@ export class QrlModule {
       })),
     });
     return { transaction, sender };
+  }
+
+  /**
+   * Refuses a transaction that a go-qrl node does not take, in its words and
+   * in the order it checks: first what the node lets a transaction pay in
+   * fees, then what its transaction pool looks at.
+   *
+   * What is left to the QRL runtime is refused when the transaction runs: a
+   * nonce above the next one and a fee cap below the base fee. go-qrl takes
+   * both and keeps them waiting, which a chain that mines every transaction
+   * as it comes cannot do.
+   */
+  private async _refuseWhatGoQrlRefuses(
+    transaction: any,
+    sender: any,
+    feesAreChecked: boolean
+  ): Promise<void> {
+    const gas: bigint = transaction.gasLimit;
+    const feeCap: bigint = transaction.gasFeeCap;
+    const value: bigint = transaction.value;
+    const cost: bigint = gas * feeCap + value;
+
+    const cap = this._config.txFeeCap;
+    if (cap !== undefined && cap !== 0) {
+      const fee = Number(gas * feeCap) / QUANTA;
+      if (fee > cap) {
+        throw new InvalidInputError(
+          `tx fee (${fee.toFixed(
+            2
+          )} quanta) exceeds the configured cap (${cap.toFixed(2)} quanta)`
+        );
+      }
+    }
+
+    // tslint:disable-next-line:strict-comparisons
+    if (gas > (await this._node.getBlockGasLimit())) {
+      throw new InvalidInputError("exceeds block gas limit");
+    }
+
+    // tslint:disable-next-line:strict-comparisons
+    if (!feesAreChecked && feeCap < transaction.gasTipCap) {
+      throw new InvalidInputError(
+        "max priority fee per gas higher than max fee per gas"
+      );
+    }
+
+    const intrinsic = this._config.intrinsicGas?.(transaction);
+    // tslint:disable-next-line:strict-comparisons
+    if (intrinsic !== undefined && gas < intrinsic) {
+      throw new InvalidInputError(
+        `intrinsic gas too low: gas ${gas}, minimum needed ${intrinsic}`
+      );
+    }
+
+    const nextNonce = await this._node.getPendingAccountNonce(sender);
+    // tslint:disable-next-line:strict-comparisons
+    if (transaction.nonce < nextNonce) {
+      throw new InvalidInputError(
+        `nonce too low: next nonce ${nextNonce}, tx nonce ${transaction.nonce}`
+      );
+    }
+
+    const balance = await this._node.getPendingAccountBalance(sender);
+    // tslint:disable-next-line:strict-comparisons
+    if (balance < cost) {
+      throw new InvalidInputError(
+        `insufficient funds for gas * price + value: balance ${balance}, tx cost ${cost}, overshot ${
+          cost - balance
+        }`
+      );
+    }
   }
 
   /**
@@ -1237,6 +1325,9 @@ function getRefusalMessage(error: any): string | undefined {
 function callDataOf(request: QrlExecutionRequest): Uint8Array {
   return request.input ?? request.data ?? new Uint8Array(0);
 }
+
+// A Quanta in planck, the unit amounts are counted in.
+const QUANTA = 1e18;
 
 // The gas of a transaction that does nothing but move value.
 const LEAST_TRANSACTION_GAS: bigint = (global as any).BigInt(21000);
