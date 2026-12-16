@@ -1617,9 +1617,9 @@ describe("Korythos QRVM provider", function () {
       accounts: [{ address: SENDER, balance: RICH_BALANCE }],
     });
 
-    // Neither gas nor a fee is given: Korythos estimates the one and asks the
-    // network for the other, as it does on a go-qrl network.
-    const gasPrice = await provider.send("qrl_gasPrice");
+    // Neither gas nor a fee is given: Korythos estimates the one and gives
+    // the other as a go-qrl node does, from the tip the network suggests and
+    // the base fee of its latest block.
     const txHash = await provider.send("qrl_sendTransaction", [
       {
         to: RECEIVER,
@@ -1631,9 +1631,48 @@ describe("Korythos QRVM provider", function () {
     assert.equal(await provider.send("qrl_blockNumber"), "0x1");
     const sent = await provider.send("qrl_getTransactionByHash", [txHash]);
     assert.equal(sent.gas, "0x5208");
-    assert.equal(sent.maxFeePerGas, gasPrice);
+    assert.equal(sent.maxPriorityFeePerGas, "0x1");
+    // 1 planck over twice the 100 Shor of the genesis block.
+    assert.equal(sent.maxFeePerGas, "0x2e90edd001");
     const receipt = await provider.send("qrl_getTransactionReceipt", [txHash]);
     assert.equal(receipt.status, "0x1");
+    // It pays the base fee of its block and the tip, not all it offered.
+    assert.equal(receipt.effectiveGasPrice, "0x145f680b01");
     assert.equal(await provider.send("qrl_getBalance", [RECEIVER]), "0x1");
+  });
+
+  it("keeps up with a base fee that rises with every block", async () => {
+    // A block holds one transfer, so every block is full and raises the base
+    // fee by an eighth.
+    const provider = createProvider("korythosqrvm", {
+      chainId: 1,
+      from: SENDER,
+      qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+      blockGasLimit: 21000,
+      accounts: [{ address: SENDER, balance: RICH_BALANCE }],
+    });
+    const big = (value: string): bigint => (global as any).BigInt(value);
+
+    let previousBaseFee = big("0");
+    for (let i = 0; i < 12; i++) {
+      const txHash = await provider.send("qrl_sendTransaction", [
+        { to: RECEIVER, value: "0x1" },
+      ]);
+      const receipt = await provider.send("qrl_getTransactionReceipt", [
+        txHash,
+      ]);
+      const block = await provider.send("qrl_getBlockByHash", [
+        receipt.blockHash,
+        false,
+      ]);
+
+      assert.equal(receipt.status, "0x1");
+      const baseFee = big(block.baseFeePerGas);
+      // tslint:disable-next-line:strict-comparisons
+      assert.isTrue(i < 2 || baseFee > previousBaseFee);
+      // tslint:disable-next-line:strict-comparisons
+      assert.isTrue(big(receipt.effectiveGasPrice) === baseFee + big("1"));
+      previousBaseFee = baseFee;
+    }
   });
 });

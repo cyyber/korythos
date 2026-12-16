@@ -112,20 +112,26 @@ describe("createAutomaticGasProvider", () => {
 });
 
 describe("createAutomaticGasPriceProvider", () => {
-  const FIXED_GAS_PRICE = 1232;
+  const SUGGESTED_TIP = 7;
+  const BASE_FEE = 1232;
+  let baseFee: number;
   let provider: IQrlProvider;
   let mockedProvider: MockedProvider;
 
   beforeEach(() => {
+    baseFee = BASE_FEE;
     mockedProvider = new MockedProvider();
     mockedProvider.setReturnValue(
-      "qrl_gasPrice",
-      numberToRpcQuantity(FIXED_GAS_PRICE)
+      "qrl_maxPriorityFeePerGas",
+      numberToRpcQuantity(SUGGESTED_TIP)
     );
+    mockedProvider.setReturnValue("qrl_getBlockByNumber", () => ({
+      baseFeePerGas: numberToRpcQuantity(baseFee),
+    }));
     provider = createAutomaticGasPriceProvider(mockedProvider);
   });
 
-  it("Should obtain the gas price automatically if not present", async () => {
+  it("Should give a transaction the fee go-qrl gives it if not present", async () => {
     await provider.send("qrl_sendTransaction", [
       {
         from: QRL_TEST_ADDRESS,
@@ -135,23 +141,82 @@ describe("createAutomaticGasPriceProvider", () => {
     ]);
 
     const [tx] = mockedProvider.getLatestParams("qrl_sendTransaction");
-    assert.equal(tx.gasPrice, FIXED_GAS_PRICE);
-    assert.equal(tx.maxFeePerGas, FIXED_GAS_PRICE);
-    assert.equal(tx.maxPriorityFeePerGas, FIXED_GAS_PRICE);
+    assert.equal(tx.maxPriorityFeePerGas, numberToRpcQuantity(SUGGESTED_TIP));
+    assert.equal(
+      tx.maxFeePerGas,
+      numberToRpcQuantity(SUGGESTED_TIP + 2 * BASE_FEE)
+    );
+    assert.isUndefined(tx.gasPrice);
+    assert.deepEqual(mockedProvider.getLatestParams("qrl_getBlockByNumber"), [
+      "latest",
+      false,
+    ]);
   });
 
-  it("Shouldn't replace the provided gasPrice", async () => {
+  it("Should ask the node again for every transaction", async () => {
+    const request = { from: QRL_TEST_ADDRESS, to: QRL_TEST_ADDRESS, value: 1 };
+    await provider.send("qrl_sendTransaction", [request]);
+
+    baseFee = 2 * BASE_FEE;
+    await provider.send("qrl_sendTransaction", [request]);
+
+    const [tx] = mockedProvider.getLatestParams("qrl_sendTransaction");
+    assert.equal(
+      tx.maxFeePerGas,
+      numberToRpcQuantity(SUGGESTED_TIP + 4 * BASE_FEE)
+    );
+  });
+
+  it("Should put the most a transaction pays over the tip it names", async () => {
     await provider.send("qrl_sendTransaction", [
       {
         from: QRL_TEST_ADDRESS,
         to: QRL_TEST_ADDRESS,
         value: 1,
-        gasPrice: 456,
+        maxPriorityFeePerGas: 100,
       },
     ]);
 
     const [tx] = mockedProvider.getLatestParams("qrl_sendTransaction");
-    assert.equal(tx.gasPrice, 456);
+    assert.equal(tx.maxPriorityFeePerGas, 100);
+    assert.equal(tx.maxFeePerGas, numberToRpcQuantity(100 + 2 * BASE_FEE));
+    assert.equal(
+      mockedProvider.getNumberOfCalls("qrl_maxPriorityFeePerGas"),
+      0
+    );
+  });
+
+  it("Should offer the price the node quotes where blocks have no base fee", async () => {
+    mockedProvider.setReturnValue("qrl_getBlockByNumber", {});
+    mockedProvider.setReturnValue("qrl_gasPrice", numberToRpcQuantity(999));
+
+    await provider.send("qrl_sendTransaction", [
+      {
+        from: QRL_TEST_ADDRESS,
+        to: QRL_TEST_ADDRESS,
+        value: 1,
+      },
+    ]);
+
+    const [tx] = mockedProvider.getLatestParams("qrl_sendTransaction");
+    assert.equal(tx.maxFeePerGas, numberToRpcQuantity(999));
+    assert.equal(tx.maxPriorityFeePerGas, numberToRpcQuantity(SUGGESTED_TIP));
+  });
+
+  it("Should only suggest the tip when the most to pay is named", async () => {
+    await provider.send("qrl_sendTransaction", [
+      {
+        from: QRL_TEST_ADDRESS,
+        to: QRL_TEST_ADDRESS,
+        value: 1,
+        maxFeePerGas: 456,
+      },
+    ]);
+
+    const [tx] = mockedProvider.getLatestParams("qrl_sendTransaction");
+    assert.equal(tx.maxFeePerGas, 456);
+    assert.equal(tx.maxPriorityFeePerGas, numberToRpcQuantity(SUGGESTED_TIP));
+    assert.equal(mockedProvider.getNumberOfCalls("qrl_getBlockByNumber"), 0);
   });
 
   it("Shouldn't replace provided EIP-1559 fee fields", async () => {
@@ -168,6 +233,7 @@ describe("createAutomaticGasPriceProvider", () => {
     const [tx] = mockedProvider.getLatestParams("qrl_sendTransaction");
     assert.equal(tx.maxFeePerGas, 456);
     assert.equal(tx.maxPriorityFeePerGas, 789);
+    assert.equal(mockedProvider.getTotalNumberOfCalls(), 1);
   });
 
   it("Should forward the other calls", async () => {

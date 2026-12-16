@@ -89,8 +89,8 @@ go-qrl network.
 `automine` defaults to `true`.
 
 `gas` and `gasPrice` can be fixed numbers or `"auto"`. With `"auto"` Korythos
-estimates the gas and asks the network for the fee, as it does on a go-qrl
-network.
+estimates the gas and gives a transaction the fee a go-qrl node gives it, as
+it does on a go-qrl network; see [Fees](#fees).
 
 ## Fees
 

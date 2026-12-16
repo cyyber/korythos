@@ -37,7 +37,12 @@ describe("Base providers wrapping", () => {
     mockedProvider.setReturnValue("qrl_chainId", numberToRpcQuantity(1337));
     mockedProvider.setReturnValue("qrl_getBlockByNumber", {
       gasLimit: numberToRpcQuantity(8000000),
+      baseFeePerGas: numberToRpcQuantity(100),
     });
+    mockedProvider.setReturnValue(
+      "qrl_maxPriorityFeePerGas",
+      numberToRpcQuantity(1)
+    );
     mockedProvider.setReturnValue("qrl_accounts", [
       qrlAddressFromSeed(QRL_SEEDS[0]),
     ]);
@@ -205,7 +210,18 @@ describe("Base providers wrapping", () => {
   describe("Gas price wrapping", () => {
     beforeEach(() => {
       mockedProvider.setReturnValue("qrl_gasPrice", numberToRpcQuantity(123));
+      mockedProvider.setReturnValue(
+        "qrl_estimateGas",
+        numberToRpcQuantity(21000)
+      );
     });
+
+    // The mocked network suggests a tip of 1 over a base fee of 100.
+    function assertFeeOfTheNetwork() {
+      const [tx] = mockedProvider.getLatestParams("qrl_sendTransaction");
+      assert.equal(tx.maxPriorityFeePerGas, numberToRpcQuantity(1));
+      assert.equal(tx.maxFeePerGas, numberToRpcQuantity(201));
+    }
 
     it("Should wrap with an auto gas price provider if 'auto' is used", async () => {
       const provider = wrapQrlProvider(mockedProvider, {
@@ -215,6 +231,9 @@ describe("Base providers wrapping", () => {
 
       const gasPrice = await provider.send("qrl_gasPrice");
       assert.equal(gasPrice, numberToRpcQuantity(123));
+
+      await provider.send("qrl_sendTransaction", [{}]);
+      assertFeeOfTheNetwork();
     });
 
     it("Should wrap with an auto gas price provider if undefined is used", async () => {
@@ -224,6 +243,9 @@ describe("Base providers wrapping", () => {
 
       const gasPrice = await provider.send("qrl_gasPrice");
       assert.equal(gasPrice, numberToRpcQuantity(123));
+
+      await provider.send("qrl_sendTransaction", [{}]);
+      assertFeeOfTheNetwork();
     });
 
     it("Should wrap with a fixed gas price provider if a number is used", async () => {

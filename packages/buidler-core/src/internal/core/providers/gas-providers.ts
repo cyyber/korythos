@@ -1,6 +1,10 @@
 import { IQrlProvider } from "../../../types";
 
-import { numberToRpcQuantity, rpcQuantityToNumber } from "./provider-utils";
+import {
+  numberToRpcQuantity,
+  rpcQuantityFrom,
+  rpcQuantityToNumber,
+} from "./provider-utils";
 import { wrapSend } from "./wrapper";
 
 export const DEFAULT_GAS_MULTIPLIER = 1;
@@ -69,28 +73,39 @@ export function createAutomaticGasProvider(
   });
 }
 
+/**
+ * Gives a transaction that leaves a fee out the fee a go-qrl node gives it:
+ * the tip the node suggests, and that tip over twice the base fee of the
+ * latest block as the most it pays. The node is asked for every transaction,
+ * because the base fee moves with every block.
+ */
 export function createAutomaticGasPriceProvider(provider: IQrlProvider) {
-  let maxFeePerGas: string | undefined;
+  const toBigInt = (value: string | number): bigint =>
+    (global as any).BigInt(value);
 
   return wrapSend(provider, async (method, params) => {
     if (method === "qrl_sendTransaction") {
       const tx = params[0];
-      if (
-        tx !== undefined &&
-        (tx.maxFeePerGas === undefined || tx.maxPriorityFeePerGas === undefined)
-      ) {
-        if (maxFeePerGas === undefined) {
-          maxFeePerGas = await provider.send("qrl_gasPrice");
-        }
-
-        if (tx.maxFeePerGas === undefined) {
-          tx.maxFeePerGas = maxFeePerGas;
-        }
-        if (tx.maxPriorityFeePerGas === undefined) {
-          tx.maxPriorityFeePerGas = maxFeePerGas;
-        }
-        if (tx.gasPrice === undefined) {
-          tx.gasPrice = maxFeePerGas;
+      if (tx !== undefined && tx.maxPriorityFeePerGas === undefined) {
+        tx.maxPriorityFeePerGas = await provider.send(
+          "qrl_maxPriorityFeePerGas"
+        );
+      }
+      if (tx !== undefined && tx.maxFeePerGas === undefined) {
+        const latestBlock = await provider.send("qrl_getBlockByNumber", [
+          "latest",
+          false,
+        ]);
+        const baseFeePerGas: string | undefined = latestBlock?.baseFeePerGas;
+        if (baseFeePerGas === undefined) {
+          // Not a go-qrl chain: its blocks have no base fee, so the price the
+          // node quotes is all there is to go by.
+          tx.maxFeePerGas = await provider.send("qrl_gasPrice");
+        } else {
+          const maxFeePerGas =
+            toBigInt(tx.maxPriorityFeePerGas) +
+            toBigInt(2) * toBigInt(baseFeePerGas);
+          tx.maxFeePerGas = rpcQuantityFrom(maxFeePerGas);
         }
       }
     }

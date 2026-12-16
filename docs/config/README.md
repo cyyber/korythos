@@ -222,8 +222,14 @@ account.
 `gas` can be `"auto"` or a number. With `"auto"`, Korythos calls
 `qrl_estimateGas`.
 
-`gasPrice` can be `"auto"` or a number. With `"auto"`, Korythos calls
-`qrl_gasPrice` when needed.
+`gasPrice` can be `"auto"` or a number. With `"auto"`, a transaction that
+leaves a fee out gets the fee a go-qrl node gives it: the tip the network
+suggests (`qrl_maxPriorityFeePerGas`) as `maxPriorityFeePerGas`, and that tip
+over twice the base fee of the latest block as `maxFeePerGas`. It then pays
+the base fee of its block and the tip, and the room above that lets it be
+mined while the base fee rises. Korythos asks the network for every
+transaction, because the base fee moves with every block. With a number,
+every such transaction offers and pays that many planck for a unit of gas.
 
 `gasMultiplier` multiplies automatic gas estimates and is useful when estimation
 is tight.
