@@ -246,6 +246,11 @@ VM provider. Korythos handles these methods directly:
 - `qrl_gasPrice`, `qrl_maxPriorityFeePerGas`
 - `qrl_sendRawTransaction`
 - `qrl_sign` (for accounts configured with a seed)
+- `qrl_signTransaction` (for accounts configured with a seed): the
+  transaction of a request, signed and not sent, as `tx` and as its bytes
+  `raw`, which `qrl_sendRawTransaction` takes. As a go-qrl node does, it wants
+  `gas`, `maxFeePerGas`, `maxPriorityFeePerGas` and `nonce` named, and checks
+  nothing of them but that the fee is not above the cap of the node
 - `qrl_pendingTransactions`
 - `qrl_newFilter`, `qrl_newBlockFilter`,
   `qrl_newPendingTransactionFilter`
@@ -275,9 +280,9 @@ probes the connection on startup works against `korythosqrvm` too:
   and `qrl_getRawTransactionByBlockHashAndIndex`: the bytes of a transaction,
   as `qrl_sendRawTransaction` takes them, and `0x` where there is no such
   transaction. A transaction that came by `qrl_sendRawTransaction` is
-  answered as it came. One a local account sent with `qrl_sendTransaction`
-  was never signed, so its bytes hold zeros for its signature and its public
-  key, and cannot be sent again
+  answered as it came. One that `qrl_sendTransaction` sent for an account
+  without a seed was never signed, so its bytes hold zeros for its signature
+  and its public key, and cannot be sent again
 - `qrl_createAccessList`: the accounts and the storage slots a transaction
   touches, but for its sender, its receiver and the precompiles, with the gas
   it uses when it is given that list. A transaction that fails is answered
@@ -428,13 +433,13 @@ are pending.
   range that ends before it starts with `invalid block range params`.
 - `qrl_coinbase` and `qrl_mining` are answered by `korythosqrvm` only. A
   go-qrl node has neither; the coinbase of a block is its `miner` field.
-- A go-qrl node has methods that `korythosqrvm` does not:
-  `qrl_signTransaction`, and the `debug_*` methods other than
-  `debug_traceCall` and `debug_traceTransaction`.
-- A go-qrl node signs the transaction it sends for one of its accounts.
-  `korythosqrvm` does not sign what `qrl_sendTransaction` sends: the
-  transaction has a `descriptor` of `0x000000` and zeros for its `signature`
-  and its `publicKey`, where that of a go-qrl node has those of its sender.
+- A go-qrl node has methods that `korythosqrvm` does not: the `debug_*`
+  methods other than `debug_traceCall` and `debug_traceTransaction`.
+- A go-qrl node signs the transaction it sends for one of its accounts, and
+  so does `korythosqrvm` for an account that is configured with its `seed`.
+  An account without a seed still sends, which a go-qrl node has no way to
+  do: its transaction has a `descriptor` of `0x000000` and zeros for its
+  `signature` and its `publicKey`.
 - A transaction with a nonce above the next one is refused (`nonce too
   high`), as is one that offers less than the base fee. A go-qrl node takes
   both and keeps them waiting, which a chain that mines every transaction
@@ -468,8 +473,11 @@ accounts. Accounts are configured in `korythos.config.js`.
 
 HTTP networks can use locally signed QRL extended seeds or `accounts: "remote"`.
 `korythosqrvm` uses configured local account objects instead. A local account can
-optionally include a seed to enable `qrl_sign`; the seed must derive the
-configured address.
+optionally include a seed. With it, what the account sends with
+`qrl_sendTransaction` is signed, and `qrl_sign` and `qrl_signTransaction` are
+answered for it; the seed must derive the configured address. Two signatures
+of one transaction differ, as those of go-qrl do, so the hash of a
+transaction a seeded account sends is not the same from run to run.
 
 `korythosqrvm` rejects `eth_*` RPC methods. Use `qrl_*` methods only.
 

@@ -412,6 +412,12 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
         txQrl.DynamicFeeTransaction.fromSerialized(data),
       contractAddressOf: (sender: any, nonce: bigint) =>
         utilQrl.createContractAddress(sender, nonce),
+      signTransaction: (transaction: any, sender: any) =>
+        this._signTransactionWithLocalSeed(
+          transaction,
+          sender,
+          rawTransactionSigner
+        ),
     };
     this._qrlModule = new QrlModule(
       qrlModuleConfig,
@@ -478,6 +484,51 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
     if (lines.length > 0) {
       error.message = `${error.message}\n${lines.join("\n")}`;
     }
+  }
+
+  /**
+   * A transaction, signed with the seed of the account that sends it: as a
+   * go-qrl node signs what it sends for an account it holds the keys of.
+   *
+   * An account that was given no seed has nothing to sign with, and is
+   * answered with undefined.
+   */
+  private _signTransactionWithLocalSeed(
+    transaction: any,
+    sender: any,
+    signer: { sender: (transaction: any) => any }
+  ): any | undefined {
+    const address: string = sender.toString();
+    const account = this._accountConfigs.find(
+      (candidate) => candidate.address.toLowerCase() === address.toLowerCase()
+    );
+    if (account === undefined || account.seed === undefined) {
+      return undefined;
+    }
+
+    const seed = new Uint8Array(
+      Buffer.from(account.seed.replace(/^0[xX]/, ""), "hex")
+    );
+    let signed: any;
+    try {
+      signed = transaction.sign(seed);
+    } catch {
+      throw new KorythosError(ERRORS.NETWORK.NOT_LOCAL_ACCOUNT, {
+        account: `${address} (the configured seed is invalid)`,
+      });
+    } finally {
+      seed.fill(0);
+    }
+
+    const signedBy: string = signer.sender(signed).toString();
+    if (signedBy.toLowerCase() !== address.toLowerCase()) {
+      // The configured seed derives a DIFFERENT address: a config mistake
+      // that must fail loudly instead of sending as someone else.
+      throw new KorythosError(ERRORS.NETWORK.NOT_LOCAL_ACCOUNT, {
+        account: `${address} (the configured seed derives ${signedBy})`,
+      });
+    }
+    return signed;
   }
 
   private async _signWithLocalSeed(params: any[]): Promise<string> {

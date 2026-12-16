@@ -3140,6 +3140,237 @@ describe("Korythos QRVM provider", function () {
     }
   });
 
+  it("signs transactions as a go-qrl node does", async function () {
+    this.timeout(120000);
+    const seed = `0x010000${"05".repeat(48)}`;
+    const { seedToAccount } = require("@theqrl/web3-qrl-accounts");
+    const from: string = seedToAccount(seed).address;
+    const NOBODY = `Q${"09".repeat(64)}`;
+    const provider = new KorythosQrvmProvider({
+      chainId: 1337,
+      qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+      accounts: [
+        { address: from, balance: RICH_BALANCE, seed },
+        // An account the network has no seed of.
+        { address: SENDER, balance: RICH_BALANCE },
+      ],
+    });
+    const ask = (method: string, ...params: any[]) =>
+      provider.send(method, params);
+    const refusal = async (method: string, ...params: any[]) => {
+      try {
+        await provider.send(method, params);
+      } catch (error) {
+        return error as any;
+      }
+      assert.fail(`${method} was answered`);
+    };
+    const size = (data: string) => (data.length - 2) / 2;
+    const hash = (data: string) =>
+      `0x${keccak_512(Buffer.from(data.slice(2), "hex"))}`;
+
+    const full = {
+      from,
+      to: RECEIVER,
+      value: "0x7",
+      gas: "0x5208",
+      maxFeePerGas: "0x2e90edd001",
+      maxPriorityFeePerGas: "0x1",
+      nonce: "0x0",
+    };
+    const signed = await ask("qrl_signTransaction", full);
+    assert.deepEqual(Object.keys(signed), ["raw", "tx"]);
+    // The fields of the transaction, in the order go-qrl writes them.
+    assert.deepEqual(Object.keys(signed.tx), [
+      "type",
+      "chainId",
+      "nonce",
+      "to",
+      "gas",
+      "maxPriorityFeePerGas",
+      "maxFeePerGas",
+      "value",
+      "input",
+      "accessList",
+      "descriptor",
+      "extraParams",
+      "signature",
+      "publicKey",
+      "hash",
+    ]);
+    assert.equal(size(signed.raw), 7317);
+    assert.equal(signed.tx.descriptor, "0x010000");
+    assert.equal(size(signed.tx.signature), 4627);
+    assert.equal(size(signed.tx.publicKey), 2592);
+    assert.notMatch(signed.tx.signature, /^0x0+$/);
+    assert.equal(signed.tx.nonce, "0x0");
+    assert.equal(signed.tx.hash, hash(signed.raw));
+    // As go-qrl signs, two signatures of one transaction differ.
+    assert.notEqual((await ask("qrl_signTransaction", full)).raw, signed.raw);
+
+    // What go-qrl wants named, and what it refuses, in its words.
+    for (const [request, message] of [
+      [{ ...full, gas: undefined }, "gas not specified"],
+      [
+        { ...full, maxFeePerGas: undefined, maxPriorityFeePerGas: undefined },
+        "missing maxFeePerGas/maxPriorityFeePerGas",
+      ],
+      [
+        { ...full, maxPriorityFeePerGas: undefined },
+        "missing maxFeePerGas/maxPriorityFeePerGas",
+      ],
+      [{ ...full, nonce: undefined }, "nonce not specified"],
+      [{ ...full, from: NOBODY }, "unknown account"],
+      [{ ...full, from: undefined }, "unknown account"],
+      [
+        { ...full, data: "0x01", input: "0x02" },
+        `both "data" and "input" are set and not equal. Please use "input" to pass transaction call data`,
+      ],
+      [
+        { ...full, to: undefined },
+        "contract creation without any data provided",
+      ],
+      [
+        { ...full, chainId: "0x1" },
+        "chainId does not match node's (have=1, want=1337)",
+      ],
+      [
+        { ...full, gas: "0x989680", maxFeePerGas: "0x174876e8000" },
+        "tx fee (16.00 quanta) exceeds the configured cap (1.00 quanta)",
+      ],
+      [
+        { ...full, maxFeePerGas: "0x1", maxPriorityFeePerGas: "0x2" },
+        "maxFeePerGas (0x1) < maxPriorityFeePerGas (0x2)",
+      ],
+      // An account of the network that it was given no seed of.
+      [
+        { ...full, from: SENDER },
+        `account ${SENDER} was given no seed to sign with`,
+      ],
+    ] as Array<[any, string]>) {
+      const error = await refusal("qrl_signTransaction", request);
+      assert.equal(error.message, message);
+      assert.equal(error.code, -32000);
+    }
+    assert.equal((await refusal("qrl_signTransaction")).code, -32602);
+
+    // Nothing is checked of what is only signed: not the nonce, not the gas,
+    // not what the sender has.
+    assert.equal(
+      (await ask("qrl_signTransaction", { ...full, nonce: "0x99" })).tx.nonce,
+      "0x99"
+    );
+    assert.equal(
+      (await ask("qrl_signTransaction", { ...full, gas: "0x0" })).tx.gas,
+      "0x0"
+    );
+    const MUCH = "0xffffffffffffffffffffffffffffffffffff";
+    assert.equal(
+      (await ask("qrl_signTransaction", { ...full, value: MUCH })).tx.value,
+      MUCH
+    );
+    const creation = await ask("qrl_signTransaction", {
+      ...full,
+      to: undefined,
+      data: "0x6001600155",
+      gas: "0x30d40",
+    });
+    assert.isNull(creation.tx.to);
+    assert.equal(creation.tx.input, "0x6001600155");
+
+    // What was signed is sent as any signed transaction is.
+    assert.equal(
+      await ask("qrl_sendRawTransaction", signed.raw),
+      signed.tx.hash
+    );
+    const receipt = await ask("qrl_getTransactionReceipt", signed.tx.hash);
+    assert.equal(receipt.status, "0x1");
+    assert.equal(receipt.from, from);
+    const mined = await ask("qrl_getTransactionByHash", signed.tx.hash);
+    assert.equal(mined.from, from);
+    assert.equal(mined.signature, signed.tx.signature);
+    assert.equal(mined.publicKey, signed.tx.publicKey);
+    assert.equal(await ask("qrl_getBalance", RECEIVER, "latest"), "0x7");
+
+    // What the network sends for an account it has the seed of is signed
+    // with it, as go-qrl signs what it sends for an account of its own.
+    const sentHash = await ask("qrl_sendTransaction", {
+      from,
+      to: RECEIVER,
+      value: "0x1",
+      gas: "0x5208",
+    });
+    const sent = await ask("qrl_getTransactionByHash", sentHash);
+    assert.equal(sent.from, from);
+    assert.equal(sent.descriptor, "0x010000");
+    assert.equal(size(sent.signature), 4627);
+    assert.notMatch(sent.signature, /^0x0+$/);
+    assert.equal(sent.publicKey, signed.tx.publicKey);
+    assert.equal((await ask("qrl_getTransactionReceipt", sentHash)).from, from);
+    // Its bytes are those of a signed transaction: sent again, they are
+    // refused for their nonce and for nothing else.
+    const sentBytes = await ask("qrl_getRawTransactionByHash", sentHash);
+    assert.equal(hash(sentBytes), sentHash);
+    assert.equal(
+      (await refusal("qrl_sendRawTransaction", sentBytes)).message,
+      "nonce too low: next nonce 2, tx nonce 1"
+    );
+
+    // An account without a seed sends what it sends as it is.
+    const plain = await ask(
+      "qrl_getTransactionByHash",
+      await ask("qrl_sendTransaction", {
+        from: SENDER,
+        to: RECEIVER,
+        value: "0x1",
+        gas: "0x5208",
+      })
+    );
+    assert.equal(plain.from, SENDER);
+    assert.equal(plain.descriptor, "0x000000");
+    assert.match(plain.signature, /^0x0+$/);
+    assert.equal(await ask("qrl_getBalance", RECEIVER, "latest"), "0x9");
+  });
+
+  it("refuses to send for an account whose seed is of another", async function () {
+    this.timeout(60000);
+    const provider = new KorythosQrvmProvider({
+      chainId: 1337,
+      qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+      accounts: [
+        {
+          address: SENDER,
+          balance: RICH_BALANCE,
+          seed: `0x010000${"06".repeat(48)}`,
+        },
+      ],
+    });
+    const request = { from: SENDER, to: RECEIVER, value: "0x1", gas: "0x5208" };
+
+    await expectKorythosErrorAsync(
+      () => provider.send("qrl_sendTransaction", [request]),
+      ERRORS.NETWORK.NOT_LOCAL_ACCOUNT
+    );
+    await expectKorythosErrorAsync(
+      () =>
+        provider.send("qrl_signTransaction", [
+          {
+            ...request,
+            maxFeePerGas: "0x2e90edd001",
+            maxPriorityFeePerGas: "0x1",
+            nonce: "0x0",
+          },
+        ]),
+      ERRORS.NETWORK.NOT_LOCAL_ACCOUNT
+    );
+    // Nothing was sent.
+    assert.equal(await provider.send("qrl_blockNumber"), "0x0");
+    assert.equal(
+      await provider.send("qrl_getBalance", [RECEIVER, "latest"]),
+      "0x0"
+    );
+  });
+
   it("signs messages with qrl_sign for seeded local accounts", async function () {
     this.timeout(60000);
     const seed = `0x010000${"03".repeat(48)}`;

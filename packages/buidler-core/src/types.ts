@@ -27,9 +27,11 @@ export interface OtherAccountsConfig {
 
 export interface KorythosQrvmAccountConfig {
   /**
-   * Optional extended seed enabling `qrl_sign` for this account. Local
-   * transactions never need it — the local network accepts unsigned
-   * transactions — and it is NEVER printed by `korythos node`.
+   * Optional extended seed of this account. With it the local network signs
+   * what the account sends, as a go-qrl node signs for an account it holds
+   * the keys of, and answers `qrl_sign` and `qrl_signTransaction`. Without
+   * it the account still sends: the local network takes its transactions
+   * unsigned. It is NEVER printed by `korythos node`.
    */
   seed?: string;
   address: string;

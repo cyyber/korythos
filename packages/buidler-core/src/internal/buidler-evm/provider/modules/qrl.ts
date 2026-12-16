@@ -84,6 +84,11 @@ export interface QrlModuleConfig {
   transactionFromSerialized: (data: Uint8Array) => any;
   /** The address of the contract an account creates with a nonce. */
   contractAddressOf?: (sender: any, nonce: bigint) => any;
+  /**
+   * The transaction, signed with the keys of the account that sends it, or
+   * undefined if the network was not given them.
+   */
+  signTransaction?: (transaction: any, sender: any) => any | undefined;
 }
 
 interface QrlExecutionRequest {
@@ -283,6 +288,11 @@ export class QrlModule {
       case "qrl_sendTransaction":
         return this._sendTransactionAction(
           ...this._sendTransactionParams(params)
+        );
+
+      case "qrl_signTransaction":
+        return this._signTransactionAction(
+          ...this._signTransactionParams(params)
         );
 
       case "qrl_subscribe":
@@ -1256,11 +1266,63 @@ export class QrlModule {
       throw new InvalidInputError("unknown account");
     }
 
-    const { transaction, sender } = await this._fillTransaction(request);
+    const { transaction: filled, sender } = await this._fillTransaction(
+      request
+    );
+    // As a go-qrl node does, the transaction is signed with the keys of the
+    // account that sends it. An account that was given no seed has none, and
+    // what it sends is taken as it is.
+    const transaction =
+      this._config.signTransaction?.(filled, sender) ?? filled;
     await this._refuseWhatGoQrlRefuses(transaction, sender, true);
     return this._submitTransaction(
       this._node.runTransaction(transaction, sender)
     );
+  }
+
+  // qrl_signTransaction
+
+  private _signTransactionParams(params: any[]): [RpcCallRequest] {
+    return validateParams(params, rpcCallRequest);
+  }
+
+  /**
+   * The transaction of a request, signed with the keys of its sender and
+   * not sent: as `tx` and as its bytes `raw`, which qrl_sendRawTransaction
+   * takes. As go-qrl does, it wants the gas, the fees and the nonce named:
+   * nothing is found out for a transaction that is signed to be sent later.
+   */
+  private async _signTransactionAction(
+    request: RpcCallRequest
+  ): Promise<RpcFilledTransactionOutput> {
+    if (request.gas === undefined) {
+      throw new InvalidInputError("gas not specified");
+    }
+    if (
+      request.maxFeePerGas === undefined ||
+      request.maxPriorityFeePerGas === undefined
+    ) {
+      throw new InvalidInputError("missing maxFeePerGas/maxPriorityFeePerGas");
+    }
+    if (request.nonce === undefined) {
+      throw new InvalidInputError("nonce not specified");
+    }
+
+    const { transaction, sender } = await this._fillTransaction(request);
+    this._refuseFeeAboveCap(transaction);
+    if (request.from === undefined || !this._node.hasLocalAccount(sender)) {
+      throw new InvalidInputError("unknown account");
+    }
+    const signed = this._config.signTransaction?.(transaction, sender);
+    if (signed === undefined) {
+      throw new InvalidInputError(
+        `account ${sender.toString()} was given no seed to sign with`
+      );
+    }
+    return {
+      raw: bufferToRpcData(signed.serialize()),
+      tx: getRpcTransactionJson(signed),
+    };
   }
 
   // qrl_subscribe
@@ -1449,17 +1511,7 @@ export class QrlModule {
     const value: bigint = transaction.value;
     const cost: bigint = gas * feeCap + value;
 
-    const cap = this._config.txFeeCap;
-    if (cap !== undefined && cap !== 0) {
-      const fee = Number(gas * feeCap) / QUANTA;
-      if (fee > cap) {
-        throw new InvalidInputError(
-          `tx fee (${fee.toFixed(
-            2
-          )} quanta) exceeds the configured cap (${cap.toFixed(2)} quanta)`
-        );
-      }
-    }
+    this._refuseFeeAboveCap(transaction);
 
     // tslint:disable-next-line:strict-comparisons
     if (gas > (await this._node.getBlockGasLimit())) {
@@ -1496,6 +1548,25 @@ export class QrlModule {
         `insufficient funds for gas * price + value: balance ${balance}, tx cost ${cost}, overshot ${
           cost - balance
         }`
+      );
+    }
+  }
+
+  // As go-qrl does, refuses a transaction that could pay more in fees than
+  // the node lets one pay.
+  private _refuseFeeAboveCap(transaction: any): void {
+    const cap = this._config.txFeeCap;
+    if (cap === undefined || cap === 0) {
+      return;
+    }
+    const gas: bigint = transaction.gasLimit;
+    const feeCap: bigint = transaction.gasFeeCap;
+    const fee = Number(gas * feeCap) / QUANTA;
+    if (fee > cap) {
+      throw new InvalidInputError(
+        `tx fee (${fee.toFixed(
+          2
+        )} quanta) exceeds the configured cap (${cap.toFixed(2)} quanta)`
       );
     }
   }

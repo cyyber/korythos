@@ -387,15 +387,25 @@ export interface RpcFilledTransactionOutput {
 export function getRpcTransactionJson(
   tx: QrlTransactionLike
 ): RpcTransactionJsonOutput {
-  const {
-    from,
-    gasPrice,
-    blockHash,
-    blockNumber,
-    transactionIndex,
-    ...json
-  } = getRpcTransaction(tx);
-  return json;
+  const full = getRpcTransaction(tx);
+  // In the order go-qrl writes them.
+  return {
+    type: full.type,
+    chainId: full.chainId,
+    nonce: full.nonce,
+    to: full.to,
+    gas: full.gas,
+    maxPriorityFeePerGas: full.maxPriorityFeePerGas,
+    maxFeePerGas: full.maxFeePerGas,
+    value: full.value,
+    input: full.input,
+    accessList: full.accessList,
+    descriptor: full.descriptor,
+    extraParams: full.extraParams,
+    signature: full.signature,
+    publicKey: full.publicKey,
+    hash: full.hash,
+  };
 }
 
 // Like go-qrl: what a transaction in a block paid for each unit of gas, and
