@@ -28,6 +28,7 @@ import {
   RpcLogOutput,
 } from "./output";
 import { AccountProof, getAccountProof, readState, StateView } from "./proof";
+import { createStructLogCollector, StructLogConfig } from "./struct-logs";
 
 export interface QrlNodeRuntime {
   blockQrl: {
@@ -52,12 +53,6 @@ export interface QrlNodeRuntime {
     ) => {
       listener: any;
       readonly lastError?: Error;
-    };
-    createRawStructLogCollector?: (
-      config: QrlTraceConfig
-    ) => {
-      listener: any;
-      finish: (rootExecutionGas?: any) => any[];
     };
     opcodeName?: (opcode: number) => string;
   };
@@ -98,6 +93,8 @@ export interface RunCallOptions {
   /** An older block, to run the call in it, on the state it left. */
   block?: Block;
   traceListener?: any;
+  /** The listener of a run that needs the state the run is made on. */
+  traceListenerOf?: (stateManager: any) => any;
   emitConsoleLogs?: boolean;
 }
 
@@ -148,11 +145,7 @@ export interface EstimateGasResult {
   error?: Error;
 }
 
-export interface QrlTraceConfig {
-  disableStack?: boolean;
-  enableMemory?: boolean;
-  limit?: number;
-}
+export type QrlTraceConfig = StructLogConfig;
 
 export interface QrlTransactionReplayResult {
   gasUsed: bigint;
@@ -395,7 +388,7 @@ export class KorythosNode extends EventEmitter {
 
   public async replayTransaction(
     hash: Uint8Array,
-    traceListener: any
+    traceListener: any | ((transaction: any, stateManager: any) => any)
   ): Promise<QrlTransactionReplayResult> {
     const receipt = await this.getTransactionReceipt(hash);
     if (receipt?.blockHash === undefined) {
@@ -411,8 +404,12 @@ export class KorythosNode extends EventEmitter {
     await this._replayBlock(block, false, {
       // Nothing after the transaction is run.
       until: () => outcome !== undefined,
-      listenerOf: (index, transaction) =>
-        hashKey(transaction.hash()) === target ? traceListener : undefined,
+      listenerOf: (index, transaction, stateManager) =>
+        hashKey(transaction.hash()) !== target
+          ? undefined
+          : typeof traceListener === "function"
+          ? traceListener(transaction, stateManager)
+          : traceListener,
       ran: async (index, transaction, result) => {
         if (hashKey(transaction.hash()) === target) {
           outcome = replayResultOf(transaction, result);
@@ -435,26 +432,17 @@ export class KorythosNode extends EventEmitter {
     isPending: boolean,
     config: QrlTraceConfig = {}
   ): Promise<Array<{ txHash: Uint8Array; result: any }>> {
-    const createRawStructLogCollector = this._runtime.vmQrl
-      .createRawStructLogCollector;
-    const opcodeName = this._runtime.vmQrl.opcodeName;
-    if (createRawStructLogCollector === undefined || opcodeName === undefined) {
-      throw new InvalidInputError("QRL struct log collector is unavailable");
-    }
-
+    const opcodeName = opcodeNameOf(this._runtime);
     const traces: Array<{ txHash: Uint8Array; result: any }> = [];
-    let collector = createRawStructLogCollector(config);
+    let collector: ReturnType<typeof createStructLogCollector> | undefined;
     await this._replayBlock(block, isPending, {
-      listenerOf: () => {
-        collector = createRawStructLogCollector(config);
+      listenerOf: (index, transaction, stateManager) => {
+        collector = structLogCollectorOf(config, transaction, stateManager);
         return collector.listener;
       },
       ran: async (index, transaction, result) => {
         const outcome = replayResultOf(transaction, result);
-        const steps = collector.finish({
-          gasLimit: outcome.gasLimit,
-          gasUsed: outcome.gasUsed,
-        });
+        const steps = collector !== undefined ? await collector.finish() : [];
         traces.push({
           txHash: transaction.hash(),
           result: getRpcDebugTrace(outcome, steps, opcodeName),
@@ -598,16 +586,14 @@ export class KorythosNode extends EventEmitter {
     config: QrlTraceConfig = {},
     options: { usePendingState?: boolean; block?: Block } = {}
   ): Promise<any> {
-    const createRawStructLogCollector = this._runtime.vmQrl
-      .createRawStructLogCollector;
-    const opcodeName = this._runtime.vmQrl.opcodeName;
-    if (createRawStructLogCollector === undefined || opcodeName === undefined) {
-      throw new InvalidInputError("QRL struct log collector is unavailable");
-    }
-    const collector = createRawStructLogCollector(config);
+    const opcodeName = opcodeNameOf(this._runtime);
+    let collector: ReturnType<typeof createStructLogCollector> | undefined;
     const result = await this.runCall(transaction, sender, {
       ...options,
-      traceListener: collector.listener,
+      traceListenerOf: (stateManager) => {
+        collector = structLogCollectorOf(config, transaction, stateManager);
+        return collector.listener;
+      },
       emitConsoleLogs: false,
     });
     const outcome = {
@@ -617,10 +603,7 @@ export class KorythosNode extends EventEmitter {
       failed: result.exceptionError !== undefined,
       errorMessage: result.exceptionError?.message,
     };
-    const steps = collector.finish({
-      gasLimit: outcome.gasLimit,
-      gasUsed: outcome.gasUsed,
-    });
+    const steps = collector !== undefined ? await collector.finish() : [];
     return getRpcDebugTrace(outcome, steps, opcodeName);
   }
 
@@ -628,18 +611,16 @@ export class KorythosNode extends EventEmitter {
     hash: Uint8Array,
     config: QrlTraceConfig = {}
   ): Promise<any> {
-    const createRawStructLogCollector = this._runtime.vmQrl
-      .createRawStructLogCollector;
-    const opcodeName = this._runtime.vmQrl.opcodeName;
-    if (createRawStructLogCollector === undefined || opcodeName === undefined) {
-      throw new InvalidInputError("QRL struct log collector is unavailable");
-    }
-    const collector = createRawStructLogCollector(config);
-    const outcome = await this.replayTransaction(hash, collector.listener);
-    const steps = collector.finish({
-      gasLimit: outcome.gasLimit,
-      gasUsed: outcome.gasUsed,
-    });
+    const opcodeName = opcodeNameOf(this._runtime);
+    let collector: ReturnType<typeof createStructLogCollector> | undefined;
+    const outcome = await this.replayTransaction(
+      hash,
+      (transaction: any, stateManager: any) => {
+        collector = structLogCollectorOf(config, transaction, stateManager);
+        return collector.listener;
+      }
+    );
+    const steps = collector !== undefined ? await collector.finish() : [];
     return getRpcDebugTrace(outcome, steps, opcodeName);
   }
 
@@ -1399,12 +1380,16 @@ export class KorythosNode extends EventEmitter {
     const latestBlock = await this._getLatestBlock();
     const usePendingState = options.usePendingState === true;
     const stateManager = await this._getStateManager(options);
+    const traceListener =
+      options.traceListenerOf !== undefined
+        ? options.traceListenerOf(stateManager)
+        : options.traceListener;
     const vm =
-      options.traceListener !== undefined
+      traceListener !== undefined
         ? this._createVm(
             stateManager,
             options.emitConsoleLogs ?? false,
-            options.traceListener
+            traceListener
           )
         : stateManager === this._stateManager
         ? this._vm
@@ -1506,7 +1491,7 @@ export class KorythosNode extends EventEmitter {
     isPending: boolean,
     visitor: {
       until?: (transaction: any, index: number) => boolean;
-      listenerOf?: (index: number, transaction: any) => any;
+      listenerOf?: (index: number, transaction: any, stateManager: any) => any;
       ran?: (
         index: number,
         transaction: any,
@@ -1547,7 +1532,7 @@ export class KorythosNode extends EventEmitter {
       const vm = this._createVm(
         stateManager,
         false,
-        visitor.listenerOf?.(index, transaction)
+        visitor.listenerOf?.(index, transaction, stateManager)
       );
       const result = await vm.runTx({
         tx: transaction,
@@ -2511,6 +2496,26 @@ export class KorythosNode extends EventEmitter {
       });
     });
   }
+}
+
+function opcodeNameOf(runtime: QrlNodeRuntime): (opcode: number) => string {
+  const opcodeName = runtime.vmQrl.opcodeName;
+  if (opcodeName === undefined) {
+    throw new InvalidInputError("QRL opcode names are unavailable");
+  }
+  return opcodeName;
+}
+
+// The steps of a run of a transaction on a state, as go-qrl logs them.
+function structLogCollectorOf(
+  config: QrlTraceConfig,
+  transaction: any,
+  stateManager: any
+) {
+  return createStructLogCollector(config, {
+    to: transaction.to,
+    readStorage: (address, slot) => stateManager.getStorage(address, slot),
+  });
 }
 
 function replayResultOf(

@@ -197,10 +197,13 @@ describe("Korythos QRL node calls", function () {
     assert.equal(frame.errorMessage, "execution reverted");
     assert.deepEqual(frame.returnValue, new Uint8Array([42]));
 
-    const trace = await node.debugTraceCall(callTransaction(), "sender", {
-      disableStack: true,
-      limit: 2,
-    });
+    // The steps are logged by the account that is called, which is known
+    // by the bytes of its address.
+    const trace = await node.debugTraceCall(
+      { ...callTransaction(), to: { bytes: new Uint8Array(64).fill(2) } },
+      "sender",
+      { disableStack: true, limit: 2 }
+    );
     assert.isTrue(trace.failed);
     assert.equal(trace.gas, 1);
     assert.deepEqual(trace.structLogs, []);
@@ -307,10 +310,6 @@ function createRuntime(
       createFrameCollector: (root: any) => ({
         root,
         listener: { type: "frame" },
-      }),
-      createRawStructLogCollector: (_config: any) => ({
-        listener: { type: "struct" },
-        finish: () => [],
       }),
       opcodeName: (opcode: number) => `OP_${opcode}`,
     },

@@ -254,10 +254,11 @@ describe("QRL RPC output", function () {
           pc: 2,
           opcode: 1,
           depth: 0,
-          gasLeft: bigint(100),
-          gasCost: bigint(3),
+          gas: 100,
+          gasCost: 3,
           stack: [bigint(42)],
           memory: new Uint8Array([1, 2]),
+          refund: 0,
         },
       ],
       (opcode) => (opcode === 1 ? "ADD" : "UNKNOWN")
@@ -279,5 +280,66 @@ describe("QRL RPC output", function () {
         },
       ],
     });
+  });
+
+  it("Formats what go-qrl says of storage, return data and the refund", function () {
+    const slot = "1".padStart(128, "0");
+    const value = "2a".padStart(128, "0");
+    const run = (failed: boolean, errorMessage?: string) =>
+      getRpcDebugTrace(
+        {
+          gasUsed: bigint(7),
+          returnValue: new Uint8Array([0xab]),
+          failed,
+          errorMessage,
+        },
+        [
+          {
+            pc: 4,
+            opcode: 2,
+            depth: 1,
+            gas: 50,
+            gasCost: 100,
+            returnData: new Uint8Array([0xcd]),
+            storage: [[slot, value]],
+            refund: 4800,
+          },
+        ],
+        () => "SSTORE"
+      );
+
+    // The value of a slot is written as go-qrl writes it: the hex of the
+    // text "0x" and its 128 digits.
+    const written = `3078${"30".repeat(126)}3261`;
+    assert.lengthOf(written, 260);
+    assert.deepEqual(run(false).structLogs, [
+      {
+        pc: 4,
+        op: "SSTORE",
+        gas: 50,
+        gasCost: 100,
+        depth: 2,
+        returnData: "0xcd",
+        storage: { [slot]: written },
+        refund: 4800,
+      },
+    ]);
+    assert.deepEqual(Object.keys(run(false).structLogs[0]), [
+      "pc",
+      "op",
+      "gas",
+      "gasCost",
+      "depth",
+      "returnData",
+      "storage",
+      "refund",
+    ]);
+
+    // What a run returned is kept of one that reverted, and of no other
+    // that failed.
+    assert.equal(run(false).returnValue, "0xab");
+    assert.equal(run(true, "QRL execution reverted").returnValue, "0xab");
+    assert.equal(run(true, "QRL out of gas").returnValue, "0x");
+    assert.equal(run(true).returnValue, "0x");
   });
 });

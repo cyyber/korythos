@@ -479,6 +479,12 @@ are pending.
   `debug_standardTraceBlockToFile`, and so on).
 - A trace is made of `structLogs`. A go-qrl node can trace with another
   tracer, such as `callTracer`; `korythosqrvm` refuses the `tracer` option.
+- The steps of a trace are those of go-qrl, each with the same `gasCost`,
+  `storage`, `refund` and `returnData`, but for the step at which a call
+  fails for lack of gas or of items on the stack. A go-qrl node says what
+  the instruction would have cost and adds an `error` field to the step;
+  `korythosqrvm` has all the gas that was left as its `gasCost`, and no
+  `error` field.
 - The bytes of a header and of a block are made up as those of go-qrl, and
   are not the same length: a go-qrl node that mines by itself writes 24
   bytes of `extraData` into each block, and `korythosqrvm` writes none.

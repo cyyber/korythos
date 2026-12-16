@@ -33,7 +33,13 @@ describe("Debug module", function () {
       {
         method: "transaction",
         hash: new Uint8Array(64).fill(3),
-        config: { disableStack: true, enableMemory: true, limit: 2 },
+        config: {
+          disableStack: true,
+          enableMemory: true,
+          disableStorage: false,
+          enableReturnData: false,
+          limit: 2,
+        },
       },
     ]);
   });
@@ -68,6 +74,8 @@ describe("Debug module", function () {
     assert.deepEqual(calls[1].config, {
       disableStack: false,
       enableMemory: false,
+      disableStorage: false,
+      enableReturnData: false,
       limit: 3,
     });
     assert.deepEqual(calls[1].options, { usePendingState: true });
@@ -127,7 +135,7 @@ describe("Debug module", function () {
         module.processRequest("debug_traceCall", [
           request,
           "latest",
-          { disableStorage: false },
+          { enableReturnData: "yes" },
         ]),
       InvalidArgumentsError
     );

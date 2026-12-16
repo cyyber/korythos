@@ -954,16 +954,16 @@ function parseTraceConfig(raw: unknown): QrlTraceConfig {
   if (config.tracer !== undefined) {
     throw new InvalidArgumentsError("custom tracers are not supported");
   }
-  if (config.disableStorage === false) {
-    throw new InvalidArgumentsError("storage capture is not supported");
-  }
   validateOptionalBoolean(config, "disableStack");
   validateOptionalBoolean(config, "enableMemory");
   validateOptionalBoolean(config, "disableStorage");
+  validateOptionalBoolean(config, "enableReturnData");
 
   return {
     disableStack: config.disableStack === true,
     enableMemory: config.enableMemory === true,
+    disableStorage: config.disableStorage === true,
+    enableReturnData: config.enableReturnData === true,
     limit: parseTraceLimit(config.limit),
   };
 }

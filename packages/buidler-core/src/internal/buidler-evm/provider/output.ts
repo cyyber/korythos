@@ -1,4 +1,5 @@
 import { bigintToBytes, rlpEncode } from "./proof";
+import { StructLog } from "./struct-logs";
 
 // go-qrl has one transaction type.
 const DYNAMIC_FEE_TX_TYPE = 2;
@@ -179,16 +180,7 @@ export interface RpcLogOutput {
   removed: boolean;
 }
 
-export interface QrlRawStructLogOutputInput {
-  pc: number;
-  opcode: number;
-  depth: number;
-  gasLeft: bigint;
-  gasCost: bigint;
-  stack?: Array<bigint>;
-  memory?: Uint8Array;
-}
-
+// A step of go-qrl, with its fields in the order go-qrl writes them.
 export interface RpcStructLogOutput {
   pc: number;
   op: string;
@@ -196,7 +188,10 @@ export interface RpcStructLogOutput {
   gasCost: number;
   depth: number;
   stack?: string[];
+  returnData?: string;
   memory?: string[];
+  storage?: { [slot: string]: string };
+  refund?: number;
 }
 
 export interface RpcDebugTraceOutput {
@@ -522,21 +517,30 @@ export function getRpcLog(log: QrlLogLike): RpcLogOutput {
 }
 
 export function getRpcDebugTrace(
-  result: { gasUsed: bigint; returnValue: Uint8Array; failed: boolean },
-  steps: QrlRawStructLogOutputInput[],
+  result: {
+    gasUsed: bigint;
+    returnValue: Uint8Array;
+    failed: boolean;
+    errorMessage?: string;
+  },
+  steps: StructLog[],
   opcodeName: (opcode: number) => string
 ): RpcDebugTraceOutput {
+  // go-qrl returns what a run returned or reverted with, and nothing of one
+  // that failed in another way.
+  const returnsNothing =
+    result.failed && !/execution reverted$/.test(result.errorMessage ?? "");
   return {
     gas: Number(result.gasUsed),
     failed: result.failed,
     // As from go-qrl: with its 0x, and 0x alone if nothing was returned.
-    returnValue: bufferToRpcData(result.returnValue),
+    returnValue: returnsNothing ? "0x" : bufferToRpcData(result.returnValue),
     structLogs: steps.map((step) => {
       const output: RpcStructLogOutput = {
         pc: step.pc,
         op: opcodeName(step.opcode),
-        gas: Number(step.gasLeft),
-        gasCost: Number(step.gasCost),
+        gas: step.gas,
+        gasCost: step.gasCost,
         depth: step.depth + 1,
       };
       if (step.stack !== undefined) {
@@ -544,12 +548,31 @@ export function getRpcDebugTrace(
           (value) => `0x${(value as any).toString(16)}`
         );
       }
+      if (step.returnData !== undefined && step.returnData.length > 0) {
+        output.returnData = bufferToRpcData(step.returnData);
+      }
       if (step.memory !== undefined) {
         output.memory = getRpcTraceMemory(step.memory);
+      }
+      if (step.storage !== undefined) {
+        output.storage = {};
+        for (const [slot, value] of step.storage) {
+          output.storage[slot] = getRpcTraceStorageValue(value);
+        }
+      }
+      if (step.refund !== 0) {
+        output.refund = step.refund;
       }
       return output;
     }),
   };
+}
+
+// go-qrl writes the value of a slot as the hex of the text of its hex: of
+// "0x" and its 128 digits, which makes 260 digits. The slot it writes as
+// its 128 digits.
+function getRpcTraceStorageValue(value: string): string {
+  return Buffer.from(`0x${value}`, "ascii").toString("hex");
 }
 
 function getRpcTraceMemory(memory: Uint8Array): string[] {

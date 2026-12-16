@@ -62,7 +62,8 @@ namespace on `korythosqrvm`:
 
 ```js
 const trace = await network.provider.send("debug_traceTransaction", [txHash]);
-// { gas, failed, returnValue, structLogs: [{ pc, op, gas, gasCost, depth, stack }] }
+// { gas, failed, returnValue,
+//   structLogs: [{ pc, op, gas, gasCost, depth, stack, storage, refund }] }
 
 const callTrace = await network.provider.send("debug_traceCall", [
   { from, to, data },
@@ -79,16 +80,28 @@ Notes:
 - Historical transactions are traceable: the local chain retains the
   pre-block state of every mined block. `qrl_revert` drops the retained
   states of rolled-back blocks.
-- `gasCost` is exact for a frame's final instruction and derived by
-  differencing consecutive steps otherwise — for frame-crossing opcodes
-  (CALL/CREATE) this includes the child's consumption, which differs from
-  go-qrl's pre-execution opcode cost.
+- `gasCost` is what go-qrl says an instruction costs: for one that calls
+  (CALL, STATICCALL, DELEGATECALL) it has the gas that is handed over, and
+  for one that makes a contract (CREATE, CREATE2) it does not have the gas
+  the making takes, nor does the RETURN that ends the making have what it
+  costs to keep the code.
+- `storage` is on each SLOAD and SSTORE step, as go-qrl has it: the slots
+  the contract has loaded and stored so far in the transaction. A slot is
+  written as its 128 hex digits, and its value as go-qrl writes it: the hex
+  of the text of its hex ("0x" and 128 digits), which makes 260 digits.
+  `disableStorage: true` leaves it out.
+- `refund` is the gas that is to be given back, on each step from the store
+  that first earns some.
+- `enableReturnData: true` adds `returnData` to each step: what the last
+  call the contract made returned.
 - `enableMemory` is supported (64-byte word chunks); `limit` stops
   collection as soon as it is reached.
-- **Storage is never captured** — a deliberate divergence from go-qrl, whose
-  default records SLOAD/SSTORE. Omitting `disableStorage` returns a trace
-  without storage; explicitly requesting it (`disableStorage: false`) fails
-  with a clear error. Custom tracers (`tracer` config) are rejected too.
+- One difference is left. Of the step at which a call fails for lack of gas
+  or of items on the stack, go-qrl says what the instruction would have
+  cost and adds an `error` field ("out of gas"). The QRL runtime does not
+  say what an instruction that fails would have cost, so `korythosqrvm` has
+  all the gas that was left as the `gasCost` of that step, and no `error`.
+- Custom tracers (`tracer` config) are rejected.
 
 ## Diagnostic failure accounting
 
