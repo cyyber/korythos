@@ -494,6 +494,10 @@ are pending.
   go-qrl node knows the ones it has written to its database, if it was
   started with `--cache.preimages`, and without that `debug_dumpBlock` and
   `debug_accountRange` name no account there. `korythosqrvm` names them all.
+- A go-qrl node wants the block named for `qrl_getBalance`, `qrl_getCode`,
+  `qrl_getStorageAt` and `qrl_getTransactionCount`, and answers
+  `missing value for required argument 1` without it. `korythosqrvm` answers
+  for the latest block then. Both want it for `qrl_getProof`.
 - A go-qrl node signs the transaction it sends for one of its accounts, and
   so does `korythosqrvm` for an account that is configured with its `seed`.
   An account without a seed still sends, which a go-qrl node has no way to
