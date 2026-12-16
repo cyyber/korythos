@@ -482,9 +482,6 @@ are pending.
 - The bytes of a header and of a block are made up as those of go-qrl, and
   are not the same length: a go-qrl node that mines by itself writes 24
   bytes of `extraData` into each block, and `korythosqrvm` writes none.
-- Code that ends without `STOP` or `RETURN` stops there. A go-qrl node adds
-  a `STOP` step to the trace for it, and `korythosqrvm` does not, so such a
-  trace is one step shorter.
 - `debug_getAccessibleState` and `debug_storageRangeAt` answer where a
   go-qrl node with its default settings does not: that one has no answer to
   the first (`state history is not yet available in path-based scheme`), and

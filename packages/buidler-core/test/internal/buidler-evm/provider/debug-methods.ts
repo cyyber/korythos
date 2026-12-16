@@ -366,6 +366,143 @@ describe("Korythos QRVM provider, the debug methods of go-qrl", function () {
     assert.isNull(await ask("debug_intermediateRoots", empty.hash));
   });
 
+  it("traces the STOP that ends code running off its end, as go-qrl does", async () => {
+    const { ask, send, receipts, store, caller } = await createChain();
+    const ops = (traced: any) => traced.structLogs.map((log: any) => log.op);
+    const traceOf = (receipt: any) =>
+      ask("debug_traceTransaction", receipt.transactionHash);
+
+    // The code of the contract that stores has no STOP and no RETURN at its
+    // end. Where it runs off it, go-qrl reads a STOP, and traces it as the
+    // step it is: at the place after the last byte of the code.
+    const direct = await send({ to: store });
+    const trace = await traceOf(direct);
+    assert.deepEqual(ops(trace), [
+      "PUSH1",
+      "PUSH1",
+      "SSTORE",
+      "PUSH0",
+      "SLOAD",
+      "PUSH0",
+      "MSTORE",
+      "PUSH1",
+      "PUSH0",
+      "STOP",
+    ]);
+    const last = trace.structLogs[9];
+    assert.deepEqual(
+      { ...last, gas: undefined },
+      {
+        pc: 12,
+        op: "STOP",
+        gas: undefined,
+        gasCost: 0,
+        depth: 1,
+        stack: ["0x40", "0x0"],
+      }
+    );
+    // It costs nothing: the gas is the one a go-qrl node used for the same.
+    assert.equal(last.gas, trace.structLogs[8].gas - 2);
+    assert.equal(trace.gas, 25321);
+    assert.equal(direct.gasUsed, "0x62e9");
+    assert.equal(direct.status, "0x1");
+    assert.equal(
+      await ask("qrl_estimateGas", { from: SENDER, to: store }),
+      "0x62e9"
+    );
+
+    // The same as a call, in the trace of its block, and cut short.
+    const asCall = await ask(
+      "debug_traceCall",
+      { from: SENDER, to: store },
+      "latest"
+    );
+    assert.deepEqual(ops(asCall), ops(trace));
+    assert.equal(asCall.gas, 25321);
+    const [inBlock] = await ask("debug_traceBlockByNumber", direct.blockNumber);
+    assert.deepEqual(inBlock.result, trace);
+    assert.deepEqual(
+      ops(
+        await ask("debug_traceTransaction", direct.transactionHash, {
+          limit: 3,
+        })
+      ),
+      ["PUSH1", "PUSH1", "SSTORE"]
+    );
+
+    // Called by another contract, it ends the same way, one call deep, and
+    // the one that called goes on from there.
+    const nested = await traceOf(receipts[3]);
+    assert.lengthOf(nested.structLogs, 28);
+    assert.deepEqual(ops(nested).slice(8, 20), [
+      "CALL",
+      "PUSH1",
+      "PUSH1",
+      "SSTORE",
+      "PUSH0",
+      "SLOAD",
+      "PUSH0",
+      "MSTORE",
+      "PUSH1",
+      "PUSH0",
+      "STOP",
+      "POP",
+    ]);
+    assert.include(nested.structLogs[18], {
+      pc: 12,
+      op: "STOP",
+      gasCost: 0,
+      depth: 2,
+    });
+    assert.lengthOf(nested.structLogs[18].stack, 2);
+    // The contract that calls says its own STOP: that one was always traced.
+    assert.include(nested.structLogs[27], { pc: 19, op: "STOP", depth: 1 });
+    assert.equal(nested.gas, parseInt(receipts[3].gasUsed, 16));
+
+    // Code that makes a contract and runs off its end makes one without
+    // code.
+    const bare = await send({ data: "0x6001" });
+    const made = await traceOf(bare);
+    assert.deepEqual(
+      made.structLogs.map((log: any) => [log.pc, log.op, log.depth]),
+      [
+        [0, "PUSH1", 1],
+        [2, "STOP", 1],
+      ]
+    );
+    assert.deepEqual(made.structLogs[1].stack, ["0x1"]);
+    assert.equal(made.gas, 53037);
+    assert.equal(bare.status, "0x1");
+    assert.equal(
+      await ask("qrl_getCode", bare.contractAddress, "latest"),
+      "0x"
+    );
+
+    // No code is not run at all: it has no step, and no STOP.
+    const plain = await send({ to: OTHER, value: "0x1", gas: "0x5208" });
+    assert.deepEqual(await traceOf(plain), {
+      gas: 21000,
+      failed: false,
+      returnValue: "0x",
+      structLogs: [],
+    });
+    assert.deepEqual(
+      await ask(
+        "debug_traceCall",
+        { from: SENDER, to: bare.contractAddress },
+        "latest"
+      ),
+      { gas: 21000, failed: false, returnValue: "0x", structLogs: [] }
+    );
+    // Nor is the trace of what a contract that is called for nothing does.
+    assert.deepEqual(
+      ops(
+        await ask("debug_traceCall", { from: SENDER, to: caller }, "latest")
+      ).slice(-1),
+      ["STOP"]
+    );
+  });
+
   it("traces a block of several transactions, and the one being made", async () => {
     // The transactions of the chain of these tests, in one block: the
     // contracts are at the addresses they are at there.
