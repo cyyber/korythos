@@ -18,7 +18,7 @@ export class BuidlerModule {
         );
     }
 
-    throw new MethodNotFoundError(`Method ${method} not found`);
+    throw MethodNotFoundError.of(method);
   }
 
   // qrl_getStackTraceFailuresCount

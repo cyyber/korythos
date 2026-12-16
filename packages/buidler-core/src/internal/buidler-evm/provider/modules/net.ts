@@ -22,7 +22,7 @@ export class NetModule {
         return this._versionAction(...this._versionParams(params));
     }
 
-    throw new MethodNotFoundError(`Method ${method} not found`);
+    throw MethodNotFoundError.of(method);
   }
 
   // net_listening

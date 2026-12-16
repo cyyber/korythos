@@ -345,6 +345,12 @@ are pending.
   `exceeds block gas limit`,
   `tx fee (4.00 quanta) exceeds the configured cap (1.00 quanta)`,
   `invalid sender: invalid chain id for signer: have 5 want 1337`, and so on.
+- A call or an estimation that fails without reverting says what go-qrl says:
+  `out of gas`, `invalid opcode: INVALID`, `invalid jump destination`,
+  `stack underflow` (go-qrl adds the sizes it compared), and so on. A method
+  the network does not have is answered with
+  `the method qrl_x does not exist/is not available`, and a `qrl_getLogs`
+  range that ends before it starts with `invalid block range params`.
 - A transaction with a nonce above the next one is refused (`nonce too
   high`), as is one that offers less than the base fee. A go-qrl node takes
   both and keeps them waiting, which a chain that mines every transaction

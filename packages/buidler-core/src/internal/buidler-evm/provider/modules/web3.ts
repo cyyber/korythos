@@ -21,7 +21,7 @@ export class Web3Module {
         return this._sha3Action(...this._sha3Params(params));
     }
 
-    throw new MethodNotFoundError(`Method ${method} not found`);
+    throw MethodNotFoundError.of(method);
   }
 
   // web3_clientVersion

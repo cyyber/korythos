@@ -316,9 +316,64 @@ describe("QRL module", function () {
         },
       }).processRequest("qrl_call", [{ from: ADDRESS, to: COINBASE }])
     );
-    assert.equal(invalid.message, "QRL invalid opcode");
+    assert.equal(invalid.message, "invalid opcode: INVALID");
     assert.equal((invalid as QrlExecutionError).code, -32000);
     assert.isUndefined((invalid as QrlExecutionError).data);
+
+    // What go-qrl says of an execution that failed, for what the QRL runtime
+    // says of it.
+    const oversized = new Uint8Array(24577);
+    const startsWithEf = new Uint8Array([0xef, 0x00]);
+    for (const [runtimeMessage, returnValue, message] of [
+      ["Unsupported QRL opcode=0xfe", undefined, "invalid opcode: INVALID"],
+      [
+        "Unsupported QRL opcode=0x0c",
+        undefined,
+        "invalid opcode: opcode 0xc not defined",
+      ],
+      ["QRL out of gas", undefined, "out of gas"],
+      ["QRL stack underflow", undefined, "stack underflow"],
+      ["Invalid QRL jump destination=4", undefined, "invalid jump destination"],
+      [
+        "QRL static execution cannot write storage",
+        undefined,
+        "write protection",
+      ],
+      [
+        "QRL contract creation code storage out of gas",
+        undefined,
+        "contract creation code storage out of gas",
+      ],
+      [
+        "QRL contract address collision",
+        undefined,
+        "contract address collision",
+      ],
+      [
+        "QRL init code size exceeds limit",
+        undefined,
+        "max initcode size exceeded",
+      ],
+      ["QRL invalid deployed code", oversized, "max code size exceeded"],
+      [
+        "QRL invalid deployed code",
+        startsWithEf,
+        "invalid code: must not begin with 0xef",
+      ],
+      ["QRL nonce overflow", undefined, "nonce uint64 overflow"],
+    ] as Array<[string, Uint8Array | undefined, string]>) {
+      const failure = await captureError(() =>
+        createModule({
+          callResult: {
+            returnValue: returnValue ?? new Uint8Array(0),
+            exceptionError: new Error(runtimeMessage),
+          },
+        }).processRequest("qrl_call", [{ from: ADDRESS, to: COINBASE }])
+      );
+      assert.equal(failure.message, message);
+      assert.equal((failure as QrlExecutionError).code, -32000);
+      assert.isUndefined((failure as QrlExecutionError).data);
+    }
     assert.equal(
       await createModule({
         callResult,
@@ -893,11 +948,38 @@ describe("QRL module", function () {
     }
   });
 
-  it("rejects unknown methods", async function () {
-    await assertRejects(
-      () => createModule().processRequest("qrl_unknown"),
-      MethodNotFoundError
+  it("rejects unknown methods in the words of go-qrl", async function () {
+    const error = await captureError(() =>
+      createModule().processRequest("qrl_unknown")
     );
+    assert.instanceOf(error, MethodNotFoundError);
+    assert.equal(
+      error.message,
+      "the method qrl_unknown does not exist/is not available"
+    );
+    assert.equal((error as MethodNotFoundError).code, -32601);
+  });
+
+  it("refuses a range of logs that ends before it starts, as go-qrl does", async function () {
+    const logs: any[] = [];
+    const module = createModule({ logs });
+    const error = await captureError(() =>
+      module.processRequest("qrl_getLogs", [
+        { fromBlock: "0x5", toBlock: "0x1" },
+      ])
+    );
+    assert.instanceOf(error, InvalidInputError);
+    assert.equal(error.message, "invalid block range params");
+
+    // Not a range of two numbers: go-qrl answers these.
+    for (const filter of [
+      { fromBlock: "0x1", toBlock: "0x5" },
+      { fromBlock: "0x5", toBlock: "latest" },
+      { fromBlock: "0x5" },
+      { fromBlock: "0x5", toBlock: "0x0" },
+    ]) {
+      assert.isArray(await module.processRequest("qrl_getLogs", [filter]));
+    }
   });
 });
 

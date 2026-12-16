@@ -54,6 +54,13 @@ export class InvalidRequestError extends BuidlerEVMProviderError {
 export class MethodNotFoundError extends BuidlerEVMProviderError {
   public static readonly CODE = -32601;
 
+  /** A method the network does not have, in the words of go-qrl. */
+  public static of(method: string): MethodNotFoundError {
+    return new MethodNotFoundError(
+      `the method ${method} does not exist/is not available`
+    );
+  }
+
   constructor(message: string) {
     super(message, MethodNotFoundError.CODE);
   }

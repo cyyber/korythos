@@ -38,7 +38,7 @@ export class EvmModule {
         return this._snapshotAction(...this._snapshotParams(params));
     }
 
-    throw new MethodNotFoundError(`Method ${method} not found`);
+    throw MethodNotFoundError.of(method);
   }
 
   // qrl_setNextBlockTimestamp

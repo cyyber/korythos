@@ -44,7 +44,7 @@ export class DebugModule {
         );
     }
 
-    throw new MethodNotFoundError(`Method ${method} not found`);
+    throw MethodNotFoundError.of(method);
   }
 
   private _traceCallParams(

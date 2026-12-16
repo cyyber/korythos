@@ -276,7 +276,7 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
     }
 
     // tslint:disable-next-line only-korythos-error
-    throw new MethodNotFoundError(`Method ${method} not found`);
+    throw MethodNotFoundError.of(method);
   }
 
   private async _init(): Promise<void> {

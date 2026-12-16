@@ -226,7 +226,7 @@ export class QrlModule {
         return this._unsubscribeAction(...this._unsubscribeParams(params));
     }
 
-    throw new MethodNotFoundError(`Method ${method} not found`);
+    throw MethodNotFoundError.of(method);
   }
 
   // qrl_accounts
@@ -514,6 +514,19 @@ export class QrlModule {
   }
 
   private async _getLogsAction(filter: QRLLogFilter): Promise<RpcLogOutput[]> {
+    // As go-qrl does, a range of two block numbers that ends before it
+    // starts is refused rather than answered with no logs.
+    if (
+      filter.blockHash === undefined &&
+      typeof filter.fromBlock === "bigint" &&
+      typeof filter.toBlock === "bigint" &&
+      // tslint:disable-next-line:strict-comparisons
+      filter.toBlock > (global as any).BigInt(0) &&
+      // tslint:disable-next-line:strict-comparisons
+      filter.fromBlock > filter.toBlock
+    ) {
+      throw new InvalidInputError("invalid block range params");
+    }
     return this._node.getLogs(filter);
   }
 
@@ -1336,6 +1349,55 @@ function isIntrinsicGasTooLow(error: any): boolean {
   return error?.code === "INTRINSIC_GAS_TOO_LOW";
 }
 
+// The opcode that is a failure by itself, which go-qrl prints by its name.
+const INVALID_OPCODE = 0xfe;
+// The most bytes of code a contract may have.
+const MAX_CODE_SIZE = 24576;
+
+/**
+ * What go-qrl says of an execution that failed without reverting, for what
+ * the QRL runtime says of it. `returnValue` is what the execution returned:
+ * the code of a contract, for a creation.
+ */
+function getExecutionFailureMessage(
+  message: string,
+  returnValue?: Uint8Array
+): string {
+  const opcode = /^Unsupported QRL opcode=0x([0-9a-fA-F]+)$/.exec(message);
+  if (opcode !== null) {
+    const byte = parseInt(opcode[1], 16);
+    return byte === INVALID_OPCODE
+      ? "invalid opcode: INVALID"
+      : `invalid opcode: opcode 0x${byte.toString(16)} not defined`;
+  }
+  if (message === "QRL invalid opcode") {
+    return "invalid opcode: INVALID";
+  }
+  if (/^Invalid QRL jump destination=/.test(message)) {
+    return "invalid jump destination";
+  }
+  if (/^QRL static execution cannot /.test(message)) {
+    return "write protection";
+  }
+  if (message === "QRL init code size exceeds limit") {
+    return "max initcode size exceeded";
+  }
+  if (message === "QRL invalid deployed code") {
+    // The runtime has one name for the two things go-qrl refuses of the
+    // code of a new contract, and go-qrl looks at its size first.
+    return returnValue !== undefined && returnValue.length > MAX_CODE_SIZE
+      ? "max code size exceeded"
+      : "invalid code: must not begin with 0xef";
+  }
+  if (message === "QRL nonce overflow") {
+    return "nonce uint64 overflow";
+  }
+
+  // "QRL out of gas", "QRL stack underflow", "QRL contract creation code
+  // storage out of gas": the words of go-qrl after the name of the chain.
+  return message.replace(/^QRL /, "");
+}
+
 function isRevert(error: Error): boolean {
   return /execution reverted$/.test(error.message);
 }
@@ -1365,7 +1427,7 @@ function createExecutionError(
 
   if (!isRevert(error)) {
     return new QrlExecutionError(
-      error.message,
+      getExecutionFailureMessage(error.message, returnValue),
       undefined,
       transactionHash,
       traceFrame
