@@ -28,6 +28,7 @@ import { Mutex } from "../vendor/await-semaphore";
 
 import {
   BuidlerEVMProviderError,
+  InvalidArgumentsError,
   InvalidInputError,
   MethodNotFoundError,
   MethodNotSupportedError,
@@ -76,6 +77,22 @@ const QRL_EVM_METHODS = new Set([
   "qrl_revert",
   "qrl_snapshot",
 ]);
+
+// The modules of methods the local network has, each with its version, as a
+// go-qrl node names its own.
+const RPC_MODULES = ["debug", "net", "qrl", "rpc", "txpool", "web3"];
+
+function rpcModules(params: any[] = []): Record<string, string> {
+  if (params.length > 0) {
+    // tslint:disable-next-line only-korythos-error
+    throw new InvalidArgumentsError("too many arguments, want at most 0");
+  }
+  const modules: Record<string, string> = {};
+  for (const name of RPC_MODULES) {
+    modules[name] = "1.0";
+  }
+  return modules;
+}
 
 export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
   private _node?: KorythosNode;
@@ -259,6 +276,10 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
 
     if (QRL_EVM_METHODS.has(method)) {
       return this._evmModule!.processRequest(method, params);
+    }
+
+    if (method === "rpc_modules") {
+      return rpcModules(params);
     }
 
     if (method.startsWith("debug_")) {

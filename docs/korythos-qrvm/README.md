@@ -140,10 +140,21 @@ kept. So a call:
 is refused answers `tracing failed: …`.
 
 A request for state (`qrl_call`, `qrl_estimateGas`, `qrl_getBalance`,
-`qrl_getCode`, `qrl_getStorageAt`, `qrl_getTransactionCount`) is answered for
-`latest`, for `pending`, and for the latest block named by its number. A
-number above it is answered with `header not found`, as by a go-qrl node. The
-state of older blocks is not kept, and asking for it is an error.
+`qrl_getCode`, `qrl_getStorageAt`, `qrl_getTransactionCount`, `qrl_getProof`,
+`qrl_createAccessList`, `debug_traceCall`) is answered for any block the chain
+has: the state each block left is kept. What runs in an older block runs in
+that block, on the state it left. As with a go-qrl node, the block is named
+by its number, by a tag, by its hash, or as EIP-1898 has it, with
+`{ "blockHash": "0x…" }` or `{ "blockNumber": "0x…" }`. A number above the
+latest block is answered with `header not found`, and a hash of no block with
+`header for hash not found`.
+
+The tags are `latest`, `pending`, `earliest`, `safe` and `finalized`. As on a
+go-qrl chain that mines by itself (`gqrl --dev`), the latest block is the
+safe one, and the finalized one is the last that ended an epoch of 32 blocks:
+block 0 until block 32 is mined, block 32 until block 64 is, and so on. A
+filter or a subscription cannot start or end at `safe` or `finalized`
+(`invalid block range params`); `qrl_getLogs` can.
 
 As a go-qrl node does, `korythosqrvm` refuses a transaction that could pay
 more than 1 Quanta in fees: its gas limit times its `maxFeePerGas`. At the
@@ -248,6 +259,8 @@ probes the connection on startup works against `korythosqrvm` too:
 
 - `net_version`, `net_listening`, `net_peerCount`
 - `web3_clientVersion`, `web3_sha3` (keccak-256, like go-qrl)
+- `rpc_modules`: the modules of methods the network has (`debug`, `net`,
+  `qrl`, `rpc`, `txpool`, `web3`), each with its version
 - `qrl_syncing`
 - `qrl_getBlockReceipts`, by the number, the tag or the hash of a block
 - `qrl_getHeaderByNumber` and `qrl_getHeaderByHash`: the header of a block,
@@ -416,14 +429,12 @@ are pending.
 - `qrl_coinbase` and `qrl_mining` are answered by `korythosqrvm` only. A
   go-qrl node has neither; the coinbase of a block is its `miner` field.
 - A go-qrl node has methods that `korythosqrvm` does not:
-  `qrl_signTransaction`, `rpc_modules`, and the `debug_*` methods other than
+  `qrl_signTransaction`, and the `debug_*` methods other than
   `debug_traceCall` and `debug_traceTransaction`.
 - A go-qrl node signs the transaction it sends for one of its accounts.
   `korythosqrvm` does not sign what `qrl_sendTransaction` sends: the
   transaction has a `descriptor` of `0x000000` and zeros for its `signature`
   and its `publicKey`, where that of a go-qrl node has those of its sender.
-- A go-qrl node also takes `finalized` and `safe` for a block. `korythosqrvm`
-  takes `earliest`, `latest`, `pending` and a number.
 - A transaction with a nonce above the next one is refused (`nonce too
   high`), as is one that offers less than the base fee. A go-qrl node takes
   both and keeps them waiting, which a chain that mines every transaction

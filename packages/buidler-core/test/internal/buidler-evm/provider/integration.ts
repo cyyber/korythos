@@ -1612,6 +1612,344 @@ describe("Korythos QRVM provider", function () {
     assert.equal((await refusal("0x1234", [], "latest")).code, -32602);
   });
 
+  it("answers for the state of older blocks and for the tags of go-qrl", async () => {
+    const provider = new KorythosQrvmProvider({
+      chainId: 1337,
+      qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+      accounts: [{ address: SENDER, balance: RICH_BALANCE }],
+    });
+    const OTHER = `Q${"03".repeat(64)}`;
+    const MISSING = `0x${"ab".repeat(64)}`;
+    const word = (value: number) =>
+      `0x${value.toString(16).padStart(128, "0")}`;
+    const hash = (data: string) =>
+      `0x${keccak_512(Buffer.from(data.slice(2), "hex"))}`;
+    const ask = (method: string, ...params: any[]) =>
+      provider.send(method, params);
+    const refusal = async (method: string, ...params: any[]) => {
+      try {
+        await provider.send(method, params);
+      } catch (error) {
+        return error as any;
+      }
+      assert.fail(`${method} was answered`);
+    };
+
+    // The transactions a go-qrl node was sent before it was asked the same:
+    // block 1 a transfer, block 2 a contract that keeps 7 in its slot 0,
+    // block 3 one that calls it, and block 4 a call of that one, which makes
+    // the first write 42 to its slot 1.
+    const send = async (request: Record<string, any>) =>
+      ask(
+        "qrl_getTransactionReceipt",
+        await ask("qrl_sendTransaction", {
+          from: SENDER,
+          gas: "0x30d40",
+          ...request,
+        })
+      );
+    await send({ to: RECEIVER, value: "0x5", gas: "0x5208" });
+    const store = (
+      await send({
+        data:
+          "0x60075f55611234600555600c60145f39600c5ff3602a6001555f545f5260405ff3",
+      })
+    ).contractAddress;
+    const caller = (
+      await send({
+        data:
+          "0x6014600a5f3960145ff35f5f5f5f5f5f355af150604035315060035450" + "00",
+      })
+    ).contractAddress;
+    const callData = `0x${store.slice(1).toLowerCase()}${OTHER.slice(1)}`;
+    const called = await send({ to: caller, data: callData });
+    const call = { from: SENDER, to: caller, data: callData };
+    const blocks: any[] = [];
+    for (let height = 0; height <= 4; height++) {
+      blocks.push(await ask("qrl_getBlockByNumber", `0x${height}`, false));
+    }
+
+    // What each block left, as go-qrl answered it.
+    const left = [
+      ["0x0", "0x0", "0x", word(0), word(0)],
+      ["0x5", "0x1", "0x", word(0), word(0)],
+      ["0x5", "0x2", "0x602a6001555f545f5260405f", word(0), word(7)],
+      ["0x5", "0x3", "0x602a6001555f545f5260405f", word(0), word(7)],
+      ["0x5", "0x4", "0x602a6001555f545f5260405f", word(0x2a), word(7)],
+    ];
+    for (let height = 0; height <= 4; height++) {
+      // A block is named by its number, by its hash, or as EIP-1898 has it.
+      for (const block of [
+        `0x${height}`,
+        blocks[height].hash,
+        { blockNumber: `0x${height}` },
+        { blockHash: blocks[height].hash },
+        { blockHash: blocks[height].hash, requireCanonical: true },
+      ]) {
+        assert.deepEqual(
+          [
+            await ask("qrl_getBalance", RECEIVER, block),
+            await ask("qrl_getTransactionCount", SENDER, block),
+            await ask("qrl_getCode", store, block),
+            await ask("qrl_getStorageAt", store, "0x1", block),
+            await ask("qrl_getStorageAt", store, "0x0", block),
+          ],
+          left[height],
+          `block ${height}`
+        );
+        assert.equal(await ask("qrl_call", { to: store }, block), "0x");
+      }
+    }
+    assert.deepEqual(
+      [
+        await ask("qrl_getBalance", RECEIVER, "earliest"),
+        await ask("qrl_getTransactionCount", SENDER, "earliest"),
+      ],
+      ["0x0", "0x0"]
+    );
+
+    for (const [block, message, code] of [
+      ["0x99", "header not found", -32000],
+      [MISSING, "header for hash not found", -32000],
+      [{ blockHash: MISSING }, "header for hash not found", -32000],
+      [
+        { blockHash: blocks[1].hash, blockNumber: "0x1" },
+        "invalid argument 1: cannot specify both BlockHash and BlockNumber, choose one or the other",
+        -32602,
+      ],
+      [
+        {},
+        "invalid argument 1: must specify either BlockHash or BlockNumber",
+        -32602,
+      ],
+    ] as Array<[any, string, number]>) {
+      const error = await refusal("qrl_getBalance", RECEIVER, block);
+      assert.equal(error.message, message);
+      assert.equal(error.code, code);
+    }
+
+    // What runs in an older block runs on the state it left. Before block 4
+    // the call writes to a slot that holds nothing, which costs 19900 more
+    // gas than to write it again; before block 3 there is no contract to
+    // call, so only the transaction itself and its data are paid for.
+    const toNumber = (quantity: string) => parseInt(quantity, 16);
+    const dataGas = callData
+      .slice(2)
+      .match(/../g)!
+      .reduce((sum, byte) => sum + (byte === "00" ? 4 : 16), 0);
+    const FRESH_WRITE = 19900;
+    const estimates = [
+      await ask("qrl_estimateGas", call, "0x3"),
+      await ask("qrl_estimateGas", call, blocks[3].hash),
+      await ask("qrl_estimateGas", call, "0x4"),
+    ].map(toNumber);
+    assert.equal(estimates[0], estimates[1]);
+    assert.equal(estimates[0] - estimates[2], FRESH_WRITE);
+
+    const accessListAt = async (block: any) => {
+      const answer = await ask("qrl_createAccessList", call, block);
+      return {
+        list: answer.accessList
+          .map((entry: any) => [entry.address, entry.storageKeys.length])
+          .sort(),
+        gasUsed: toNumber(answer.gasUsed),
+      };
+    };
+    const touched = [
+      [OTHER, 0],
+      [caller, 1],
+      [store, 2],
+    ].sort();
+    const before = await accessListAt("0x3");
+    const after = await accessListAt("0x4");
+    assert.deepEqual(before.list, touched);
+    assert.deepEqual(after.list, touched);
+    assert.equal(before.gasUsed - after.gasUsed, FRESH_WRITE);
+    assert.deepEqual(await accessListAt("0x1"), {
+      list: [],
+      gasUsed: 21000 + dataGas,
+    });
+
+    const traceAt = async (block: any) => {
+      const trace = await ask("debug_traceCall", call, block);
+      return [trace.gas, trace.failed, trace.structLogs.length];
+    };
+    // As the transaction of block 4 ran: on the state block 3 left.
+    const ran = await ask("debug_traceTransaction", called.transactionHash);
+    assert.deepEqual(await traceAt("0x3"), [
+      toNumber(called.gasUsed),
+      false,
+      ran.structLogs.length,
+    ]);
+    assert.isAbove(ran.structLogs.length, 20);
+    assert.deepEqual(await traceAt(blocks[3].hash), await traceAt("0x3"));
+    assert.deepEqual(await traceAt("0x1"), [21000 + dataGas, false, 0]);
+
+    // A proof is against the state root of the block that is named.
+    const proofAt = async (block: any) => {
+      const proof = await ask("qrl_getProof", store, ["0x0", "0x1"], block);
+      return {
+        root: hash(proof.accountProof[0]),
+        nonce: proof.nonce,
+        storageHash: proof.storageHash,
+        slots: proof.storageProof.map((slot: any) => [
+          slot.value,
+          slot.proof.length,
+        ]),
+      };
+    };
+    assert.deepEqual(await proofAt("0x1"), {
+      root: blocks[1].stateRoot,
+      nonce: "0x0",
+      storageHash: `0x${"00".repeat(64)}`,
+      slots: [
+        ["0x0", 0],
+        ["0x0", 0],
+      ],
+    });
+    assert.deepEqual(await proofAt("0x2"), {
+      root: blocks[2].stateRoot,
+      nonce: "0x1",
+      // The storage root go-qrl gave for the contract as it was created.
+      storageHash:
+        "0x8e4a61ac7d5b2ae33a4fbe20f280bbd819dbdaa287c96cd51c17d2c7fd5fa15d" +
+        "76efd5f5ef2ee100300e780427acbd55da976a29e12111d4ce7c7191a3a85a07",
+      slots: [
+        ["0x7", 2],
+        ["0x0", 1],
+      ],
+    });
+    assert.deepEqual(await proofAt(blocks[4].hash), {
+      root: blocks[4].stateRoot,
+      nonce: "0x1",
+      // The storage root go-qrl gave for it once its slot 1 was written.
+      storageHash: fsExtra
+        .readJsonSync(
+          path.join(__dirname, "fixtures", "go-qrl-trie-proofs.json")
+        )
+        .find((one: any) => one.name === "storage").root,
+      slots: [
+        ["0x7", 2],
+        ["0x2a", 2],
+      ],
+    });
+
+    // As on a go-qrl chain that mines by itself, the latest block is the
+    // safe one, and the finalized one is the last that ended an epoch of 32
+    // blocks: here, the genesis.
+    const tagged = async (tag: string) => [
+      (await ask("qrl_getBlockByNumber", tag, false)).number,
+      (await ask("qrl_getHeaderByNumber", tag)).number,
+      await ask("qrl_getBalance", RECEIVER, tag),
+      await ask("qrl_getTransactionCount", SENDER, tag),
+      await ask("qrl_getCode", store, tag),
+      await ask("qrl_getStorageAt", store, "0x1", tag),
+      await ask("qrl_call", { to: store }, tag),
+      await ask("qrl_estimateGas", { from: SENDER, to: RECEIVER }, tag),
+      await ask("qrl_getBlockTransactionCountByNumber", tag),
+      await ask("qrl_getLogs", { fromBlock: tag, toBlock: tag }),
+      (await ask("qrl_feeHistory", "0x1", tag, [])).oldestBlock,
+      (await ask("qrl_getProof", RECEIVER, [], tag)).balance,
+      (await ask("qrl_createAccessList", { from: SENDER, to: RECEIVER }, tag))
+        .gasUsed,
+      (await ask("qrl_getBlockReceipts", tag)).length,
+      (await ask("qrl_getTransactionByBlockNumberAndIndex", tag, "0x0"))
+        ?.hash ?? null,
+      (await ask("debug_traceCall", { from: SENDER, to: RECEIVER }, tag)).gas,
+    ];
+    assert.deepEqual(await tagged("finalized"), [
+      "0x0",
+      "0x0",
+      "0x0",
+      "0x0",
+      "0x",
+      word(0),
+      "0x",
+      "0x5208",
+      "0x0",
+      [],
+      "0x0",
+      "0x0",
+      "0x5208",
+      0,
+      null,
+      21000,
+    ]);
+    assert.deepEqual(await tagged("safe"), [
+      "0x4",
+      "0x4",
+      "0x5",
+      "0x4",
+      "0x602a6001555f545f5260405f",
+      word(0x2a),
+      "0x",
+      "0x5208",
+      "0x1",
+      [],
+      "0x4",
+      "0x5",
+      "0x5208",
+      1,
+      called.transactionHash,
+      21000,
+    ]);
+    assert.equal(
+      await ask(
+        "qrl_getRawTransactionByBlockNumberAndIndex",
+        "finalized",
+        "0x0"
+      ),
+      "0x"
+    );
+    // A filter waits for blocks to come, which those two are not.
+    for (const criteria of [
+      { fromBlock: "safe" },
+      { fromBlock: "finalized" },
+      { toBlock: "safe" },
+      { fromBlock: "0x1", toBlock: "finalized" },
+    ]) {
+      const error = await refusal("qrl_newFilter", criteria);
+      assert.equal(error.message, "invalid block range params");
+      assert.equal(error.code, -32000);
+    }
+
+    // The state of a block that mined nothing is that of the one before it.
+    await ask("qrl_mine");
+    await send({ to: RECEIVER, value: "0x1", gas: "0x5208" });
+    assert.deepEqual(
+      [
+        await ask("qrl_getBalance", RECEIVER, "0x4"),
+        await ask("qrl_getBalance", RECEIVER, "0x5"),
+        await ask("qrl_getBalance", RECEIVER, "0x6"),
+        await ask("qrl_getBalance", RECEIVER, "latest"),
+      ],
+      ["0x5", "0x5", "0x6", "0x6"]
+    );
+
+    // What was reverted to is the chain that is asked.
+    const snapshot = await ask("qrl_snapshot");
+    await send({ to: RECEIVER, value: "0x1", gas: "0x5208" });
+    assert.equal(await ask("qrl_getBalance", RECEIVER, "0x7"), "0x7");
+    await ask("qrl_revert", snapshot);
+    assert.equal(
+      (await refusal("qrl_getBalance", RECEIVER, "0x7")).message,
+      "header not found"
+    );
+    assert.equal(await ask("qrl_getBalance", RECEIVER, "0x5"), "0x5");
+
+    assert.deepEqual(await ask("rpc_modules"), {
+      debug: "1.0",
+      net: "1.0",
+      qrl: "1.0",
+      rpc: "1.0",
+      txpool: "1.0",
+      web3: "1.0",
+    });
+    const tooMany = await refusal("rpc_modules", 1);
+    assert.equal(tooMany.message, "too many arguments, want at most 0");
+    assert.equal(tooMany.code, -32602);
+  });
+
   it("runs a call as go-qrl runs one", async () => {
     const STRANGER = `Q${"0a".repeat(64)}`;
     const provider = new KorythosQrvmProvider({

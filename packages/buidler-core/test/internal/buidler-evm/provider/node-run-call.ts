@@ -328,6 +328,10 @@ class StateManager {
 
   public constructor(_options: any) {}
 
+  public shallowCopy(): this {
+    return this;
+  }
+
   public async getStateRoot(): Promise<Uint8Array> {
     return new Uint8Array(64).fill(7);
   }

@@ -14,6 +14,7 @@ import {
   QRLInstalledFilter,
   QRLLogFilter,
   QRLSubscription,
+  refuseUnsettledTags,
   resolveInstalledFilterMinimum,
   resolveInstalledFilterStart,
   resolveLogFilterBlock,
@@ -94,6 +95,8 @@ export interface LocalAccount {
 
 export interface RunCallOptions {
   usePendingState?: boolean;
+  /** An older block, to run the call in it, on the state it left. */
+  block?: Block;
   traceListener?: any;
   emitConsoleLogs?: boolean;
 }
@@ -135,6 +138,8 @@ export interface MineBlockOptions {
 
 export interface EstimateGasOptions {
   usePendingState?: boolean;
+  /** An older block, to estimate in it, on the state it left. */
+  block?: Block;
 }
 
 export interface EstimateGasResult {
@@ -499,7 +504,7 @@ export class KorythosNode extends EventEmitter {
   public async traceCallFrames(
     transaction: any,
     sender: any,
-    options: { usePendingState?: boolean } = {}
+    options: { usePendingState?: boolean; block?: Block } = {}
   ): Promise<QrlTraceFrame> {
     const createFrameCollector = this._runtime.vmQrl.createFrameCollector;
     if (createFrameCollector === undefined) {
@@ -509,7 +514,7 @@ export class KorythosNode extends EventEmitter {
     const root = createRootTraceFrame(transaction, sender);
     const collector = createFrameCollector(root);
     const result = await this.runCall(transaction, sender, {
-      usePendingState: options.usePendingState,
+      ...options,
       traceListener: collector.listener,
       emitConsoleLogs: false,
     });
@@ -536,30 +541,12 @@ export class KorythosNode extends EventEmitter {
 
     const root = createRootTraceFrame(transaction, sender);
     const collector = createFrameCollector(root);
-    const latestBlock = await this._getLatestBlock();
-    const one: bigint = (global as any).BigInt(1);
-    const stateManager =
-      options.usePendingState === true
-        ? this._pendingStateManager ?? this._stateManager
-        : this._stateManager;
+    const stateManager = await this._getStateManager(options);
     const execution = await this._runTxAndRevertMutations(transaction, {
       sender,
       stateManager,
       vm: this._createVm(stateManager, false, collector.listener),
-      context: {
-        chainId: this._context.chainId ?? one,
-        baseFee: this._baseFeeAfter(latestBlock),
-        coinbase: this._context.coinbase ?? latestBlock.header.coinbase,
-        blockNumber: (latestBlock.header.number as bigint) + one,
-        timestamp:
-          this._context.timestamp ??
-          this._pendingBlockTimestamp ??
-          this._calculateNextBlockTimestamp(latestBlock),
-        gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
-        // As in go-qrl, an estimation that names no fee pays none.
-        noBaseFee: true,
-        ...(await this._getNextBlockEnvironment(latestBlock)),
-      },
+      context: await this._getEstimationContext(options.block),
     });
     if (execution.runTxResult !== undefined) {
       root.returnValue = execution.runTxResult.returnValue;
@@ -582,7 +569,7 @@ export class KorythosNode extends EventEmitter {
     transaction: any,
     sender: any,
     config: QrlTraceConfig = {},
-    options: { usePendingState?: boolean } = {}
+    options: { usePendingState?: boolean; block?: Block } = {}
   ): Promise<any> {
     const createRawStructLogCollector = this._runtime.vmQrl
       .createRawStructLogCollector;
@@ -592,7 +579,7 @@ export class KorythosNode extends EventEmitter {
     }
     const collector = createRawStructLogCollector(config);
     const result = await this.runCall(transaction, sender, {
-      usePendingState: options.usePendingState,
+      ...options,
       traceListener: collector.listener,
       emitConsoleLogs: false,
     });
@@ -637,38 +624,42 @@ export class KorythosNode extends EventEmitter {
     return this._failedStackTraces;
   }
 
-  public async getAccountBalance(address: any): Promise<bigint> {
-    return this._stateManager.getBalance(address);
+  // What the state holds is answered for the latest block, or for an older
+  // one that is named: of the state it left.
+
+  public async getAccountBalance(address: any, block?: Block): Promise<bigint> {
+    return (await this._getStateManager({ block })).getBalance(address);
   }
 
-  public async getAccountNonce(address: any): Promise<bigint> {
-    return this._stateManager.getNonce(address);
+  public async getAccountNonce(address: any, block?: Block): Promise<bigint> {
+    return (await this._getStateManager({ block })).getNonce(address);
   }
 
-  public async getCode(address: any): Promise<Uint8Array> {
-    return this._stateManager.getCode(address);
+  public async getCode(address: any, block?: Block): Promise<Uint8Array> {
+    return (await this._getStateManager({ block })).getCode(address);
   }
 
   public async getStorageAt(
     address: any,
-    key: Uint8Array
+    key: Uint8Array,
+    block?: Block
   ): Promise<Uint8Array> {
-    return this._stateManager.getStorage(address, key);
+    return (await this._getStateManager({ block })).getStorage(address, key);
   }
 
   /**
    * The proof of an account and of some of its storage slots, against the
-   * state root of the latest block, or of the pending one.
+   * state root of the latest block, of the pending one, or of an older one
+   * that is named.
    */
   public async getProof(
     address: any,
     storageKeys: Uint8Array[],
-    usePendingState: boolean
+    usePendingState: boolean,
+    block?: Block
   ): Promise<AccountProof> {
     return getAccountProof(
-      usePendingState
-        ? this._pendingStateManager ?? this._stateManager
-        : this._stateManager,
+      await this._getStateManager({ usePendingState, block }),
       address,
       storageKeys
     );
@@ -743,6 +734,7 @@ export class KorythosNode extends EventEmitter {
       );
     }
 
+    refuseUnsettledTags(criteria);
     const latest = await this.getLatestBlockNumber();
     return this._registerFilter({
       type: "log",
@@ -928,6 +920,7 @@ export class KorythosNode extends EventEmitter {
       );
     }
 
+    refuseUnsettledTags(criteria);
     const from = parseSubscriptionBound(criteria.fromBlock, "fromBlock");
     const to = parseSubscriptionBound(criteria.toBlock, "toBlock");
     if (from.kind === "latest" && to.kind === "number") {
@@ -978,31 +971,12 @@ export class KorythosNode extends EventEmitter {
       );
     }
 
-    const latestBlock = await this._getLatestBlock();
-    const one: bigint = (global as any).BigInt(1);
-    const latestBlockNumber: bigint = latestBlock.header.number;
-    const stateManager =
-      options.usePendingState === true
-        ? this._pendingStateManager ?? this._stateManager
-        : this._stateManager;
+    const stateManager = await this._getStateManager(options);
     const executionContext: GasEstimationExecutionContext = {
       sender,
       stateManager,
       vm: this._createVm(stateManager, false),
-      context: {
-        chainId: this._context.chainId ?? one,
-        baseFee: this._baseFeeAfter(latestBlock),
-        coinbase: this._context.coinbase ?? latestBlock.header.coinbase,
-        blockNumber: latestBlockNumber + one,
-        timestamp:
-          this._context.timestamp ??
-          this._pendingBlockTimestamp ??
-          this._calculateNextBlockTimestamp(latestBlock),
-        gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
-        // As in go-qrl, an estimation that names no fee pays none.
-        noBaseFee: true,
-        ...(await this._getNextBlockEnvironment(latestBlock)),
-      },
+      context: await this._getEstimationContext(options.block),
     };
     const upperTransaction = this._copyTransactionWithGasLimit(
       transaction,
@@ -1283,6 +1257,9 @@ export class KorythosNode extends EventEmitter {
     });
 
     await this._putBlock(block);
+    // The state a block starts from is kept for every block: it is the state
+    // the block before it left.
+    this._rememberStateBeforeBlock(block, this._stateManager.shallowCopy());
     this._consumeTimeControls(options.timestamp);
     this._notifyBlockSubscriptions(block);
     return block;
@@ -1304,9 +1281,7 @@ export class KorythosNode extends EventEmitter {
   ): Promise<RunCallResult> {
     const latestBlock = await this._getLatestBlock();
     const usePendingState = options.usePendingState === true;
-    const stateManager = usePendingState
-      ? this._pendingStateManager ?? this._stateManager
-      : this._stateManager;
+    const stateManager = await this._getStateManager(options);
     const vm =
       options.traceListener !== undefined
         ? this._createVm(
@@ -1316,8 +1291,13 @@ export class KorythosNode extends EventEmitter {
           )
         : stateManager === this._stateManager
         ? this._vm
+        : options.block !== undefined
+        ? this._createVm(stateManager)
         : this._pendingVm ?? this._createVm(stateManager);
-    const context = await this._getCallContext(latestBlock, usePendingState);
+    const context =
+      options.block !== undefined
+        ? await this._getBlockContext(options.block)
+        : await this._getCallContext(latestBlock, usePendingState);
 
     await stateManager.checkpoint();
     try {
@@ -1341,12 +1321,99 @@ export class KorythosNode extends EventEmitter {
   }
 
   /**
-   * The base fee a call is run with: that of the latest block, or of the one
-   * that comes after it for a call in the pending block.
+   * The base fee a call is run with: that of the latest block, of the one
+   * that comes after it for a call in the pending block, or of an older
+   * block that is named.
    */
-  public async getCallBaseFee(usePendingState: boolean): Promise<bigint> {
+  public async getCallBaseFee(
+    usePendingState: boolean,
+    block?: Block
+  ): Promise<bigint> {
+    if (block !== undefined) {
+      return block.header.baseFee;
+    }
     const latestBlock = await this._getLatestBlock();
     return (await this._getCallContext(latestBlock, usePendingState)).baseFee;
+  }
+
+  /**
+   * The state a request is answered from: that of the latest block, of the
+   * pending one, or the one an older block left. The last is what the block
+   * after it started from, which is kept for every block.
+   *
+   * What is run on it has to leave it as it was.
+   */
+  private async _getStateManager(of: {
+    usePendingState?: boolean;
+    block?: Block;
+  }): Promise<any> {
+    if (of.block === undefined) {
+      return of.usePendingState === true
+        ? this._pendingStateManager ?? this._stateManager
+        : this._stateManager;
+    }
+
+    const one: bigint = (global as any).BigInt(1);
+    const number: bigint = of.block.header.number;
+    const latestBlock = await this._getLatestBlock();
+    if (hashKey(latestBlock.hash()) === hashKey(of.block.hash())) {
+      return this._stateManager;
+    }
+    const next = await this._getBlock(number + one);
+    const state =
+      next === undefined ||
+      hashKey(next.header.parentHash) !== hashKey(of.block.hash())
+        ? undefined
+        : this._stateBeforeByBlock.get(hashKey(next.hash()));
+    if (state === undefined) {
+      throw new InvalidInputError(
+        `QRL state of block ${number.toString()} is not retained`
+      );
+    }
+    return state;
+  }
+
+  // The block an older call runs in: the block it names.
+  private async _getBlockContext(block: Block): Promise<any> {
+    const one: bigint = (global as any).BigInt(1);
+    return {
+      coinbase: block.header.coinbase,
+      blockNumber: block.header.number,
+      timestamp: block.header.timestamp,
+      gasLimit: block.header.gasLimit,
+      chainId: this._context.chainId ?? one,
+      baseFee: block.header.baseFee,
+      // As in go-qrl, a call that names no fee pays none.
+      noBaseFee: true,
+      ...(await this._getBlockEnvironment(
+        block.header.number,
+        block.header.random
+      )),
+    };
+  }
+
+  // The block an estimation runs in: the one that is mined next, or an older
+  // block that is named.
+  private async _getEstimationContext(block?: Block): Promise<any> {
+    if (block !== undefined) {
+      return this._getBlockContext(block);
+    }
+    const latestBlock = await this._getLatestBlock();
+    const one: bigint = (global as any).BigInt(1);
+    return {
+      chainId: this._context.chainId ?? one,
+      baseFee: this._baseFeeAfter(latestBlock),
+      coinbase: this._context.coinbase ?? latestBlock.header.coinbase,
+      blockNumber: (latestBlock.header.number as bigint) + one,
+      timestamp:
+        this._context.timestamp ??
+        this._pendingBlockTimestamp ??
+        this._calculateNextBlockTimestamp(latestBlock),
+      gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
+      // As in go-qrl, an estimation that names no fee pays none.
+      noBaseFee: true,
+      ...(await this._getNextBlockEnvironment(latestBlock)),
+    };
   }
 
   // The block a call runs in: the latest one, or the one that comes after it.

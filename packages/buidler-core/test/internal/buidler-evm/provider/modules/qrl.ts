@@ -176,17 +176,114 @@ describe("QRL module", function () {
       assert.instanceOf(error, InvalidInputError);
       assert.equal(error.message, "header not found");
     }
+  });
 
-    // An older block, of which the local network does not keep the state.
-    for (const blockTag of ["0x6", "0x0", "earliest"]) {
+  it("answers for the state of an older block, as go-qrl does", async function () {
+    // The latest block of the fake chain is block 7, and it has the blocks
+    // before it. The state an older block left is asked of the node.
+    const calls: any[] = [];
+    const estimates: any[] = [];
+    const stateBlocks: any[] = [];
+    const module = createModule({ calls, estimates, stateBlocks });
+    const numberOf = (state: any) => state?.header.number.toString();
+
+    for (const [blockTag, number] of [
+      ["0x6", "6"],
+      ["0x0", "0"],
+      ["earliest", "0"],
+      // As on a go-qrl chain that mines by itself, the block before the
+      // first of an epoch of 32 is the finalized one: here, the genesis.
+      ["finalized", "0"],
+      [{ blockNumber: "0x3" }, "3"],
+      // A block may be named by its hash, as it is or as EIP-1898 has it.
+      [`0x${"06".repeat(64)}`, "6"],
+      [{ blockHash: `0x${"06".repeat(64)}` }, "6"],
+      [{ blockHash: `0x${"06".repeat(64)}`, requireCanonical: true }, "6"],
+    ] as Array<[any, string]>) {
+      stateBlocks.length = 0;
+      calls.length = 0;
+      estimates.length = 0;
+      await module.processRequest("qrl_getBalance", [ADDRESS, blockTag]);
+      await module.processRequest("qrl_getTransactionCount", [
+        ADDRESS,
+        blockTag,
+      ]);
+      await module.processRequest("qrl_getCode", [ADDRESS, blockTag]);
+      await module.processRequest("qrl_getStorageAt", [
+        ADDRESS,
+        "0x0",
+        blockTag,
+      ]);
+      // The balance, the nonce, the code and the storage, each of that block.
+      assert.deepEqual(stateBlocks.map(numberOf), [
+        number,
+        number,
+        number,
+        number,
+      ]);
+
+      await module.processRequest("qrl_call", [
+        { from: ADDRESS, to: COINBASE },
+        blockTag,
+      ]);
+      await module.processRequest("qrl_estimateGas", [
+        { from: ADDRESS, to: COINBASE },
+        blockTag,
+      ]);
+      assert.isFalse(calls[0].options.usePendingState);
+      assert.equal(numberOf(calls[0].options.block), number);
+      assert.isFalse(estimates[0].options.usePendingState);
+      assert.equal(numberOf(estimates[0].options.block), number);
+    }
+
+    // The latest block is not an older one, however it is named.
+    for (const blockTag of [
+      "latest",
+      "safe",
+      "0x7",
+      `0x${"08".repeat(64)}`,
+      { blockHash: `0x${"08".repeat(64)}` },
+      { blockNumber: "latest" },
+      undefined,
+    ]) {
+      stateBlocks.length = 0;
+      calls.length = 0;
+      await module.processRequest(
+        "qrl_getBalance",
+        blockTag === undefined ? [ADDRESS] : [ADDRESS, blockTag]
+      );
+      assert.deepEqual(stateBlocks, [undefined]);
+      await module.processRequest("qrl_call", [
+        { from: ADDRESS, to: COINBASE },
+        blockTag,
+      ]);
+      assert.deepEqual(calls[0].options, { usePendingState: false });
+    }
+
+    for (const [blockTag, message, errorType] of [
+      [`0x${"ab".repeat(64)}`, "header for hash not found", InvalidInputError],
+      [
+        { blockHash: `0x${"ab".repeat(64)}` },
+        "header for hash not found",
+        InvalidInputError,
+      ],
+      [{ blockNumber: "0x8" }, "header not found", InvalidInputError],
+      [
+        { blockHash: `0x${"06".repeat(64)}`, blockNumber: "0x6" },
+        "invalid argument 1: cannot specify both BlockHash and BlockNumber, choose one or the other",
+        InvalidArgumentsError,
+      ],
+      [
+        {},
+        "invalid argument 1: must specify either BlockHash or BlockNumber",
+        InvalidArgumentsError,
+      ],
+    ] as Array<[any, string, any]>) {
       const error = await captureError(() =>
         module.processRequest("qrl_getBalance", [ADDRESS, blockTag])
       );
-      assert.instanceOf(error, InvalidInputError);
-      assert.match(
-        error.message,
-        /^Received unsupported QRL state block param/
-      );
+      assert.instanceOf(error, errorType);
+      assert.equal(error.message, message);
     }
   });
 
@@ -1237,12 +1334,12 @@ describe("QRL module", function () {
     );
   });
 
-  it("rejects historical state and malformed parameters", async function () {
+  it("rejects malformed parameters", async function () {
     const module = createModule();
 
     await assertRejects(
-      () => module.processRequest("qrl_getBalance", [ADDRESS, "earliest"]),
-      InvalidInputError
+      () => module.processRequest("qrl_getBalance", [ADDRESS, "soon"]),
+      InvalidArgumentsError
     );
     await assertRejects(
       () => module.processRequest("qrl_getBalance", []),
@@ -1451,6 +1548,8 @@ interface ModuleTestOptions {
   seenAddresses?: string[];
   createdTransactions?: Array<Record<string, any>>;
   calls?: any[];
+  /** The older blocks the state was asked of, or undefined for the latest. */
+  stateBlocks?: any[];
   callError?: Error;
   callBaseFee?: bigint;
   estimates?: any[];
@@ -1495,10 +1594,21 @@ function createModule(options: ModuleTestOptions = {}): QrlModule {
       getLatestBlockNumber: async () => bigint(7),
       getLatestBlock: async () => block,
       getPendingBlock: async () => pendingBlock,
+      // The chain has blocks 0 to 7. Block 7 is the fixture; an older one is
+      // only its number and its hash, which is its number in every byte.
       getBlockByNumber: async (number: bigint) =>
-        number === bigint(7) ? block : undefined,
+        number === bigint(7)
+          ? block
+          : // tslint:disable-next-line:strict-comparisons
+          number < bigint(7)
+          ? { header: { number }, hash: () => bytes(Number(number), 64) }
+          : undefined,
       getBlockByHash: async (hash: Uint8Array) =>
-        Buffer.from(hash).equals(Buffer.from(bytes(8))) ? block : undefined,
+        Buffer.from(hash).equals(Buffer.from(bytes(8)))
+          ? block
+          : hash[0] < 7 && hash.every((byte) => byte === hash[0])
+          ? { header: { number: bigint(hash[0]) }, hash: () => hash }
+          : undefined,
       getBlockByTransactionHash: async (hash: Uint8Array) =>
         Buffer.from(hash).equals(Buffer.from(bytes(4))) ? block : undefined,
       getIndexedTransactionByHash: async (hash: Uint8Array) =>
@@ -1512,9 +1622,15 @@ function createModule(options: ModuleTestOptions = {}): QrlModule {
       getBaseFee: async () => options.baseFee ?? bigint(0),
       getMaxPriorityFeePerGas: async () => options.suggestedTip ?? bigint(0),
       getBlockGasLimit: async () => bigint(1000),
-      getCode: async () => new Uint8Array([0x60, 0x01]),
+      getCode: async (_address: any, stateBlock?: any) => {
+        options.stateBlocks?.push(stateBlock);
+        return new Uint8Array([0x60, 0x01]);
+      },
       getPendingCode: async () => new Uint8Array([0x60, 0x02]),
-      getStorageAt: async () => bytes(5, 64),
+      getStorageAt: async (_address: any, _key: any, stateBlock?: any) => {
+        options.stateBlocks?.push(stateBlock);
+        return bytes(5, 64);
+      },
       getPendingStorageAt: async () => bytes(6, 64),
       newBlockFilter: async () => {
         options.filterOperations?.push({ type: "newBlockFilter" });
@@ -1635,16 +1751,18 @@ function createModule(options: ModuleTestOptions = {}): QrlModule {
           }
         );
       },
-      getAccountBalance: async (address: any) => {
+      getAccountBalance: async (address: any, stateBlock?: any) => {
         options.seenAddresses?.push(address.toString());
+        options.stateBlocks?.push(stateBlock);
         return bigint(10);
       },
       getPendingAccountBalance: async (address: any) => {
         options.seenAddresses?.push(address.toString());
         return options.pendingBalance ?? bigint(20);
       },
-      getAccountNonce: async (address: any) => {
+      getAccountNonce: async (address: any, stateBlock?: any) => {
         options.seenAddresses?.push(address.toString());
+        options.stateBlocks?.push(stateBlock);
         return bigint(2);
       },
       getPendingAccountNonce: async (address: any) => {

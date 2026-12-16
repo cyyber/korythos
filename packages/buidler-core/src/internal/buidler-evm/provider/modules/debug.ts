@@ -17,7 +17,12 @@ import {
   getCallRefusalMessage,
   getRefusalMessage,
 } from "../refusals";
-import { usesPendingState } from "../state-block";
+import {
+  BlockParam,
+  StateBlock,
+  stateBlockOf,
+  takeBlockParam,
+} from "../state-block";
 
 export interface DebugModuleConfig {
   chainId: bigint;
@@ -57,36 +62,35 @@ export class DebugModule {
 
   private _traceCallParams(
     params: any[]
-  ): [RpcCallRequest, OptionalBlockTag, QrlTraceConfig] {
+  ): [RpcCallRequest, BlockParam, QrlTraceConfig] {
     if (params.length < 1 || params.length > 3) {
       throw new InvalidArgumentsError(
         "debug_traceCall expects a call, optional block tag, and optional config"
       );
     }
+    const [rest, block] = takeBlockParam(params.slice(0, 2), 1);
     const [request, blockTag] = validateParams(
-      params.slice(0, 2),
+      rest,
       rpcCallRequest,
       optionalBlockTag
     );
-    return [request, blockTag, parseTraceConfig(params[2])];
+    return [request, block ?? blockTag, parseTraceConfig(params[2])];
   }
 
   private async _traceCallAction(
     request: RpcCallRequest,
-    blockTag: OptionalBlockTag,
+    block: BlockParam,
     traceConfig: QrlTraceConfig
   ): Promise<any> {
-    const usePendingState = await usesPendingState(blockTag, () =>
-      this._node.getLatestBlockNumber()
-    );
-    const { transaction, sender } = await this._createCall(
-      request,
-      usePendingState
-    );
+    const state = await stateBlockOf(block, this._node);
+    const { transaction, sender } = await this._createCall(request, state);
     try {
-      return await this._node.debugTraceCall(transaction, sender, traceConfig, {
-        usePendingState,
-      });
+      return await this._node.debugTraceCall(
+        transaction,
+        sender,
+        traceConfig,
+        state
+      );
     } catch (error) {
       if (getRefusalMessage(error) === undefined) {
         throw error;
@@ -95,10 +99,13 @@ export class DebugModule {
       const refusal = getCallRefusalMessage(error, {
         transaction,
         sender,
-        balance: usePendingState
+        balance: state.usePendingState
           ? await this._node.getPendingAccountBalance(sender)
-          : await this._node.getAccountBalance(sender),
-        baseFee: await this._node.getCallBaseFee(usePendingState),
+          : await this._node.getAccountBalance(sender, state.block),
+        baseFee: await this._node.getCallBaseFee(
+          state.usePendingState,
+          state.block
+        ),
         intrinsicGas: this._config.intrinsicGas?.(transaction),
       });
       throw new InvalidInputError(`tracing failed: ${refusal}`);
@@ -129,14 +136,14 @@ export class DebugModule {
    */
   private async _createCall(
     request: RpcCallRequest,
-    usePendingState: boolean
+    state: StateBlock
   ): Promise<{ transaction: any; sender: any }> {
     const sender = this._config.addressFromBytes(
       request.from ?? new Uint8Array(QRL_ADDRESS_BYTES)
     );
-    const nonce = usePendingState
+    const nonce = state.usePendingState
       ? await this._node.getPendingAccountNonce(sender)
-      : await this._node.getAccountNonce(sender);
+      : await this._node.getAccountNonce(sender, state.block);
     const transaction = this._config.createTransaction({
       chainId: this._config.chainId,
       nonce,

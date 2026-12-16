@@ -58,7 +58,14 @@ import {
   getCallRefusalMessage,
   getRefusalMessage,
 } from "../refusals";
-import { usesPendingState } from "../state-block";
+import {
+  BlockParam,
+  finalizedBlockNumber,
+  PENDING_STATE,
+  StateBlock,
+  stateBlockOf,
+  takeBlockParam,
+} from "../state-block";
 
 import { ModulesLogger } from "./logger";
 
@@ -318,15 +325,21 @@ export class QrlModule {
 
   // qrl_call
 
-  private _callParams(params: any[]): [RpcCallRequest, OptionalBlockTag] {
-    return validateParams(params, rpcCallRequest, optionalBlockTag);
+  private _callParams(params: any[]): [RpcCallRequest, BlockParam] {
+    const [rest, block] = takeBlockParam(params, 1);
+    const [request, tag] = validateParams(
+      rest,
+      rpcCallRequest,
+      optionalBlockTag
+    );
+    return [request, block ?? tag];
   }
 
   private async _callAction(
     request: RpcCallRequest,
-    blockTag: OptionalBlockTag
+    block: BlockParam
   ): Promise<string> {
-    const usePendingState = await this._usesPendingState(blockTag);
+    const state = await this._stateOf(block);
 
     // As go-qrl does, a call is run as a transaction of which nothing is
     // kept: with the gas limit of a call, from the zero address if it names
@@ -334,16 +347,16 @@ export class QrlModule {
     const gas = getCallGasLimit(request.gas);
     const { transaction, sender } = await this._createTransaction(
       { ...this._withSender(request), gas },
-      usePendingState,
+      state,
       gas
     );
-    const result = await this._runCall(transaction, sender, usePendingState);
+    const result = await this._runCall(transaction, sender, state);
 
     this._logCall(transaction, sender);
 
     if (result.exceptionError !== undefined && this._throwOnCallFailures) {
       const traceFrame = this._stackTracesEnabled
-        ? await this._traceCallFailure(transaction, sender, usePendingState)
+        ? await this._traceCallFailure(transaction, sender, state)
         : undefined;
       throw createExecutionError(
         result.exceptionError,
@@ -378,15 +391,14 @@ export class QrlModule {
   // qrl_createAccessList
 
   // As in go-qrl, the block may be named by its hash too.
-  private _createAccessListParams(
-    params: any[]
-  ): [RpcCallRequest, BlockTag | Uint8Array | undefined] {
-    if (params.length === 2 && isBlockHash(params[1])) {
-      const [request] = validateParams([params[0]], rpcCallRequest);
-      const [hash] = validateParams([params[1]], rpcHash);
-      return [request, hash];
-    }
-    return validateParams(params, rpcCallRequest, optionalBlockTag);
+  private _createAccessListParams(params: any[]): [RpcCallRequest, BlockParam] {
+    const [rest, block] = takeBlockParam(params, 1);
+    const [request, tag] = validateParams(
+      rest,
+      rpcCallRequest,
+      optionalBlockTag
+    );
+    return [request, block ?? tag];
   }
 
   /**
@@ -402,9 +414,9 @@ export class QrlModule {
    */
   private async _createAccessListAction(
     request: RpcCallRequest,
-    block: BlockTag | Uint8Array | undefined
+    block: BlockParam
   ): Promise<RpcAccessListOutput> {
-    const usePendingState = await this._usesPendingStateOf(block ?? "pending");
+    const state = await this._stateOf(block ?? "pending");
     const contractAddressOf = this._config.contractAddressOf;
     if (contractAddressOf === undefined) {
       throw new InvalidInputError("QRL contract addresses are unavailable");
@@ -447,7 +459,7 @@ export class QrlModule {
       let result: RunCallResult;
       try {
         result = await this._node.runCall(transaction, sender, {
-          usePendingState,
+          ...state,
           traceListener: tracer.listener,
           emitConsoleLogs: false,
         });
@@ -458,10 +470,11 @@ export class QrlModule {
         const refusal = getCallRefusalMessage(error, {
           transaction,
           sender,
-          balance: usePendingState
-            ? await this._node.getPendingAccountBalance(sender)
-            : await this._node.getAccountBalance(sender),
-          baseFee: await this._node.getCallBaseFee(usePendingState),
+          balance: await this._balanceAt(sender, state),
+          baseFee: await this._node.getCallBaseFee(
+            state.usePendingState,
+            state.block
+          ),
           intrinsicGas: this._config.intrinsicGas?.(transaction),
         });
         throw new InvalidInputError(
@@ -498,18 +511,22 @@ export class QrlModule {
 
   // qrl_estimateGas
 
-  private _estimateGasParams(
-    params: any[]
-  ): [RpcCallRequest, OptionalBlockTag] {
-    return validateParams(params, rpcCallRequest, optionalBlockTag);
+  private _estimateGasParams(params: any[]): [RpcCallRequest, BlockParam] {
+    const [rest, block] = takeBlockParam(params, 1);
+    const [request, tag] = validateParams(
+      rest,
+      rpcCallRequest,
+      optionalBlockTag
+    );
+    return [request, block ?? tag];
   }
 
   private async _estimateGasAction(
     request: RpcCallRequest,
-    blockTag: OptionalBlockTag
+    block: BlockParam
   ): Promise<string> {
     return numberToRpcQuantity(
-      await this._estimateGas(request, await this._usesPendingState(blockTag))
+      await this._estimateGas(request, await this._stateOf(block))
     );
   }
 
@@ -567,10 +584,12 @@ export class QrlModule {
     if (newestBlock === "pending") {
       pendingBlock = await this._node.getPendingBlock();
       last = head + one;
-    } else if (newestBlock === "latest") {
+    } else if (newestBlock === "latest" || newestBlock === "safe") {
       last = head;
     } else if (newestBlock === "earliest") {
       last = zero;
+    } else if (newestBlock === "finalized") {
+      last = finalizedBlockNumber(head);
     } else {
       // tslint:disable-next-line:strict-comparisons
       if (head < newestBlock) {
@@ -671,20 +690,19 @@ export class QrlModule {
 
   // qrl_getBalance
 
-  private _getBalanceParams(params: any[]): [Uint8Array, OptionalBlockTag] {
-    return validateParams(params, rpcAddress, optionalBlockTag);
+  private _getBalanceParams(params: any[]): [Uint8Array, BlockParam] {
+    const [rest, block] = takeBlockParam(params, 1);
+    const [address, tag] = validateParams(rest, rpcAddress, optionalBlockTag);
+    return [address, block ?? tag];
   }
 
   private async _getBalanceAction(
     addressBytes: Uint8Array,
-    blockTag: OptionalBlockTag
+    block: BlockParam
   ): Promise<string> {
-    const usePendingState = await this._usesPendingState(blockTag);
+    const state = await this._stateOf(block);
     const address = this._config.addressFromBytes(addressBytes);
-    const balance = usePendingState
-      ? await this._node.getPendingAccountBalance(address)
-      : await this._node.getAccountBalance(address);
-    return numberToRpcQuantity(balance);
+    return numberToRpcQuantity(await this._balanceAt(address, state));
   }
 
   // qrl_getBlockByHash
@@ -727,14 +745,11 @@ export class QrlModule {
 
   // As in go-qrl, the block is named by its number, a tag or its hash.
   private _getBlockReceiptsParams(params: any[]): [BlockTag | Uint8Array] {
-    if (
-      params.length === 1 &&
-      typeof params[0] === "string" &&
-      params[0].length === 2 + 2 * BLOCK_HASH_BYTES
-    ) {
-      return validateParams(params, rpcHash);
+    const [rest, block] = takeBlockParam(params, 0);
+    if (block !== undefined && params.length === 1) {
+      return [block];
     }
-    return validateParams(params, rpcBlockTag);
+    return validateParams(rest, rpcBlockTag);
   }
 
   /**
@@ -822,19 +837,21 @@ export class QrlModule {
 
   // qrl_getCode
 
-  private _getCodeParams(params: any[]): [Uint8Array, OptionalBlockTag] {
-    return validateParams(params, rpcAddress, optionalBlockTag);
+  private _getCodeParams(params: any[]): [Uint8Array, BlockParam] {
+    const [rest, block] = takeBlockParam(params, 1);
+    const [address, tag] = validateParams(rest, rpcAddress, optionalBlockTag);
+    return [address, block ?? tag];
   }
 
   private async _getCodeAction(
     addressBytes: Uint8Array,
-    blockTagValue: OptionalBlockTag
+    block: BlockParam
   ): Promise<string> {
-    const usePendingState = await this._usesPendingState(blockTagValue);
+    const state = await this._stateOf(block);
     const address = this._config.addressFromBytes(addressBytes);
-    const code = usePendingState
+    const code = state.usePendingState
       ? await this._node.getPendingCode(address)
-      : await this._node.getCode(address);
+      : await this._node.getCode(address, state.block);
     return bufferToRpcData(code);
   }
 
@@ -928,9 +945,8 @@ export class QrlModule {
       );
     }
     const slots = given.map(parseStorageSlot);
-    const [block] = isBlockHash(params[2])
-      ? validateParams([params[2]], rpcHash)
-      : validateParams([params[2]], rpcBlockTag);
+    const [rest, hash] = takeBlockParam(params, 2);
+    const block = hash ?? validateParams([rest[2]], rpcBlockTag)[0];
     return [address, slots, block];
   }
 
@@ -945,12 +961,13 @@ export class QrlModule {
     slots: StorageSlotParam[],
     block: BlockTag | Uint8Array
   ): Promise<RpcProofOutput> {
-    const usePendingState = await this._usesPendingStateOf(block);
+    const state = await this._stateOf(block);
     const address = this._config.addressFromBytes(addressBytes);
     const proof = await this._node.getProof(
       address,
       slots.map((slot) => slot.key),
-      usePendingState
+      state.usePendingState,
+      state.block
     );
     return {
       address: address.toString(),
@@ -1008,20 +1025,27 @@ export class QrlModule {
 
   private _getStorageAtParams(
     params: any[]
-  ): [Uint8Array, Uint8Array, OptionalBlockTag] {
-    return validateParams(params, rpcAddress, rpcStorageKey, optionalBlockTag);
+  ): [Uint8Array, Uint8Array, BlockParam] {
+    const [rest, block] = takeBlockParam(params, 2);
+    const [address, key, tag] = validateParams(
+      rest,
+      rpcAddress,
+      rpcStorageKey,
+      optionalBlockTag
+    );
+    return [address, key, block ?? tag];
   }
 
   private async _getStorageAtAction(
     addressBytes: Uint8Array,
     key: Uint8Array,
-    blockTagValue: OptionalBlockTag
+    block: BlockParam
   ): Promise<string> {
-    const usePendingState = await this._usesPendingState(blockTagValue);
+    const state = await this._stateOf(block);
     const address = this._config.addressFromBytes(addressBytes);
-    const value = usePendingState
+    const value = state.usePendingState
       ? await this._node.getPendingStorageAt(address, key)
-      : await this._node.getStorageAt(address, key);
+      : await this._node.getStorageAt(address, key, state.block);
     return bufferToRpcData(value);
   }
 
@@ -1090,22 +1114,19 @@ export class QrlModule {
 
   // qrl_getTransactionCount
 
-  private _getTransactionCountParams(
-    params: any[]
-  ): [Uint8Array, OptionalBlockTag] {
-    return validateParams(params, rpcAddress, optionalBlockTag);
+  private _getTransactionCountParams(params: any[]): [Uint8Array, BlockParam] {
+    const [rest, block] = takeBlockParam(params, 1);
+    const [address, tag] = validateParams(rest, rpcAddress, optionalBlockTag);
+    return [address, block ?? tag];
   }
 
   private async _getTransactionCountAction(
     addressBytes: Uint8Array,
-    blockTag: OptionalBlockTag
+    block: BlockParam
   ): Promise<string> {
-    const usePendingState = await this._usesPendingState(blockTag);
+    const state = await this._stateOf(block);
     const address = this._config.addressFromBytes(addressBytes);
-    const nonce = usePendingState
-      ? await this._node.getPendingAccountNonce(address)
-      : await this._node.getAccountNonce(address);
-    return numberToRpcQuantity(nonce);
+    return numberToRpcQuantity(await this._nonceAt(address, state));
   }
 
   // qrl_getTransactionReceipt
@@ -1354,7 +1375,7 @@ export class QrlModule {
     // As in go-qrl, a transaction that names no gas limit gets the gas it is
     // estimated to need.
     const gas: bigint =
-      request.gas ?? (await this._estimateGas(withFees, true));
+      request.gas ?? (await this._estimateGas(withFees, PENDING_STATE));
 
     if (
       request.chainId !== undefined &&
@@ -1365,12 +1386,17 @@ export class QrlModule {
       );
     }
 
-    return this._createTransaction({ ...withFees, gas }, true, gas, true);
+    return this._createTransaction(
+      { ...withFees, gas },
+      PENDING_STATE,
+      gas,
+      true
+    );
   }
 
   private async _createTransaction(
     request: QrlExecutionRequest,
-    usePendingState: boolean,
+    state: StateBlock,
     defaultGasLimit: bigint,
     fillFees: boolean = false
   ): Promise<{ transaction: any; sender: any }> {
@@ -1380,11 +1406,7 @@ export class QrlModule {
       );
     }
     const sender = this._config.addressFromBytes(request.from);
-    const nonce =
-      request.nonce ??
-      (usePendingState
-        ? await this._node.getPendingAccountNonce(sender)
-        : await this._node.getAccountNonce(sender));
+    const nonce = request.nonce ?? (await this._nonceAt(sender, state));
     const gasLimit = request.gas ?? defaultGasLimit;
     const { gasTipCap, gasFeeCap } = await this._resolveFees(request, fillFees);
     const transaction = this._config.createTransaction({
@@ -1483,9 +1505,9 @@ export class QrlModule {
    */
   private async _estimateGas(
     request: QrlExecutionRequest,
-    usePendingState: boolean
+    state: StateBlock
   ): Promise<bigint> {
-    const highest = await this._highestGasLimitOf(request, usePendingState);
+    const highest = await this._highestGasLimitOf(request, state);
     // tslint:disable-next-line:strict-comparisons
     if (highest <= (global as any).BigInt(0)) {
       throw new QrlExecutionError(
@@ -1495,12 +1517,10 @@ export class QrlModule {
 
     const { transaction, sender } = await this._createTransaction(
       { ...this._withSender(request), gas: highest },
-      usePendingState,
+      state,
       highest
     );
-    const result = await this._node.estimateGas(transaction, sender, {
-      usePendingState,
-    });
+    const result = await this._node.estimateGas(transaction, sender, state);
     if (
       result.error !== undefined ||
       result.runTxResult?.executionError !== undefined ||
@@ -1511,22 +1531,13 @@ export class QrlModule {
       // more gas would not help: nothing is there to trace.
       const refusal = isIntrinsicGasTooLow(error)
         ? undefined
-        : await this._getCallRefusal(
-            error,
-            transaction,
-            sender,
-            usePendingState
-          );
+        : await this._getCallRefusal(error, transaction, sender, state);
       if (refusal !== undefined) {
         throw new QrlExecutionError(refusal);
       }
 
       const traceFrame = this._stackTracesEnabled
-        ? await this._traceEstimateGasFailure(
-            transaction,
-            sender,
-            usePendingState
-          )
+        ? await this._traceEstimateGasFailure(transaction, sender, state)
         : undefined;
       // As go-qrl says it: no gas limit up to the highest one is enough.
       throw isOutOfGas(error) || isIntrinsicGasTooLow(error)
@@ -1555,7 +1566,7 @@ export class QrlModule {
    */
   private async _highestGasLimitOf(
     request: QrlExecutionRequest,
-    usePendingState: boolean
+    state: StateBlock
   ): Promise<bigint> {
     const zero: bigint = (global as any).BigInt(0);
     const blockGasLimit = await this._node.getBlockGasLimit();
@@ -1569,9 +1580,7 @@ export class QrlModule {
     }
 
     const sender = this._config.addressFromBytes(request.from);
-    let available: bigint = usePendingState
-      ? await this._node.getPendingAccountBalance(sender)
-      : await this._node.getAccountBalance(sender);
+    let available: bigint = await this._balanceAt(sender, state);
     if (request.value !== undefined) {
       // tslint:disable-next-line:strict-comparisons
       if (request.value >= available) {
@@ -1664,18 +1673,16 @@ export class QrlModule {
   private async _runCall(
     transaction: any,
     sender: any,
-    usePendingState: boolean
+    state: StateBlock
   ): Promise<RunCallResult> {
     try {
-      return await this._node.runCall(transaction, sender, {
-        usePendingState,
-      });
+      return await this._node.runCall(transaction, sender, state);
     } catch (error) {
       const refusal = await this._getCallRefusal(
         error,
         transaction,
         sender,
-        usePendingState
+        state
       );
       if (refusal === undefined) {
         throw error;
@@ -1692,7 +1699,7 @@ export class QrlModule {
     error: any,
     transaction: any,
     sender: any,
-    usePendingState: boolean
+    state: StateBlock
   ): Promise<string | undefined> {
     if (getRefusalMessage(error) === undefined) {
       return undefined;
@@ -1701,10 +1708,11 @@ export class QrlModule {
     const refusal = getCallRefusalMessage(error, {
       transaction,
       sender,
-      balance: usePendingState
-        ? await this._node.getPendingAccountBalance(sender)
-        : await this._node.getAccountBalance(sender),
-      baseFee: await this._node.getCallBaseFee(usePendingState),
+      balance: await this._balanceAt(sender, state),
+      baseFee: await this._node.getCallBaseFee(
+        state.usePendingState,
+        state.block
+      ),
       intrinsicGas: this._config.intrinsicGas?.(transaction),
     });
     return `err: ${refusal} (supplied gas ${transaction.gasLimit})`;
@@ -1722,12 +1730,10 @@ export class QrlModule {
   private async _traceCallFailure(
     transaction: any,
     sender: any,
-    usePendingState: boolean
+    state: StateBlock
   ): Promise<any | undefined> {
     try {
-      return await this._node.traceCallFrames(transaction, sender, {
-        usePendingState,
-      });
+      return await this._node.traceCallFrames(transaction, sender, state);
     } catch (_error) {
       this._node.recordStackTraceFailure();
       return undefined;
@@ -1737,12 +1743,14 @@ export class QrlModule {
   private async _traceEstimateGasFailure(
     transaction: any,
     sender: any,
-    usePendingState: boolean
+    state: StateBlock
   ): Promise<any | undefined> {
     try {
-      return await this._node.traceEstimateGasFrames(transaction, sender, {
-        usePendingState,
-      });
+      return await this._node.traceEstimateGasFrames(
+        transaction,
+        sender,
+        state
+      );
     } catch (_error) {
       this._node.recordStackTraceFailure();
       return undefined;
@@ -1801,7 +1809,8 @@ export class QrlModule {
   }
 
   private async _resolveBlock(tag: BlockTag): Promise<Block | undefined> {
-    if (tag === "latest") {
+    // As on a go-qrl chain that mines by itself, the latest block is safe.
+    if (tag === "latest" || tag === "safe") {
       return this._node.getLatestBlock();
     }
     if (tag === "pending") {
@@ -1809,6 +1818,11 @@ export class QrlModule {
     }
     if (tag === "earliest") {
       return this._node.getBlockByNumber((global as any).BigInt(0));
+    }
+    if (tag === "finalized") {
+      return this._node.getBlockByNumber(
+        finalizedBlockNumber(await this._node.getLatestBlockNumber())
+      );
     }
     return this._node.getBlockByNumber(tag);
   }
@@ -1844,24 +1858,21 @@ export class QrlModule {
     );
   }
 
-  /**
-   * Like _usesPendingState, for a block that may be named by its hash too.
-   */
-  private async _usesPendingStateOf(
-    block: BlockTag | Uint8Array
-  ): Promise<boolean> {
-    if (!(block instanceof Uint8Array)) {
-      return this._usesPendingState(block);
-    }
-    const found = await this._node.getBlockByHash(block);
-    if (found === undefined) {
-      throw new InvalidInputError("header for hash not found");
-    }
-    return this._usesPendingState(found.header.number);
+  // The block whose state a request asks for.
+  private _stateOf(block: BlockParam): Promise<StateBlock> {
+    return stateBlockOf(block, this._node);
   }
 
-  private _usesPendingState(blockTag: OptionalBlockTag): Promise<boolean> {
-    return usesPendingState(blockTag, () => this._node.getLatestBlockNumber());
+  private async _balanceAt(address: any, state: StateBlock): Promise<bigint> {
+    return state.usePendingState
+      ? this._node.getPendingAccountBalance(address)
+      : this._node.getAccountBalance(address, state.block);
+  }
+
+  private async _nonceAt(address: any, state: StateBlock): Promise<bigint> {
+    return state.usePendingState
+      ? this._node.getPendingAccountNonce(address)
+      : this._node.getAccountNonce(address, state.block);
   }
 }
 
@@ -1950,10 +1961,6 @@ function bytesToRpcQuantity(bytes: Uint8Array): string {
 }
 
 // A block hash, as a parameter that may also be a block number or a tag.
-function isBlockHash(value: unknown): boolean {
-  return typeof value === "string" && value.length === 2 + 2 * BLOCK_HASH_BYTES;
-}
-
 /**
  * What go-qrl says of an execution that failed without reverting, for what
  * the QRL runtime says of it. `returnValue` is what the execution returned:

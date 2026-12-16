@@ -2,7 +2,7 @@ import { keccak_512 } from "js-sha3";
 
 import { toQrlChecksumAddress } from "../../qrl/address";
 
-import { InvalidArgumentsError } from "./errors";
+import { InvalidArgumentsError, InvalidInputError } from "./errors";
 import {
   LogAddress,
   LogTopics,
@@ -11,6 +11,7 @@ import {
   validateParams,
 } from "./input";
 import { bufferToRpcData, numberToRpcQuantity, RpcLogOutput } from "./output";
+import { finalizedBlockNumber } from "./state-block";
 
 // tslint:disable only-korythos-error no-bitwise strict-comparisons
 
@@ -132,7 +133,26 @@ export function parseSubscriptionBound(
       `qrl_subscribe logs ${name} cannot be 'pending'`
     );
   }
+  if (value === "safe" || value === "finalized") {
+    throw new InvalidInputError("invalid block range params");
+  }
   return { kind: "number", value };
+}
+
+/**
+ * As go-qrl does, refuses a filter that is installed, or a subscription,
+ * from or to the safe or the finalized block: those are blocks to ask about,
+ * as qrl_getLogs does, and not ones to wait for.
+ */
+export function refuseUnsettledTags(criteria: {
+  fromBlock?: OptionalBlockTag;
+  toBlock?: OptionalBlockTag;
+}): void {
+  for (const value of [criteria.fromBlock, criteria.toBlock]) {
+    if (value === "safe" || value === "finalized") {
+      throw new InvalidInputError("invalid block range params");
+    }
+  }
 }
 
 export interface ResolvedLogFilterBlock {
@@ -157,6 +177,12 @@ export function resolveLogFilterBlock(
   if (value === "earliest") {
     return { number: BIGINT_ZERO, includesPending: false };
   }
+  if (value === "safe") {
+    return { number: latest, includesPending: false };
+  }
+  if (value === "finalized") {
+    return { number: finalizedBlockNumber(latest), includesPending: false };
+  }
   return { number: value, includesPending: false };
 }
 
@@ -170,6 +196,9 @@ export function resolveInstalledFilterStart(
   if (value === "earliest") {
     return BIGINT_ZERO;
   }
+  if (value === "safe" || value === "finalized") {
+    throw new InvalidInputError("invalid block range params");
+  }
   return value;
 }
 
@@ -181,6 +210,9 @@ export function resolveInstalledFilterMinimum(value: OptionalBlockTag): bigint {
     value === "earliest"
   ) {
     return BIGINT_ZERO;
+  }
+  if (value === "safe" || value === "finalized") {
+    throw new InvalidInputError("invalid block range params");
   }
   return value;
 }

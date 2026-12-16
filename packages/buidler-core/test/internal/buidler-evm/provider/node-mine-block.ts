@@ -143,6 +143,10 @@ function createRuntime(generatedRoots: any[][] = []): QrlNodeRuntime {
   class StateManager {
     public constructor(_options: any) {}
 
+    public shallowCopy(): this {
+      return this;
+    }
+
     public async getStateRoot(): Promise<Uint8Array> {
       return root(7);
     }

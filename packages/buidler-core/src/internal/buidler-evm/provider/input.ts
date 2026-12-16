@@ -117,8 +117,10 @@ export const blockTag = t.union([
   rpcQuantity,
   t.keyof({
     earliest: null,
+    finalized: null,
     latest: null,
     pending: null,
+    safe: null,
   }),
 ]);
 

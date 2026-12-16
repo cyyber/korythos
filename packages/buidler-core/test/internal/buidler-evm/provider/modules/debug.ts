@@ -109,7 +109,8 @@ describe("Debug module", function () {
   });
 
   it("rejects unsupported trace options and state tags", async function () {
-    const module = createModule([]);
+    const calls: any[] = [];
+    const module = createModule(calls);
     const request = { from: FROM, to: TO };
 
     await assertRejects(
@@ -139,16 +140,18 @@ describe("Debug module", function () {
         ]),
       InvalidArgumentsError
     );
-    await assertRejects(
-      () => module.processRequest("debug_traceCall", [request, "0x0"]),
-      InvalidInputError
-    );
     // The latest block may be named by its number, and one that does not
     // exist yet is refused in the words of go-qrl.
     assert.deepEqual(
       await module.processRequest("debug_traceCall", [request, "0x4"]),
       { kind: "call-trace" }
     );
+    // An older block is traced in, on the state it left.
+    calls.length = 0;
+    await module.processRequest("debug_traceCall", [request, "0x2"]);
+    const traced = calls.find((call) => call.method === "call");
+    assert.isFalse(traced.options.usePendingState);
+    assert.equal(traced.options.block.header.number.toString(), "2");
     try {
       await module.processRequest("debug_traceCall", [request, "0x5"]);
       assert.fail("a block that does not exist should be refused");
@@ -187,6 +190,11 @@ function createModule(calls: any[], callError?: Error): DebugModule {
     getCoinbaseAddress: async () => ({ id: "coinbase" }),
     getBlockGasLimit: async () => bigint(1000),
     getLatestBlockNumber: async () => bigint(4),
+    // The chain has blocks 0 to 4.
+    getBlockByNumber: async (number: bigint) =>
+      // tslint:disable-next-line:strict-comparisons
+      number <= bigint(4) ? { header: { number } } : undefined,
+    getBlockByHash: async () => undefined,
     getAccountBalance: async () => bigint(0),
     getPendingAccountBalance: async () => bigint(0),
     getCallBaseFee: async () => bigint(0),
