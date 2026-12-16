@@ -49,6 +49,7 @@ import {
   RpcFilledTransactionOutput,
   RpcHeaderOutput,
   RpcLogOutput,
+  RpcProofOutput,
   RpcTransactionOutput,
   RpcTransactionReceiptOutput,
 } from "../output";
@@ -214,6 +215,9 @@ export class QrlModule {
         return this._getRawTransactionByHashAction(
           ...this._getTransactionByHashParams(params)
         );
+
+      case "qrl_getProof":
+        return this._getProofAction(...this._getProofParams(params));
 
       case "qrl_getStorageAt":
         return this._getStorageAtAction(...this._getStorageAtParams(params));
@@ -890,6 +894,77 @@ export class QrlModule {
       throw new InvalidInputError("invalid block range params");
     }
     return this._node.getLogs(filter);
+  }
+
+  // qrl_getProof
+
+  // As go-qrl does, it wants all three: the account, the storage slots,
+  // which may be none or null, and the block, by its number, a tag or its
+  // hash. A slot is hex digits, with or without 0x, up to 64 bytes of them.
+  private _getProofParams(
+    params: any[]
+  ): [Uint8Array, StorageSlotParam[], BlockTag | Uint8Array] {
+    if (params.length > 3) {
+      throw new InvalidArgumentsError("too many arguments, want at most 3");
+    }
+    if (params.length < 3) {
+      throw new InvalidArgumentsError(
+        `missing value for required argument ${params.length}`
+      );
+    }
+    const [address] = validateParams([params[0]], rpcAddress);
+    const given = params[1] ?? [];
+    if (
+      !Array.isArray(given) ||
+      given.some((slot) => typeof slot !== "string")
+    ) {
+      throw new InvalidArgumentsError(
+        "invalid argument 1: storage keys must be a list of hex strings"
+      );
+    }
+    if (given.length > MAX_PROOF_STORAGE_KEYS) {
+      throw new InvalidArgumentsError(
+        `too many storage keys requested (max ${MAX_PROOF_STORAGE_KEYS}, got ${given.length})`
+      );
+    }
+    const slots = given.map(parseStorageSlot);
+    const [block] = isBlockHash(params[2])
+      ? validateParams([params[2]], rpcHash)
+      : validateParams([params[2]], rpcBlockTag);
+    return [address, slots, block];
+  }
+
+  /**
+   * An account with the nodes of the state trie that prove it, and the
+   * storage slots asked for, each with its value and the nodes of the
+   * storage trie of the account that prove it: against the state root of the
+   * block. An account or a slot that is not there is proven not to be.
+   */
+  private async _getProofAction(
+    addressBytes: Uint8Array,
+    slots: StorageSlotParam[],
+    block: BlockTag | Uint8Array
+  ): Promise<RpcProofOutput> {
+    const usePendingState = await this._usesPendingStateOf(block);
+    const address = this._config.addressFromBytes(addressBytes);
+    const proof = await this._node.getProof(
+      address,
+      slots.map((slot) => slot.key),
+      usePendingState
+    );
+    return {
+      address: address.toString(),
+      accountProof: proof.accountProof.map((node) => bufferToRpcData(node)),
+      balance: numberToRpcQuantity(proof.balance),
+      codeHash: bufferToRpcData(proof.codeHash),
+      nonce: numberToRpcQuantity(proof.nonce),
+      storageHash: bufferToRpcData(proof.storageHash),
+      storageProof: proof.storageProof.map((slot, index) => ({
+        key: slots[index].name,
+        value: bytesToRpcQuantity(slot.value),
+        proof: slot.proof.map((node) => bufferToRpcData(node)),
+      })),
+    };
   }
 
   // qrl_getRawTransactionByBlockHashAndIndex
@@ -1826,6 +1901,53 @@ const MAX_CODE_SIZE = 24576;
 // How often a transaction is run for its access list before the list is
 // given up on: one whose list keeps changing would be run for ever.
 const MAX_ACCESS_LIST_RUNS = 64;
+
+// The most storage slots go-qrl proves in one qrl_getProof.
+const MAX_PROOF_STORAGE_KEYS = 1024;
+const STORAGE_SLOT_BYTES = 64;
+
+// A storage slot qrl_getProof is asked for: its 64 bytes, and how the answer
+// names it.
+interface StorageSlotParam {
+  key: Uint8Array;
+  name: string;
+}
+
+/**
+ * Reads a storage slot as go-qrl reads one for a proof: hex digits, with or
+ * without 0x, of up to 64 bytes. As go-qrl does, the answer names a slot
+ * that was given whole as it was given, and any other as a number.
+ */
+function parseStorageSlot(slot: string): StorageSlotParam {
+  let digits = /^0[xX]/.test(slot) ? slot.slice(2) : slot;
+  if (digits.length % 2 === 1) {
+    digits = `0${digits}`;
+  }
+  if (!/^[0-9a-fA-F]*$/.test(digits)) {
+    throw new InvalidInputError("hex string invalid");
+  }
+  if (digits.length > 2 * STORAGE_SLOT_BYTES) {
+    throw new InvalidInputError(
+      `hex string too long, want at most ${STORAGE_SLOT_BYTES} bytes`
+    );
+  }
+  const key = new Uint8Array(
+    Buffer.from(digits.padStart(2 * STORAGE_SLOT_BYTES, "0"), "hex")
+  );
+  return {
+    key,
+    name:
+      digits.length === 2 * STORAGE_SLOT_BYTES
+        ? bufferToRpcData(key)
+        : bytesToRpcQuantity(key),
+  };
+}
+
+// The number some bytes are, as a quantity.
+function bytesToRpcQuantity(bytes: Uint8Array): string {
+  const digits = Buffer.from(bytes).toString("hex").replace(/^0+/, "");
+  return `0x${digits === "" ? "0" : digits}`;
+}
 
 // A block hash, as a parameter that may also be a block number or a tag.
 function isBlockHash(value: unknown): boolean {

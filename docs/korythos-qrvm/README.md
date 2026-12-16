@@ -252,6 +252,12 @@ probes the connection on startup works against `korythosqrvm` too:
 - `qrl_getBlockReceipts`, by the number, the tag or the hash of a block
 - `qrl_getHeaderByNumber` and `qrl_getHeaderByHash`: the header of a block,
   which is the block without its size, its transactions and its withdrawals
+- `qrl_getProof`: an account with the nodes of the state trie that prove it
+  against the state root of a block, and the storage slots asked for, each
+  with its value and the nodes of the storage trie that prove it. An account
+  or a slot that is not there is proven not to be. As a go-qrl node does, it
+  wants all three parameters: the account, the slots (which may be `[]` or
+  `null`) and the block, by its number, a tag or its hash
 - `qrl_getRawTransactionByHash`, `qrl_getRawTransactionByBlockNumberAndIndex`
   and `qrl_getRawTransactionByBlockHashAndIndex`: the bytes of a transaction,
   as `qrl_sendRawTransaction` takes them, and `0x` where there is no such
@@ -406,7 +412,9 @@ are pending.
   range that ends before it starts with `invalid block range params`.
 - `qrl_coinbase` and `qrl_mining` are answered by `korythosqrvm` only. A
   go-qrl node has neither; the coinbase of a block is its `miner` field.
-- A go-qrl node has a method that `korythosqrvm` does not: `qrl_getProof`.
+- A go-qrl node has methods that `korythosqrvm` does not:
+  `qrl_signTransaction`, `rpc_modules`, and the `debug_*` methods other than
+  `debug_traceCall` and `debug_traceTransaction`.
 - A transaction with a nonce above the next one is refused (`nonce too
   high`), as is one that offers less than the base fee. A go-qrl node takes
   both and keeps them waiting, which a chain that mines every transaction

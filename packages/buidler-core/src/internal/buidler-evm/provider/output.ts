@@ -365,6 +365,19 @@ export interface RpcAccessListOutput {
   gasUsed: string;
 }
 
+// What qrl_getProof is answered with: the account, the nodes of the state
+// trie that lead to it, and for each storage slot that was asked for its
+// value and the nodes of the storage trie that lead to it.
+export interface RpcProofOutput {
+  address: string;
+  accountProof: string[];
+  balance: string;
+  codeHash: string;
+  nonce: string;
+  storageHash: string;
+  storageProof: Array<{ key: string; value: string; proof: string[] }>;
+}
+
 // What qrl_fillTransaction is answered with: the transaction and its bytes.
 export interface RpcFilledTransactionOutput {
   raw: string;

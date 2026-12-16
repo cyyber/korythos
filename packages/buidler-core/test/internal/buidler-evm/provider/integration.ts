@@ -1,7 +1,9 @@
 import { assert } from "chai";
 import fsExtra from "fs-extra";
+import { keccak_512 } from "js-sha3";
 import path from "path";
 
+import { rlpEncode } from "../../../../src/internal/buidler-evm/provider/proof";
 import { KorythosQrvmProvider } from "../../../../src/internal/buidler-evm/provider/provider";
 import { QRL_CONSOLE_LOG_ADDRESS } from "../../../../src/internal/buidler-evm/stack-traces/consoleLogger";
 import { ERRORS } from "../../../../src/internal/core/errors-list";
@@ -1389,6 +1391,225 @@ describe("Korythos QRVM provider", function () {
         .message,
       "header for hash not found"
     );
+  });
+
+  it("proves an account and its storage as a go-qrl node does", async () => {
+    const provider = new KorythosQrvmProvider({
+      chainId: 1337,
+      qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+      accounts: [{ address: SENDER, balance: RICH_BALANCE }],
+    });
+    const OTHER = `Q${"03".repeat(64)}`;
+    const NOBODY = `Q${"09".repeat(64)}`;
+    const word = (value: number) =>
+      `0x${value.toString(16).padStart(128, "0")}`;
+    const hash = (data: string) =>
+      `0x${keccak_512(Buffer.from(data.slice(2), "hex"))}`;
+    const toBytes = (data: string) =>
+      new Uint8Array(Buffer.from(data.slice(2), "hex"));
+    const EMPTY_ROOT = hash("0x80");
+    const EMPTY_CODE_HASH = hash("0x");
+    const NO_HASH = `0x${"00".repeat(64)}`;
+
+    // The transactions a go-qrl node was sent before it was asked for the
+    // same proofs: a transfer, a contract that keeps 7 in its slot 0 and
+    // 0x1234 in its slot 5, one that calls it, and a call of that one, which
+    // makes the first write 42 to its slot 1.
+    const send = async (request: Record<string, any>) =>
+      provider.send("qrl_getTransactionReceipt", [
+        await provider.send("qrl_sendTransaction", [
+          { from: SENDER, gas: "0x30d40", ...request },
+        ]),
+      ]);
+    await send({ to: RECEIVER, value: "0x5", gas: "0x5208" });
+    const store = (
+      await send({
+        data:
+          "0x60075f55611234600555600c60145f39600c5ff3602a6001555f545f5260405ff3",
+      })
+    ).contractAddress;
+    const caller = (
+      await send({
+        data:
+          "0x6014600a5f3960145ff35f5f5f5f5f5f355af150604035315060035450" + "00",
+      })
+    ).contractAddress;
+    await send({
+      to: caller,
+      data: `0x${store.slice(1).toLowerCase()}${OTHER.slice(1)}`,
+    });
+
+    const prove = (...params: any[]) => provider.send("qrl_getProof", params);
+    const refusal = async (...params: any[]) => {
+      try {
+        await prove(...params);
+      } catch (error) {
+        return error as any;
+      }
+      assert.fail("a proof was given");
+    };
+    const head = await provider.send("qrl_getHeaderByNumber", ["latest"]);
+
+    // A proof is the nodes of a trie from its root to what is proven: the
+    // first is the root, and each of the others is named by its hash in the
+    // one before it.
+    const assertLeadsFrom = (root: string, nodes: string[]) => {
+      assert.isAbove(nodes.length, 0);
+      assert.equal(hash(nodes[0]), root);
+      for (let index = 1; index < nodes.length; index++) {
+        assert.include(nodes[index - 1], hash(nodes[index]).slice(2));
+      }
+    };
+    // The last node of the proof of an account holds the account: its nonce,
+    // its balance, the root of its storage and the hash of its code.
+    const assertProvesAccount = (proof: any) => {
+      assertLeadsFrom(head.stateRoot, proof.accountProof);
+      const quantity = (value: string) =>
+        value === "0x0"
+          ? new Uint8Array(0)
+          : toBytes(value.length % 2 === 0 ? value : `0x0${value.slice(2)}`);
+      const account = Buffer.from(
+        rlpEncode([
+          quantity(proof.nonce),
+          quantity(proof.balance),
+          toBytes(proof.storageHash),
+          toBytes(proof.codeHash),
+        ])
+      ).toString("hex");
+      assert.isTrue(
+        proof.accountProof[proof.accountProof.length - 1].endsWith(account)
+      );
+    };
+
+    // The contract and its storage: the hashes and the storage proofs are
+    // those go-qrl gave, since the same code keeps the same slots.
+    const GO_QRL_STORAGE = fsExtra
+      .readJsonSync(path.join(__dirname, "fixtures", "go-qrl-trie-proofs.json"))
+      .find((one: any) => one.name === "storage");
+    const contract = await prove(store, ["0x0", "0x1", "0x5", "0x2"], "latest");
+    assert.deepEqual(Object.keys(contract), [
+      "address",
+      "accountProof",
+      "balance",
+      "codeHash",
+      "nonce",
+      "storageHash",
+      "storageProof",
+    ]);
+    assert.equal(contract.address, store);
+    assert.equal(contract.balance, "0x0");
+    assert.equal(contract.nonce, "0x1");
+    assert.equal(
+      contract.codeHash,
+      "0x3241eb425a8677685affa1550e3718b1e6badcfb324e5ffcc7fba3934896042c" +
+        "4bd7c7544d9022e60c444562171cb7d0dc38acaa493a5c6078b9bb2567e01386"
+    );
+    assert.equal(contract.storageHash, GO_QRL_STORAGE.root);
+    assert.deepEqual(contract.storageProof, [
+      { key: "0x0", value: "0x7", proof: GO_QRL_STORAGE.proofs[0].proof },
+      { key: "0x1", value: "0x2a", proof: GO_QRL_STORAGE.proofs[1].proof },
+      { key: "0x5", value: "0x1234", proof: GO_QRL_STORAGE.proofs[2].proof },
+      // A slot that holds nothing is proven to hold nothing.
+      { key: "0x2", value: "0x0", proof: GO_QRL_STORAGE.proofs[3].proof },
+    ]);
+    for (const slot of contract.storageProof) {
+      assertLeadsFrom(contract.storageHash, slot.proof);
+    }
+    assertProvesAccount(contract);
+
+    // A slot is named in the answer as it was asked for: one given whole as
+    // it was given, any other as a number.
+    const named = async (...slots: string[]) =>
+      (await prove(store, slots, "latest")).storageProof.map((slot: any) => [
+        slot.key,
+        slot.value,
+      ]);
+    assert.deepEqual(await named(word(0), word(5)), [
+      [word(0), "0x7"],
+      [word(5), "0x1234"],
+    ]);
+    assert.deepEqual(await named("5", "0X005", "0x"), [
+      ["0x5", "0x1234"],
+      ["0x5", "0x1234"],
+      ["0x0", "0x7"],
+    ]);
+    assert.deepEqual((await prove(store, null, "latest")).storageProof, []);
+
+    // The block may be named by its number, its hash or as the pending one.
+    for (const block of [head.number, head.hash, "pending"]) {
+      assert.deepEqual(await prove(store, ["0x0"], block), {
+        ...contract,
+        storageProof: [contract.storageProof[0]],
+      });
+    }
+
+    // Accounts without storage: the root of an empty trie, and no proof of a
+    // slot.
+    const sender = await prove(SENDER, [], "latest");
+    assert.equal(sender.nonce, "0x4");
+    assert.equal(
+      sender.balance,
+      await provider.send("qrl_getBalance", [SENDER, "latest"])
+    );
+    assert.equal(sender.codeHash, EMPTY_CODE_HASH);
+    assert.equal(sender.storageHash, EMPTY_ROOT);
+    assert.deepEqual(sender.storageProof, []);
+    assertProvesAccount(sender);
+    const receiver = await prove(RECEIVER, [], "latest");
+    assert.equal(receiver.balance, "0x5");
+    assert.equal(receiver.nonce, "0x0");
+    assertProvesAccount(receiver);
+    const calling = await prove(caller, ["0x3"], "latest");
+    assert.equal(calling.storageHash, EMPTY_ROOT);
+    assert.deepEqual(calling.storageProof, [
+      { key: "0x3", value: "0x0", proof: [] },
+    ]);
+    assertProvesAccount(calling);
+
+    // An account the state does not have: no hashes, and the nodes that
+    // prove it is not there.
+    const nobody = await prove(NOBODY, ["0x1"], "latest");
+    assert.deepEqual(
+      { ...nobody, accountProof: [] },
+      {
+        address: NOBODY,
+        accountProof: [],
+        balance: "0x0",
+        codeHash: NO_HASH,
+        nonce: "0x0",
+        storageHash: NO_HASH,
+        storageProof: [{ key: "0x1", value: "0x0", proof: [] }],
+      }
+    );
+    assertLeadsFrom(head.stateRoot, nobody.accountProof);
+
+    for (const [params, message, code] of [
+      [[store, []], "missing value for required argument 2", -32602],
+      [[store], "missing value for required argument 1", -32602],
+      [[], "missing value for required argument 0", -32602],
+      [[store, ["0xzz"], "latest"], "hex string invalid", -32000],
+      [
+        [store, [`0x${"11".repeat(65)}`], "latest"],
+        "hex string too long, want at most 64 bytes",
+        -32000,
+      ],
+      [
+        [store, Array.from({ length: 1025 }, () => "0x1"), "latest"],
+        "too many storage keys requested (max 1024, got 1025)",
+        -32602,
+      ],
+      [[store, [], "0x99"], "header not found", -32000],
+      [
+        [store, [], `0x${"ab".repeat(64)}`],
+        "header for hash not found",
+        -32000,
+      ],
+    ] as Array<[any[], string, number]>) {
+      const error = await refusal(...params);
+      assert.equal(error.message, message);
+      assert.equal(error.code, code);
+    }
+    assert.equal((await refusal("0x1234", [], "latest")).code, -32602);
   });
 
   it("runs a call as go-qrl runs one", async () => {

@@ -26,6 +26,7 @@ import {
   numberToRpcQuantity,
   RpcLogOutput,
 } from "./output";
+import { AccountProof, getAccountProof } from "./proof";
 
 export interface QrlNodeRuntime {
   blockQrl: {
@@ -653,6 +654,24 @@ export class KorythosNode extends EventEmitter {
     key: Uint8Array
   ): Promise<Uint8Array> {
     return this._stateManager.getStorage(address, key);
+  }
+
+  /**
+   * The proof of an account and of some of its storage slots, against the
+   * state root of the latest block, or of the pending one.
+   */
+  public async getProof(
+    address: any,
+    storageKeys: Uint8Array[],
+    usePendingState: boolean
+  ): Promise<AccountProof> {
+    return getAccountProof(
+      usePendingState
+        ? this._pendingStateManager ?? this._stateManager
+        : this._stateManager,
+      address,
+      storageKeys
+    );
   }
 
   public async getPendingCode(address: any): Promise<Uint8Array> {
