@@ -63,7 +63,7 @@ namespace on `korythosqrvm`:
 ```js
 const trace = await network.provider.send("debug_traceTransaction", [txHash]);
 // { gas, failed, returnValue,
-//   structLogs: [{ pc, op, gas, gasCost, depth, stack, storage, refund }] }
+//   structLogs: [{ pc, op, gas, gasCost, depth, error, stack, storage, refund }] }
 
 const callTrace = await network.provider.send("debug_traceCall", [
   { from, to, data },
@@ -96,11 +96,20 @@ Notes:
   call the contract made returned.
 - `enableMemory` is supported (64-byte word chunks); `limit` stops
   collection as soon as it is reached.
-- One difference is left. Of the step at which a call fails for lack of gas
-  or of items on the stack, go-qrl says what the instruction would have
-  cost and adds an `error` field ("out of gas"). The QRL runtime does not
-  say what an instruction that fails would have cost, so `korythosqrvm` has
-  all the gas that was left as the `gasCost` of that step, and no `error`.
+- The step at which a call fails has what go-qrl says of it. Its `gasCost`
+  is what the instruction would have cost, and it has an `error` field if
+  the instruction failed before it ran: `out of gas`,
+  `stack underflow (0 <=> 1)`, `stack limit reached 1024 (1023)` or
+  `gas uint64 overflow`. An instruction that fails while it runs, such as a
+  store in a static call or a jump to where none may go, has its cost and
+  no `error`. With a QRL runtime that does not yet tell of the step a call
+  fails at, that step has all the gas that was left as its `gasCost`, and
+  no `error`.
+- A byte that is no instruction is named as go-qrl names it, such as
+  `opcode 0xc not defined`.
+- One difference is left: a `gasCost` of more than 2^53 - 1 is rounded to
+  the nearest number JavaScript can hold. Only the step at which a run
+  fails for asking for more than 128 GiB of memory has such a cost.
 - Custom tracers (`tracer` config) are rejected.
 
 ## Diagnostic failure accounting

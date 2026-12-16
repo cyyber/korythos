@@ -187,6 +187,7 @@ export interface RpcStructLogOutput {
   gas: number;
   gasCost: number;
   depth: number;
+  error?: string;
   stack?: string[];
   returnData?: string;
   memory?: string[];
@@ -538,11 +539,14 @@ export function getRpcDebugTrace(
     structLogs: steps.map((step) => {
       const output: RpcStructLogOutput = {
         pc: step.pc,
-        op: opcodeName(step.opcode),
+        op: getRpcTraceOpcodeName(step.opcode, opcodeName),
         gas: step.gas,
         gasCost: step.gasCost,
         depth: step.depth + 1,
       };
+      if (step.error !== undefined) {
+        output.error = step.error;
+      }
       if (step.stack !== undefined) {
         output.stack = step.stack.map(
           (value) => `0x${(value as any).toString(16)}`
@@ -571,6 +575,18 @@ export function getRpcDebugTrace(
 // go-qrl writes the value of a slot as the hex of the text of its hex: of
 // "0x" and its 128 digits, which makes 260 digits. The slot it writes as
 // its 128 digits.
+// go-qrl's words for a byte that is no instruction, which the runtime names
+// in a way of its own.
+function getRpcTraceOpcodeName(
+  opcode: number,
+  opcodeName: (opcode: number) => string
+): string {
+  const name = opcodeName(opcode);
+  return name.startsWith("UNKNOWN")
+    ? `opcode 0x${opcode.toString(16)} not defined`
+    : name;
+}
+
 function getRpcTraceStorageValue(value: string): string {
   return Buffer.from(`0x${value}`, "ascii").toString("hex");
 }

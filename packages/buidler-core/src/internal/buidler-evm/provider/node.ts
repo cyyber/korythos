@@ -2542,7 +2542,7 @@ function combineQrlTraceListeners(
     return first;
   }
 
-  return {
+  const both: any = {
     enterFrame: (frame: any) => {
       callTraceListener(first.enterFrame, frame);
       callTraceListener(second.enterFrame, frame);
@@ -2560,6 +2560,15 @@ function combineQrlTraceListeners(
       callTraceListener(second.precompile, frame);
     },
   };
+  // The runtime only keeps track of the step a call fails at for a listener
+  // that asks for it.
+  if (first.fault !== undefined || second.fault !== undefined) {
+    both.fault = (fault: any) => {
+      callTraceListener(first.fault, fault);
+      callTraceListener(second.fault, fault);
+    };
+  }
+  return both;
 }
 
 function callTraceListener(

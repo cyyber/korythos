@@ -7,7 +7,9 @@
  * calls is the gas it hands over and for one that makes a contract is not
  * the gas the making takes; what the contract has loaded and stored so far,
  * at each step that loads or stores; the gas that is to be given back; and
- * what the last call returned, if that is asked for.
+ * what the last call returned, if that is asked for. Of the step a call
+ * fails at it says what the instruction would have cost, and why it failed
+ * if it did so before it ran.
  */
 
 export interface StructLogConfig {
@@ -26,6 +28,8 @@ export interface StructLog {
   depth: number;
   gas: number;
   gasCost: number;
+  /** go-qrl's words for why the call failed at this step, if it has any. */
+  error?: string;
   stack?: Array<bigint>;
   returnData?: Uint8Array;
   memory?: Uint8Array;
@@ -104,6 +108,8 @@ interface Kept {
   mark: number;
   /** What it costs by itself: of an instruction that ends its call. */
   ownCost?: number;
+  /** What the runtime says of it, if its call failed at it. */
+  fault?: { gasCost: number; error?: string };
   stack?: Array<bigint>;
   returnData?: Uint8Array;
   memory?: Uint8Array;
@@ -295,6 +301,25 @@ export function createStructLogCollector(
       kept.push(one);
     },
 
+    // The runtime tells of the step a call fails at, after that step and
+    // before the call is left. A runtime that does not is one from before
+    // it did: then the step has no more than all the gas that was left.
+    fault: (fault: any) => {
+      const frame = frames[frames.length - 1];
+      // A step the limit left out is not there to say it of.
+      if (frame.awaiting === undefined) {
+        return;
+      }
+      const one = kept[frame.awaiting];
+      if (one.pc !== fault.pc || one.depth !== fault.depth) {
+        return;
+      }
+      one.fault = { gasCost: Number(fault.gasCost) };
+      if (fault.error !== undefined) {
+        one.fault.error = String(fault.error);
+      }
+    },
+
     enterFrame: (entered: any) => {
       const parent = frames[frames.length - 1];
       const creates = entered.kind === "create" || entered.kind === "create2";
@@ -400,6 +425,9 @@ export function createStructLogCollector(
         gasCost: costOf(one, index),
         refund: refunds[one.mark],
       };
+      if (one.fault !== undefined && one.fault.error !== undefined) {
+        log.error = one.fault.error;
+      }
       if (one.stack !== undefined) {
         log.stack = one.stack;
       }
@@ -419,6 +447,9 @@ export function createStructLogCollector(
   }
 
   function costOf(one: Kept, index: number): number {
+    if (one.fault !== undefined) {
+      return one.fault.gasCost;
+    }
     if (one.opcode === STOP || one.opcode === INVALID) {
       return 0;
     }
@@ -427,7 +458,7 @@ export function createStructLogCollector(
     }
     const after = gasAfter.get(index);
     if (after === undefined) {
-      // The call failed at this step, and the runtime does not say what
+      // The call failed at this step, and the runtime did not say what
       // the instruction would have cost: all the gas that was left went.
       return one.gas;
     }

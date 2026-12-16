@@ -3,10 +3,13 @@ import fsExtra from "fs-extra";
 import path from "path";
 
 import { KorythosQrvmProvider } from "../../../../src/internal/buidler-evm/provider/provider";
+import { createStructLogCollector } from "../../../../src/internal/buidler-evm/provider/struct-logs";
 
 const SENDER = `Q${"01".repeat(64)}`;
 // An account that is not there, which one of the calls pays.
 const FRESH = `Q${"07".repeat(64)}`;
+// Another, which the contract whose calls fail pays.
+const FRESH_TOO = `Q${"08".repeat(64)}`;
 const RICH_BALANCE = "1000000000000000000000000";
 const PACKAGE_ROOT = path.join(__dirname, "..", "..", "..", "..");
 const QRLJS_MONOREPO_PATH =
@@ -24,6 +27,13 @@ const QRLJS_MONOREPO_PATH =
  * there, tries to pay more than it has, makes two contracts that store
  * while they are made and calls the first, calls the contract that copies
  * what it is given, and stores to a slot of its own four times.
+ *
+ * The contract whose calls fail calls the one that stores with too little
+ * gas for it, lets it try to store where it may not, and calls one that
+ * ends at an instruction that is invalid, one that is a byte which is no
+ * instruction, one that takes more from the stack than is on it, one that
+ * writes to memory that is too far and one that jumps to where none may
+ * go; then it pays an account that is not there, and stores.
  */
 const GO_QRL = fsExtra.readJsonSync(
   path.join(__dirname, "fixtures", "go-qrl-struct-logs.json")
@@ -85,6 +95,9 @@ function plain(trace: any) {
       if (log.refund !== undefined) {
         step.refund = log.refund;
       }
+      if (log.error !== undefined) {
+        step.error = log.error;
+      }
       for (const key of Object.keys(log)) {
         assert.include(
           [
@@ -93,6 +106,7 @@ function plain(trace: any) {
             "gas",
             "gasCost",
             "depth",
+            "error",
             "stack",
             "returnData",
             "memory",
@@ -138,6 +152,26 @@ async function createChain() {
   );
   const invalid = await make(GO_QRL.code.invalid);
   const refunds = await make(GO_QRL.code.refunds);
+  // The contract whose calls fail, and those it calls.
+  const makeCallsThatFail = async () => {
+    const stackTooSmall = await make(GO_QRL.code.stackTooSmall);
+    const filled: Record<string, string> = {
+      T: store,
+      B: invalid,
+      N: await make(GO_QRL.code.noInstruction),
+      U: stackTooSmall,
+      O: await make(GO_QRL.code.memoryTooFar),
+      J: await make(GO_QRL.code.jumpsNowhere),
+      G: FRESH_TOO,
+    };
+    const callsThatFail = await make(
+      GO_QRL.code.callsThatFail.replace(
+        /\{([A-Z])\}/g,
+        (_: string, name: string) => word(filled[name])
+      )
+    );
+    return { stackTooSmall, callsThatFail };
+  };
 
   // The steps of a transaction, and what its receipt says, as kept of
   // go-qrl.
@@ -158,7 +192,17 @@ async function createChain() {
       },
     };
   };
-  return { ask, send, run, store, reverts, calls, invalid, refunds };
+  return {
+    ask,
+    send,
+    run,
+    store,
+    reverts,
+    calls,
+    invalid,
+    refunds,
+    makeCallsThatFail,
+  };
 }
 
 describe("Korythos QRVM provider, the steps of a run as go-qrl logs them", function () {
@@ -300,23 +344,160 @@ describe("Korythos QRVM provider, the steps of a run as go-qrl logs them", funct
     assert.equal(poor.trace.returnValue, "0x");
   });
 
-  it("says all the gas that was left of the step a run fails at", async () => {
-    // go-qrl says of such a step what its instruction would have cost, and
-    // why it failed. The runtime does not say what an instruction that
-    // fails would have cost, so this is the one difference that is left.
-    const { ask, send, store } = await createChain();
-    const receipt = await send({ to: store, gas: "0x65f4" });
-    assert.equal(receipt.status, "0x0");
-    const trace = await ask("debug_traceTransaction", receipt.transactionHash);
-    assert.equal(trace.failed, true);
-    assert.equal(trace.gas, 26100);
-    const last = trace.structLogs[trace.structLogs.length - 1];
-    // go-qrl: gasCost 22100 and error "out of gas".
+  it("says what the step a run fails at would have cost, and why, as go-qrl does", async () => {
+    const { run, store, makeCallsThatFail } = await createChain();
+    const { stackTooSmall } = await makeCallsThatFail();
+    const failsAt = async (request: Record<string, any>, kept: any) => {
+      const { trace, kept: local } = await run(request);
+      assert.deepEqual(local, kept);
+      const last = trace.structLogs[trace.structLogs.length - 1];
+      return [last.op, last.gas, last.gasCost, last.error];
+    };
+
+    // Too little gas for the store: what it would have cost.
+    assert.deepEqual(
+      await failsAt({ to: store, gas: "0x65f4" }, GO_QRL.outOfGasAtAStore),
+      ["SSTORE", 5094, 22100, "out of gas"]
+    );
+    // Too little gas for any store: go-qrl has no cost for it yet.
+    assert.deepEqual(
+      await failsAt({ to: store, gas: "0x59d8" }, GO_QRL.tooLittleGasToStore),
+      ["SSTORE", 1994, 0, "out of gas"]
+    );
+    assert.deepEqual(
+      await failsAt({ to: store, gas: "0x520b" }, GO_QRL.outOfGasAtAPush),
+      ["PUSH1", 0, 3, "out of gas"]
+    );
+    assert.deepEqual(
+      await failsAt({ to: stackTooSmall }, GO_QRL.stackTooSmall),
+      ["POP", 978996, 2, "stack underflow (0 <=> 1)"]
+    );
+  });
+
+  it("logs calls that fail in every way as go-qrl does", async () => {
+    const { ask, run, makeCallsThatFail } = await createChain();
+    const { callsThatFail } = await makeCallsThatFail();
+
+    // With too little gas left to pay the account that is not there, the
+    // run fails at that call: its cost has the gas it asked to hand over.
+    const poor = await run({
+      to: callsThatFail,
+      value: "0x5",
+      gas: GO_QRL.gasSent.failsAtACall,
+    });
+    assert.deepEqual(poor.kept, GO_QRL.failsAtACall);
+    const last = poor.trace.structLogs[poor.trace.structLogs.length - 1];
     assert.deepEqual(
       [last.op, last.gas, last.gasCost, last.error],
-      ["SSTORE", 5094, 5094, undefined]
+      ["CALL", 30000, 66600, "out of gas"]
     );
-    // What the step would have stored is logged all the same.
-    assert.deepEqual(Object.keys(last.storage), [`${"0".repeat(127)}1`]);
+
+    const { receipt, trace, kept } = await run({
+      to: callsThatFail,
+      value: "0x5",
+    });
+    assert.deepEqual(kept, GO_QRL.callsThatFail);
+    // The last step of each call that failed: one that failed before its
+    // instruction ran says why, and one that failed while it ran does not.
+    const ends = trace.structLogs
+      .filter(
+        (log: any, index: number) =>
+          log.depth === 2 && trace.structLogs[index + 1].depth === 1
+      )
+      .map((log: any) => [log.op, log.gasCost, log.error]);
+    assert.deepEqual(ends, [
+      ["SSTORE", 22100, "out of gas"],
+      ["SSTORE", 22100, undefined],
+      ["INVALID", 0, undefined],
+      ["opcode 0xc not defined", 0, undefined],
+      ["POP", 2, "stack underflow (0 <=> 1)"],
+      ["MSTORE", 3, "gas uint64 overflow"],
+      ["JUMP", 8, undefined],
+    ]);
+
+    // A step the limit leaves out says nothing, and one it keeps is the
+    // same as without a limit.
+    const failsAtStep: number = trace.structLogs.findIndex(
+      (log: any) => log.error !== undefined
+    );
+    for (const limit of [failsAtStep, failsAtStep + 1]) {
+      const first = await ask(
+        "debug_traceTransaction",
+        receipt.transactionHash,
+        { limit }
+      );
+      assert.deepEqual(first.structLogs, trace.structLogs.slice(0, limit));
+    }
+  });
+});
+
+describe("The steps of a run, from what the runtime tells of the step it fails at", function () {
+  const PUSH0 = 0x5f;
+  const POP = 0x50;
+  const step = (pc: number, opcode: number, gasLeft: number) => ({
+    pc,
+    opcode,
+    depth: 0,
+    gasLeft,
+    stack: () => [],
+    memory: () => new Uint8Array(0),
+  });
+  // A run that takes one more from the stack than it put there.
+  const collect = async (limit?: number, fault?: any) => {
+    const collector = createStructLogCollector(
+      { limit },
+      { readStorage: async () => new Uint8Array(64) }
+    );
+    collector.listener.step(step(0, PUSH0, 100));
+    collector.listener.step(step(1, POP, 98));
+    collector.listener.step(step(2, POP, 96));
+    if (fault !== undefined) {
+      collector.listener.fault(fault);
+    }
+    return (await collector.finish()).map((one) => [one.gasCost, one.error]);
+  };
+  const FAULT = {
+    pc: 2,
+    opcode: POP,
+    depth: 0,
+    gasCost: 2,
+    error: "stack underflow (0 <=> 1)",
+  };
+
+  it("has the cost and the error the runtime tells of that step", async () => {
+    assert.deepEqual(await collect(undefined, FAULT), [
+      [2, undefined],
+      [2, undefined],
+      [2, "stack underflow (0 <=> 1)"],
+    ]);
+    // An instruction that failed while it ran has a cost and no error.
+    assert.deepEqual(
+      await collect(undefined, { ...FAULT, gasCost: 8, error: undefined }),
+      [
+        [2, undefined],
+        [2, undefined],
+        [8, undefined],
+      ]
+    );
+  });
+
+  it("has all the gas that was left of that step if the runtime tells nothing", async () => {
+    assert.deepEqual(await collect(), [
+      [2, undefined],
+      [2, undefined],
+      [96, undefined],
+    ]);
+  });
+
+  it("says nothing of a step the limit left out", async () => {
+    assert.deepEqual(await collect(2, FAULT), [
+      [2, undefined],
+      [2, undefined],
+    ]);
+    assert.deepEqual(await collect(3, FAULT), [
+      [2, undefined],
+      [2, undefined],
+      [2, "stack underflow (0 <=> 1)"],
+    ]);
   });
 });

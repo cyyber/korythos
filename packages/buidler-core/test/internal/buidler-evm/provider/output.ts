@@ -342,4 +342,68 @@ describe("QRL RPC output", function () {
     assert.equal(run(true, "QRL out of gas").returnValue, "0x");
     assert.equal(run(true).returnValue, "0x");
   });
+
+  it("Formats what go-qrl says of the step a run fails at", function () {
+    const trace = getRpcDebugTrace(
+      {
+        gasUsed: bigint(1000),
+        returnValue: new Uint8Array(0),
+        failed: true,
+        errorMessage: "QRL out of gas",
+      },
+      [
+        {
+          pc: 0,
+          opcode: 0x0c,
+          depth: 1,
+          gas: 900,
+          gasCost: 0,
+          stack: [],
+          refund: 0,
+        },
+        {
+          pc: 4,
+          opcode: 0x55,
+          depth: 0,
+          gas: 5094,
+          gasCost: 22100,
+          error: "out of gas",
+          stack: [bigint(42), bigint(1)],
+          refund: 0,
+        },
+      ],
+      (opcode) => (opcode === 0x55 ? "SSTORE" : "UNKNOWN(0x0c)")
+    );
+
+    assert.deepEqual(trace.structLogs, [
+      // A byte that is no instruction has the name go-qrl gives it.
+      {
+        pc: 0,
+        op: "opcode 0xc not defined",
+        gas: 900,
+        gasCost: 0,
+        depth: 2,
+        stack: [],
+      },
+      {
+        pc: 4,
+        op: "SSTORE",
+        gas: 5094,
+        gasCost: 22100,
+        depth: 1,
+        error: "out of gas",
+        stack: ["0x2a", "0x1"],
+      },
+    ]);
+    // Why the run failed comes where go-qrl has it: before the stack.
+    assert.deepEqual(Object.keys(trace.structLogs[1]), [
+      "pc",
+      "op",
+      "gas",
+      "gasCost",
+      "depth",
+      "error",
+      "stack",
+    ]);
+  });
 });
