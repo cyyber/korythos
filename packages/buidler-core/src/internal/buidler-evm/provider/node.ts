@@ -71,6 +71,11 @@ export interface KorythosNodeOptions {
   allowUnlimitedContractSize?: boolean;
   consoleLogListener?: (input: any) => void;
   filterNow?: () => number;
+  /**
+   * The time in seconds, for the blocks to keep as a go-qrl node keeps it.
+   * Without a clock every block is one second after its parent.
+   */
+  clock?: () => bigint;
 }
 
 export interface QrlNodeSigner {
@@ -269,7 +274,8 @@ export class KorythosNode extends EventEmitter {
       options.automine ?? true,
       options.consoleLogListener,
       options.allowUnlimitedContractSize,
-      options.filterNow
+      options.filterNow,
+      options.clock
     );
   }
 
@@ -316,7 +322,8 @@ export class KorythosNode extends EventEmitter {
     private readonly _automine: boolean = true,
     private readonly _consoleLogListener?: (input: any) => void,
     private readonly _allowUnlimitedContractSize?: boolean,
-    private readonly _filterNow: () => number = () => Date.now()
+    private readonly _filterNow: () => number = () => Date.now(),
+    private readonly _clock?: () => bigint
   ) {
     super();
 
@@ -1785,12 +1792,11 @@ export class KorythosNode extends EventEmitter {
     latestBlock: Block,
     explicitTimestamp?: bigint
   ): bigint {
-    const one: bigint = (global as any).BigInt(1);
     const latestBlockTimestamp: bigint = latestBlock.header.timestamp;
     const timestamp =
       explicitTimestamp ??
       this._nextBlockTimestamp ??
-      latestBlockTimestamp + one + this._pendingTimeIncrease;
+      this._timeAfter(latestBlockTimestamp) + this._pendingTimeIncrease;
 
     // tslint:disable-next-line:strict-comparisons
     if (timestamp <= latestBlockTimestamp) {
@@ -1854,6 +1860,24 @@ export class KorythosNode extends EventEmitter {
       latestBlockNumber + one,
       this._calculateNextBlockRandom(latestBlock)
     );
+  }
+
+  /**
+   * The time of a block that nobody set a time for. With a clock it is the
+   * time on the clock, as on a go-qrl node, or one second after the parent
+   * block where the clock is not past it. Without a clock it is one second
+   * after the parent block.
+   */
+  private _timeAfter(parentTimestamp: bigint): bigint {
+    const one: bigint = (global as any).BigInt(1);
+    const next = parentTimestamp + one;
+    if (this._clock === undefined) {
+      return next;
+    }
+
+    const now = this._clock();
+    // tslint:disable-next-line:strict-comparisons
+    return now > next ? now : next;
   }
 
   private _consumeTimeControls(explicitTimestamp?: bigint): void {

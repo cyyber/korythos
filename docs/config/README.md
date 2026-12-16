@@ -154,8 +154,10 @@ most go-qrl allows a block.
 `automine` controls local mining behavior. The default local config enables it.
 
 `initialDate` sets the genesis block timestamp as an ISO 8601 date string
-(e.g. `"2026-01-01T00:00:00Z"`). Later blocks default to `parent + 1` second;
-use `qrl_increaseTime` / `qrl_setNextBlockTimestamp` to shift time in tests.
+(e.g. `"2026-01-01T00:00:00Z"`). Later blocks are then `parent + 1` second,
+so a run can be repeated. Without it the chain keeps the time of the clock, as
+a go-qrl node does. Either way, use `qrl_increaseTime` /
+`qrl_setNextBlockTimestamp` to shift time in tests.
 
 `throwOnCallFailures` (default `true`) makes a reverting call throw with the
 decoded reason, as go-qrl does. `throwOnTransactionFailures` (default `false`)

@@ -89,13 +89,45 @@ describe("Korythos QRL node time controls", function () {
     const block = await node.mineEmptyBlock();
     assert.equal(block.header.timestamp, bigint(50));
   });
+
+  it("Keeps the time of a clock, as a go-qrl node does", async function () {
+    let now = bigint(1_000);
+    const node = await createNode(bigint(1_000), () => now);
+
+    // The clock has not moved: one second after the parent block.
+    assert.equal((await node.mineEmptyBlock()).header.timestamp, bigint(1_001));
+    assert.equal((await node.mineEmptyBlock()).header.timestamp, bigint(1_002));
+
+    // The clock is past the parent block: the time on the clock.
+    now = bigint(1_500);
+    assert.equal((await node.mineEmptyBlock()).header.timestamp, bigint(1_500));
+    assert.equal((await node.mineEmptyBlock()).header.timestamp, bigint(1_501));
+  });
+
+  it("Applies time controls on top of the clock", async function () {
+    let now = bigint(2_000);
+    const node = await createNode(bigint(1_000), () => now);
+
+    await node.increaseTime(bigint(3_600));
+    assert.equal((await node.mineEmptyBlock()).header.timestamp, bigint(5_600));
+    // The chain stays ahead of the clock until the clock catches up.
+    assert.equal((await node.mineEmptyBlock()).header.timestamp, bigint(5_601));
+
+    await node.setNextBlockTimestamp(bigint(5_700));
+    assert.equal((await node.mineEmptyBlock()).header.timestamp, bigint(5_700));
+
+    now = bigint(9_000);
+    assert.equal((await node.mineEmptyBlock()).header.timestamp, bigint(9_000));
+  });
 });
 
 async function createNode(
-  timestamp: bigint = bigint(0)
+  timestamp: bigint = bigint(0),
+  clock?: () => bigint
 ): Promise<KorythosNode> {
   return KorythosNode.create(createRuntime(), {
     genesisHeader: { timestamp },
+    clock,
   });
 }
 

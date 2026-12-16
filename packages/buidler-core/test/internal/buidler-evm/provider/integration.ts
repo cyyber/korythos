@@ -1221,6 +1221,47 @@ describe("Korythos QRVM provider", function () {
     assert.equal(parseInt(overridden.timestamp, 16), genesisTimestamp + 10000);
   });
 
+  it("keeps the time of the clock without an initialDate, as a go-qrl node does", async () => {
+    const before = Math.floor(Date.now() / 1000);
+    const provider = new KorythosQrvmProvider({
+      chainId: 1337,
+      qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+      accounts: [{ address: SENDER, balance: "1000" }],
+    });
+
+    const genesis = await provider.send("qrl_getBlockByNumber", [
+      "latest",
+      false,
+    ]);
+    await provider.send("qrl_mine", []);
+    const mined = await provider.send("qrl_getBlockByNumber", [
+      "latest",
+      false,
+    ]);
+    const after = Math.floor(Date.now() / 1000);
+
+    const genesisTimestamp = parseInt(genesis.timestamp, 16);
+    const minedTimestamp = parseInt(mined.timestamp, 16);
+    assert.isAtLeast(genesisTimestamp, before);
+    assert.isAtMost(genesisTimestamp, after);
+    assert.isAbove(minedTimestamp, genesisTimestamp);
+    // One second after the parent block at most, where the clock is behind.
+    assert.isAtMost(minedTimestamp, after + 1);
+
+    // A time increase is added to the time of the clock.
+    await provider.send("qrl_increaseTime", [3600]);
+    await provider.send("qrl_mine", []);
+    const shifted = await provider.send("qrl_getBlockByNumber", [
+      "latest",
+      false,
+    ]);
+    assert.isAtLeast(parseInt(shifted.timestamp, 16), minedTimestamp + 3601);
+    assert.isAtMost(
+      parseInt(shifted.timestamp, 16),
+      Math.floor(Date.now() / 1000) + 3602
+    );
+  });
+
   it("fails with a Korythos error for an invalid initialDate", async function () {
     if (!hasQrlJsMonorepoDist()) {
       this.skip();

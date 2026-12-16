@@ -215,10 +215,11 @@ await network.provider.send("qrl_revert", [snapshot]);
 
 ## Time manipulation
 
-Block timestamps on `korythosqrvm` are deterministic: the genesis block starts at
-`0` (or at the configured `initialDate`) and every mined block gets
-`parent + 1` second. Time-dependent contracts (vesting, timelocks, deadlines)
-are tested with the time helpers:
+`korythosqrvm` keeps the time of the clock, as a go-qrl node does: the genesis
+block has the time the network was started at, and a mined block has the time
+it is mined at, or `parent + 1` second where the clock is not past its parent.
+Time-dependent contracts (vesting, timelocks, deadlines) are tested with the
+time helpers:
 
 ~~~js
 // Shift the next block (and, through parent chaining, all later blocks)
@@ -228,14 +229,20 @@ const total = await network.provider.send("qrl_increaseTime", [3600]);
 
 // One-shot absolute timestamp for the next mined block. Must be greater
 // than the latest block timestamp.
-await network.provider.send("qrl_setNextBlockTimestamp", [1767225600]);
+const latest = await network.provider.send("qrl_getBlockByNumber", [
+  "latest",
+  false,
+]);
+const now = parseInt(latest.timestamp, 16);
+await network.provider.send("qrl_setNextBlockTimestamp", [now + 86400]);
 
 // Explicit qrl_mine timestamps take precedence over both helpers.
-await network.provider.send("qrl_mine", [{ timestamp: 1767230000 }]);
+await network.provider.send("qrl_mine", [{ timestamp: now + 90000 }]);
 ~~~
 
-To start the chain clock at a real date, set `initialDate` (ISO 8601) on the
-network config:
+To start the chain at a date of your choice, set `initialDate` (ISO 8601) on
+the network config. The chain then leaves the clock: every mined block gets
+`parent + 1` second, so a run gives the same timestamps every time.
 
 ~~~js
 korythosqrvm: {
@@ -244,9 +251,9 @@ korythosqrvm: {
 },
 ~~~
 
-Note that unlike the original Hardhat, `qrl_increaseTime` is not coupled to
-the wall clock: the shift is applied to the next mined block on top of the
-deterministic `parent + 1` sequence, which keeps test runs reproducible.
+`qrl_increaseTime` shifts the next mined block: its time is the increase on
+top of the time it would have had. Later blocks follow from their parent, so
+the chain stays ahead of the clock until the clock catches up.
 `qrl_snapshot`/`qrl_revert` also restore pending time state.
 
 With `automine: false`, the timestamp of the block under assembly is FROZEN

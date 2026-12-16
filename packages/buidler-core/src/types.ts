@@ -43,9 +43,10 @@ export interface KorythosQrvmNetworkConfig extends CommonNetworkConfig {
   loggingEnabled?: boolean;
   blockGasLimit?: number;
   /**
-   * Genesis block timestamp as an ISO 8601 date string. Later blocks default
-   * to `parent + 1` second, shifted by `qrl_increaseTime` /
-   * `qrl_setNextBlockTimestamp`.
+   * Genesis block timestamp as an ISO 8601 date string. Later blocks are then
+   * `parent + 1` second. Without it the chain keeps the time of the clock, as
+   * a go-qrl node does. Either way `qrl_increaseTime` /
+   * `qrl_setNextBlockTimestamp` shift the time.
    */
   initialDate?: string;
   /**

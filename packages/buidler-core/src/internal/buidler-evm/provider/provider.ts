@@ -299,9 +299,16 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
     this._stackTracesEnabled =
       config.stackTraces !== false && stackTracesSupported;
 
+    // A chain keeps the time of the clock, as a go-qrl node does, unless the
+    // project gave it a date to start at: then every block is one second after
+    // its parent, so that a run can be repeated.
+    const clock =
+      config.initialDate === undefined
+        ? () => toRuntimeBigInt(Math.floor(Date.now() / 1000))
+        : undefined;
     const initialTimestamp =
       config.initialDate === undefined
-        ? undefined
+        ? clock!()
         : parseInitialDate(config.initialDate);
     const accounts = this._accountConfigs.map((account) => ({
       address: utilQrl.Address.fromString(account.address),
@@ -337,10 +344,8 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
       {
         accounts,
         automine: config.automine ?? true,
-        genesisHeader:
-          initialTimestamp === undefined
-            ? undefined
-            : { timestamp: initialTimestamp },
+        genesisHeader: { timestamp: initialTimestamp },
+        clock,
         rawTransactionSigner,
         context,
         allowUnlimitedContractSize: config.allowUnlimitedContractSize,
