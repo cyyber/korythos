@@ -120,6 +120,25 @@ which goes to the coinbase, so:
   `gas required exceeds allowance (N)`,
 - a `qrl_call` or `qrl_estimateGas` that names no fee pays none.
 
+A `qrl_call` is run as go-qrl runs one: as a transaction of which nothing is
+kept. So a call:
+
+- pays for the gas it takes to start a transaction (21000, and more for its
+  call data and its access list) out of the gas it names. A contract has that
+  much less gas than the call was given, as on a node,
+- has 50 million gas if it names none, and no more than that if it names
+  more, which is the `--rpc.gascap` of a go-qrl node,
+- comes from the zero address if it names no sender, and creates a contract
+  that is not kept, answering with its code, if it names no receiver,
+- is refused before it runs if its sender does not hold the value it moves
+  and the fee it names, or if it names less gas than it takes to start, or a
+  `maxFeePerGas` below the base fee. The answer is that of go-qrl, e.g.
+  `err: insufficient funds for gas * price + value: address Q… have 0 want 1
+  (supplied gas 50000000)`.
+
+`qrl_estimateGas` and `debug_traceCall` run the same way; a traced call that
+is refused answers `tracing failed: …`.
+
 As a go-qrl node does, `korythosqrvm` refuses a transaction that could pay
 more than 1 Quanta in fees: its gas limit times its `maxFeePerGas`. At the
 fee of a new chain that is a gas limit of five million. It answers
@@ -374,7 +393,8 @@ the stack trace is appended. With `automine: false` nothing throws; the failure
 is only visible in the receipt after `qrl_mine`.
 
 With `throwOnCallFailures: false`, `qrl_call` returns the raw revert data
-instead of throwing.
+instead of throwing. A call that is refused before it runs throws all the
+same: it has run nothing, and has nothing to return.
 
 ## Differences from HTTP go-qrl networks
 

@@ -26,7 +26,7 @@ import {
   RpcTransactionRequest,
   validateParams,
 } from "../input";
-import { CallParams, KorythosNode } from "../node";
+import { KorythosNode, RunCallResult } from "../node";
 import {
   bufferToRpcData,
   getRpcBlock,
@@ -38,6 +38,11 @@ import {
   RpcTransactionOutput,
   RpcTransactionReceiptOutput,
 } from "../output";
+import {
+  getCallGasLimit,
+  getCallRefusalMessage,
+  getRefusalMessage,
+} from "../refusals";
 
 import { ModulesLogger } from "./logger";
 
@@ -45,7 +50,6 @@ export interface QrlModuleConfig {
   chainId: bigint;
   addressFromBytes: (value: Uint8Array) => any;
   defaultGasLimit: bigint;
-  noBaseFee?: boolean;
   /**
    * The most a transaction sent to the node may pay in fees, in Quanta, as
    * the --rpc.txfeecap of a go-qrl node. Neither 0 nor undefined is a cap.
@@ -55,7 +59,6 @@ export interface QrlModuleConfig {
   intrinsicGas?: (transaction: any) => bigint;
   createTransaction: (data: Record<string, any>) => any;
   transactionFromSerialized: (data: Uint8Array) => any;
-  effectiveGasPrice: (transaction: any, context: Record<string, any>) => bigint;
 }
 
 interface QrlExecutionRequest {
@@ -260,45 +263,24 @@ export class QrlModule {
     blockTag: OptionalBlockTag
   ): Promise<string> {
     this._validateStateBlockTag(blockTag);
-    if (request.from === undefined) {
-      throw new InvalidArgumentsError("qrl_call requires a QRL from address");
-    }
-    if (request.to === undefined) {
-      throw new InvalidArgumentsError("qrl_call requires a QRL to address");
-    }
+    const usePendingState = blockTag === "pending";
 
+    // As go-qrl does, a call is run as a transaction of which nothing is
+    // kept: with the gas limit of a call, from the zero address if it names
+    // no sender, and as the creation of a contract if it names no receiver.
+    const gas = getCallGasLimit(request.gas);
     const { transaction, sender } = await this._createTransaction(
-      request,
-      blockTag === "pending",
-      this._config.defaultGasLimit
+      { ...this._withSender(request), gas },
+      usePendingState,
+      gas
     );
-    const latestBlock = await this._node.getLatestBlock();
-    const gasPrice = this._config.effectiveGasPrice(transaction, {
-      chainId: this._config.chainId,
-      baseFee: latestBlock.header.baseFee,
-      coinbase: await this._node.getCoinbaseAddress(),
-      blockNumber: latestBlock.header.number,
-      timestamp: latestBlock.header.timestamp,
-      gasLimit: await this._node.getBlockGasLimit(),
-      noBaseFee: this._config.noBaseFee ?? true,
-    });
-    const call: CallParams = {
-      to: transaction.to,
-      from: sender,
-      gasLimit: transaction.gasLimit,
-      gasPrice,
-      value: transaction.value,
-      data: transaction.data,
-    };
-    const result = await this._node.runCall(call, {
-      usePendingState: blockTag === "pending",
-    });
+    const result = await this._runCall(transaction, sender, usePendingState);
 
-    this._logCall(call);
+    this._logCall(transaction, sender);
 
     if (result.exceptionError !== undefined && this._throwOnCallFailures) {
       const traceFrame = this._stackTracesEnabled
-        ? await this._traceCallFailure(call, blockTag === "pending")
+        ? await this._traceCallFailure(transaction, sender, usePendingState)
         : undefined;
       throw createExecutionError(
         result.exceptionError,
@@ -334,12 +316,12 @@ export class QrlModule {
 
   private _estimateGasParams(
     params: any[]
-  ): [RpcTransactionRequest, OptionalBlockTag] {
-    return validateParams(params, rpcTransactionRequest, optionalBlockTag);
+  ): [RpcCallRequest, OptionalBlockTag] {
+    return validateParams(params, rpcCallRequest, optionalBlockTag);
   }
 
   private async _estimateGasAction(
-    request: RpcTransactionRequest,
+    request: RpcCallRequest,
     blockTag: OptionalBlockTag
   ): Promise<string> {
     this._validateStateBlockTag(blockTag);
@@ -1016,7 +998,7 @@ export class QrlModule {
     }
 
     const { transaction, sender } = await this._createTransaction(
-      { ...request, gas: highest },
+      { ...this._withSender(request), gas: highest },
       usePendingState,
       highest
     );
@@ -1028,6 +1010,21 @@ export class QrlModule {
       result.runTxResult?.executionError !== undefined ||
       result.runTxResult?.status === 0
     ) {
+      const error = result.error ?? new Error("QRL gas estimation failed");
+      // The highest gas limit was refused before anything ran, for a reason
+      // more gas would not help: nothing is there to trace.
+      const refusal = isIntrinsicGasTooLow(error)
+        ? undefined
+        : await this._getCallRefusal(
+            error,
+            transaction,
+            sender,
+            usePendingState
+          );
+      if (refusal !== undefined) {
+        throw new QrlExecutionError(refusal);
+      }
+
       const traceFrame = this._stackTracesEnabled
         ? await this._traceEstimateGasFailure(
             transaction,
@@ -1035,7 +1032,6 @@ export class QrlModule {
             usePendingState
           )
         : undefined;
-      const error = result.error ?? new Error("QRL gas estimation failed");
       // As go-qrl says it: no gas limit up to the highest one is enough.
       throw isOutOfGas(error) || isIntrinsicGasTooLow(error)
         ? new QrlExecutionError(
@@ -1165,12 +1161,77 @@ export class QrlModule {
     return hash;
   }
 
+  /**
+   * Runs a call. One that go-qrl refuses before it runs is refused in its
+   * words, whatever the network is told to do with a call that fails.
+   */
+  private async _runCall(
+    transaction: any,
+    sender: any,
+    usePendingState: boolean
+  ): Promise<RunCallResult> {
+    try {
+      return await this._node.runCall(transaction, sender, {
+        usePendingState,
+      });
+    } catch (error) {
+      const refusal = await this._getCallRefusal(
+        error,
+        transaction,
+        sender,
+        usePendingState
+      );
+      if (refusal === undefined) {
+        throw error;
+      }
+      throw new QrlExecutionError(refusal);
+    }
+  }
+
+  /**
+   * What go-qrl answers a call or an estimation that it refuses before it
+   * runs, and undefined if `error` is not such a refusal.
+   */
+  private async _getCallRefusal(
+    error: any,
+    transaction: any,
+    sender: any,
+    usePendingState: boolean
+  ): Promise<string | undefined> {
+    if (getRefusalMessage(error) === undefined) {
+      return undefined;
+    }
+
+    const refusal = getCallRefusalMessage(error, {
+      transaction,
+      sender,
+      balance: usePendingState
+        ? await this._node.getPendingAccountBalance(sender)
+        : await this._node.getAccountBalance(sender),
+      baseFee: await this._node.getCallBaseFee(usePendingState),
+      intrinsicGas: this._config.intrinsicGas?.(transaction),
+    });
+    return `err: ${refusal} (supplied gas ${transaction.gasLimit})`;
+  }
+
+  // The request, from the zero address if it names no sender, as in go-qrl.
+  private _withSender<RequestT extends QrlExecutionRequest>(
+    request: RequestT
+  ): RequestT {
+    return request.from !== undefined
+      ? request
+      : { ...request, from: new Uint8Array(QRL_ADDRESS_BYTES) };
+  }
+
   private async _traceCallFailure(
-    call: CallParams,
+    transaction: any,
+    sender: any,
     usePendingState: boolean
   ): Promise<any | undefined> {
     try {
-      return await this._node.traceCallFrames(call, { usePendingState });
+      return await this._node.traceCallFrames(transaction, sender, {
+        usePendingState,
+      });
     } catch (_error) {
       this._node.recordStackTraceFailure();
       return undefined;
@@ -1192,16 +1253,21 @@ export class QrlModule {
     }
   }
 
-  private _logCall(call: CallParams): void {
+  private _logCall(transaction: any, sender: any): void {
     if (this._logger === undefined) {
       return;
     }
 
-    this._logger.logWithTitle("Contract call", call.to.toString());
-    this._logger.logWithTitle("From", call.from.toString());
-    this._logger.logWithTitle("To", call.to.toString());
-    this._logger.logWithTitle("Value", `${call.value.toString()} wei`);
-    this._logger.logWithTitle("Gas limit", call.gasLimit.toString());
+    if (transaction.to === undefined) {
+      this._logger.logWithTitle("Contract deployment", "<not kept>");
+      this._logger.logWithTitle("From", sender.toString());
+    } else {
+      this._logger.logWithTitle("Contract call", transaction.to.toString());
+      this._logger.logWithTitle("From", sender.toString());
+      this._logger.logWithTitle("To", transaction.to.toString());
+    }
+    this._logger.logWithTitle("Value", `${transaction.value.toString()} wei`);
+    this._logger.logWithTitle("Gas limit", transaction.gasLimit.toString());
   }
 
   private async _logTransaction(result: any, hash: string): Promise<void> {
@@ -1289,48 +1355,6 @@ function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {
   return Buffer.from(left).equals(Buffer.from(right));
 }
 
-// What go-qrl says when it refuses a transaction, for each reason the QRL
-// runtime gives for refusing one.
-const REFUSAL_MESSAGES: Map<string, string> = new Map([
-  ["INSUFFICIENT_FUNDS", "insufficient funds for gas * price + value"],
-  ["INTRINSIC_GAS_TOO_LOW", "intrinsic gas too low"],
-  ["FEE_CAP_VERY_HIGH", "max fee per gas higher than 2^256-1"],
-  ["TIP_VERY_HIGH", "max priority fee per gas higher than 2^256-1"],
-  ["FEE_CAP_BELOW_TIP", "max priority fee per gas higher than max fee per gas"],
-  ["FEE_CAP_BELOW_BASE_FEE", "max fee per gas less than block base fee"],
-  ["NONCE_TOO_HIGH", "nonce too high"],
-  ["NONCE_TOO_LOW", "nonce too low"],
-  ["NONCE_MAX", "nonce has max value"],
-  ["SENDER_NOT_EOA", "sender not an eoa"],
-  ["INIT_CODE_SIZE_EXCEEDED", "max initcode size exceeded"],
-  ["WRONG_CHAIN_ID", "invalid chain id for signer"],
-]);
-
-/**
- * The words of go-qrl for a transaction that was refused before it ran, and
- * undefined for an error that is something else.
- */
-function getRefusalMessage(error: any): string | undefined {
-  if (error === undefined || error === null) {
-    return undefined;
-  }
-
-  if (typeof error.code === "string") {
-    return REFUSAL_MESSAGES.get(error.code);
-  }
-
-  // An estimation takes the fee without looking at the balance first, so a
-  // sender that cannot pay is found out when the balance runs out.
-  if (
-    typeof error.message === "string" &&
-    /balance underflow$/.test(error.message)
-  ) {
-    return REFUSAL_MESSAGES.get("INSUFFICIENT_FUNDS");
-  }
-
-  return undefined;
-}
-
 /**
  * The call data of a request. As go-qrl does, it takes `input` where a
  * request has both that and the older `data`.
@@ -1341,6 +1365,9 @@ function callDataOf(request: QrlExecutionRequest): Uint8Array {
 
 // A Quanta in planck, the unit amounts are counted in.
 const QUANTA = 1e18;
+
+// The bytes of an address.
+const QRL_ADDRESS_BYTES = 64;
 
 // The gas of a transaction that does nothing but move value.
 const LEAST_TRANSACTION_GAS: bigint = (global as any).BigInt(21000);

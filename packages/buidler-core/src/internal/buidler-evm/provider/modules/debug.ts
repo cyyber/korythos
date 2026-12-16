@@ -11,16 +11,23 @@ import {
   rpcHash,
   validateParams,
 } from "../input";
-import { CallParams, KorythosNode, QrlTraceConfig } from "../node";
+import { KorythosNode, QrlTraceConfig } from "../node";
+import {
+  getCallGasLimit,
+  getCallRefusalMessage,
+  getRefusalMessage,
+} from "../refusals";
 
 export interface DebugModuleConfig {
   chainId: bigint;
   addressFromBytes: (value: Uint8Array) => any;
-  defaultGasLimit: bigint;
-  noBaseFee?: boolean;
+  /** The gas a transaction is charged before it runs anything. */
+  intrinsicGas?: (transaction: any) => bigint;
   createTransaction: (data: Record<string, any>) => any;
-  effectiveGasPrice: (transaction: any, context: Record<string, any>) => bigint;
 }
+
+// The bytes of an address.
+const QRL_ADDRESS_BYTES = 64;
 
 // tslint:disable only-korythos-error
 
@@ -69,10 +76,31 @@ export class DebugModule {
     traceConfig: QrlTraceConfig
   ): Promise<any> {
     this._validateStateBlockTag(blockTag);
-    const call = await this._createCall(request, blockTag === "pending");
-    return this._node.debugTraceCall(call, traceConfig, {
-      usePendingState: blockTag === "pending",
-    });
+    const usePendingState = blockTag === "pending";
+    const { transaction, sender } = await this._createCall(
+      request,
+      usePendingState
+    );
+    try {
+      return await this._node.debugTraceCall(transaction, sender, traceConfig, {
+        usePendingState,
+      });
+    } catch (error) {
+      if (getRefusalMessage(error) === undefined) {
+        throw error;
+      }
+      // A call that is refused before it runs has nothing to trace.
+      const refusal = getCallRefusalMessage(error, {
+        transaction,
+        sender,
+        balance: usePendingState
+          ? await this._node.getPendingAccountBalance(sender)
+          : await this._node.getAccountBalance(sender),
+        baseFee: await this._node.getCallBaseFee(usePendingState),
+        intrinsicGas: this._config.intrinsicGas?.(transaction),
+      });
+      throw new InvalidInputError(`tracing failed: ${refusal}`);
+    }
   }
 
   private _traceTransactionParams(params: any[]): [Uint8Array, QrlTraceConfig] {
@@ -92,56 +120,41 @@ export class DebugModule {
     return this._node.debugTraceTransaction(hash, traceConfig);
   }
 
+  /**
+   * The call as the transaction go-qrl runs it as: with the gas limit of a
+   * call, from the zero address if it names no sender, and as the creation
+   * of a contract if it names no receiver.
+   */
   private async _createCall(
     request: RpcCallRequest,
     usePendingState: boolean
-  ): Promise<CallParams> {
-    if (request.from === undefined) {
-      throw new InvalidArgumentsError(
-        "debug_traceCall requires a QRL from address"
-      );
-    }
-    if (request.to === undefined) {
-      throw new InvalidArgumentsError(
-        "debug_traceCall requires a QRL to address"
-      );
-    }
-
-    const sender = this._config.addressFromBytes(request.from);
+  ): Promise<{ transaction: any; sender: any }> {
+    const sender = this._config.addressFromBytes(
+      request.from ?? new Uint8Array(QRL_ADDRESS_BYTES)
+    );
     const nonce = usePendingState
       ? await this._node.getPendingAccountNonce(sender)
       : await this._node.getAccountNonce(sender);
-    const gasLimit = resolveGasLimit(request, this._config.defaultGasLimit);
     const transaction = this._config.createTransaction({
       chainId: this._config.chainId,
       nonce,
       gasTipCap: request.maxPriorityFeePerGas ?? (global as any).BigInt(0),
       gasFeeCap: request.maxFeePerGas ?? (global as any).BigInt(0),
-      gasLimit,
-      to: this._config.addressFromBytes(request.to),
+      gasLimit: getCallGasLimit(request.gas),
+      to:
+        request.to === undefined
+          ? undefined
+          : this._config.addressFromBytes(request.to),
       value: request.value ?? (global as any).BigInt(0),
       // As go-qrl does, `input` is taken where a request has both.
       data: request.input ?? request.data ?? new Uint8Array(0),
-    });
-    const latestBlock = await this._node.getLatestBlock();
-    const gasPrice = this._config.effectiveGasPrice(transaction, {
-      chainId: this._config.chainId,
-      baseFee: latestBlock.header.baseFee,
-      coinbase: await this._node.getCoinbaseAddress(),
-      blockNumber: latestBlock.header.number,
-      timestamp: latestBlock.header.timestamp,
-      gasLimit: await this._node.getBlockGasLimit(),
-      noBaseFee: this._config.noBaseFee ?? true,
+      accessList: (request.accessList ?? []).map((entry) => ({
+        address: this._config.addressFromBytes(entry.address),
+        storageKeys: entry.storageKeys,
+      })),
     });
 
-    return {
-      to: transaction.to,
-      from: sender,
-      gasLimit: transaction.gasLimit,
-      gasPrice,
-      value: transaction.value,
-      data: transaction.data,
-    };
+    return { transaction, sender };
   }
 
   private _validateStateBlockTag(blockTag: OptionalBlockTag): void {
@@ -155,13 +168,6 @@ export class DebugModule {
       );
     }
   }
-}
-
-function resolveGasLimit(
-  request: RpcCallRequest,
-  defaultGasLimit: bigint
-): bigint {
-  return request.gas ?? defaultGasLimit;
 }
 
 function parseTraceConfig(raw: unknown): QrlTraceConfig {

@@ -6,6 +6,7 @@ import { KorythosQrvmProvider } from "../../../../src/internal/buidler-evm/provi
 import { QRL_CONSOLE_LOG_ADDRESS } from "../../../../src/internal/buidler-evm/stack-traces/consoleLogger";
 import { ERRORS } from "../../../../src/internal/core/errors-list";
 import { createProvider } from "../../../../src/internal/core/providers/construction";
+import { toQrlChecksumAddress } from "../../../../src/internal/qrl/address";
 import { expectKorythosErrorAsync } from "../../../helpers/errors";
 
 const SENDER = `Q${"01".repeat(64)}`;
@@ -668,6 +669,168 @@ describe("Korythos QRVM provider", function () {
         { from: SENDER, to: RECEIVER, value: "0x1" },
       ]),
       "0x5208"
+    );
+  });
+
+  it("runs a call as go-qrl runs one", async () => {
+    const STRANGER = `Q${"0a".repeat(64)}`;
+    const provider = new KorythosQrvmProvider({
+      chainId: 1337,
+      qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+      accounts: [{ address: SENDER, balance: RICH_BALANCE }],
+    });
+    const refusal = async (method: string, request: Record<string, any>) => {
+      try {
+        await provider.send(method, [request]);
+      } catch (error) {
+        return error as any;
+      }
+      assert.fail(`${method} was not refused`);
+    };
+    const stranger = toQrlChecksumAddress(STRANGER);
+    const sender = toQrlChecksumAddress(SENDER);
+
+    // What go-qrl refuses of a call before it runs it. The base fee of a new
+    // chain is 100 Shor, and a call that names no gas has 50 million.
+    for (const [request, message] of [
+      [
+        { from: STRANGER, to: RECEIVER, value: "0x1" },
+        `insufficient funds for gas * price + value: address ${stranger} have 0 want 1 (supplied gas 50000000)`,
+      ],
+      [
+        { from: SENDER, to: RECEIVER, gas: "0x1" },
+        "intrinsic gas too low: have 1, want 21000 (supplied gas 1)",
+      ],
+      [
+        {
+          from: STRANGER,
+          to: RECEIVER,
+          maxFeePerGas: "0x174876e800",
+          maxPriorityFeePerGas: "0x1",
+        },
+        `insufficient funds for gas * price + value: address ${stranger} have 0 want 5000000000000000000 (supplied gas 50000000)`,
+      ],
+      [
+        {
+          from: SENDER,
+          to: RECEIVER,
+          maxFeePerGas: "0x1",
+          maxPriorityFeePerGas: "0x2",
+        },
+        `max priority fee per gas higher than max fee per gas: address ${sender}, maxPriorityFeePerGas: 2, maxFeePerGas: 1 (supplied gas 50000000)`,
+      ],
+      [
+        {
+          from: SENDER,
+          to: RECEIVER,
+          maxFeePerGas: "0x1",
+          maxPriorityFeePerGas: "0x1",
+        },
+        `max fee per gas less than block base fee: address ${sender}, maxFeePerGas: 1 baseFee: 100000000000 (supplied gas 50000000)`,
+      ],
+    ] as Array<[Record<string, string>, string]>) {
+      const error = await refusal("qrl_call", request);
+      assert.equal(error.message, `err: ${message}`);
+      assert.equal(error.code, -32000);
+    }
+
+    // An estimation is refused the same way, at the gas limit of a block.
+    const estimate = await refusal("qrl_estimateGas", {
+      from: STRANGER,
+      to: RECEIVER,
+      value: "0x1",
+    });
+    assert.equal(
+      estimate.message,
+      `err: insufficient funds for gas * price + value: address ${stranger} have 0 want 1 (supplied gas 20000000)`
+    );
+    assert.equal(estimate.code, -32000);
+
+    // A call that the sender can pay for is answered, and moves nothing.
+    assert.equal(
+      await provider.send("qrl_call", [
+        {
+          from: SENDER,
+          to: RECEIVER,
+          value: "0x1",
+          maxFeePerGas: "0x174876e800",
+          maxPriorityFeePerGas: "0x1",
+        },
+      ]),
+      "0x"
+    );
+    assert.equal(await provider.send("qrl_getBalance", [RECEIVER]), "0x0");
+    assert.equal(
+      await provider.send("qrl_getTransactionCount", [SENDER]),
+      "0x0"
+    );
+
+    // GAS PUSH0 MSTORE PUSH1 0x40 PUSH0 RETURN: answers with the gas it has
+    // left when it starts, which is what the call was given less what it
+    // takes to start a transaction, and the 2 gas of asking.
+    const GAS_RUNTIME = [0x5a, 0x5f, 0x52, 0x60, 0x40, 0x5f, 0xf3];
+    const gasLeft = async (request: Record<string, any>) =>
+      parseInt(await provider.send("qrl_call", [request]), 16);
+
+    // A call that names no receiver creates a contract that is not kept, and
+    // is answered with its code.
+    assert.equal(
+      await provider.send("qrl_call", [
+        { from: SENDER, input: runtimeDeploymentData(GAS_RUNTIME) },
+      ]),
+      "0x5a5f5260405ff3"
+    );
+    assert.equal(await provider.send("qrl_blockNumber"), "0x0");
+
+    const contract = await deployRuntime(provider, GAS_RUNTIME);
+    assert.equal(
+      await gasLeft({ from: SENDER, to: contract, gas: "0x186a0" }),
+      100000 - 21000 - 2
+    );
+    // 16 gas for a byte of call data that is not zero, 4 for one that is.
+    assert.equal(
+      await gasLeft({
+        from: SENDER,
+        to: contract,
+        gas: "0x186a0",
+        input: "0x0100",
+      }),
+      100000 - 21000 - 16 - 4 - 2
+    );
+    // 2400 gas for an address of the access list, 1900 for a storage key.
+    assert.equal(
+      await gasLeft({
+        from: SENDER,
+        to: contract,
+        gas: "0x186a0",
+        accessList: [{ address: RECEIVER, storageKeys: [ZERO_WORD] }],
+      }),
+      100000 - 21000 - 2400 - 1900 - 2
+    );
+    // No gas named: 50 million. No sender named: the zero address. And no
+    // more than 50 million, whatever is named.
+    assert.equal(await gasLeft({ to: contract }), 50000000 - 21000 - 2);
+    assert.equal(
+      await gasLeft({ to: contract, gas: "0x5f5e100" }),
+      50000000 - 21000 - 2
+    );
+
+    // A traced call is the same call.
+    const trace = await provider.send("debug_traceCall", [
+      { from: SENDER, to: contract, gas: "0x186a0" },
+    ]);
+    assert.isFalse(trace.failed);
+    assert.equal(trace.structLogs[0].op, "GAS");
+    assert.equal(trace.structLogs[0].gas, 100000 - 21000);
+    assert.isAbove(trace.gas, 21000);
+    const refusedTrace = await refusal("debug_traceCall", {
+      from: SENDER,
+      to: contract,
+      gas: "0x1",
+    });
+    assert.equal(
+      refusedTrace.message,
+      "tracing failed: intrinsic gas too low: have 1, want 21000"
     );
   });
 

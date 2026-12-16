@@ -91,19 +91,19 @@ export interface LocalAccount {
   nonce?: bigint | number;
 }
 
-export interface CallParams {
-  to: any;
-  from: any;
-  gasLimit: bigint;
-  gasPrice: bigint;
-  value: bigint;
-  data: Uint8Array;
-}
-
 export interface RunCallOptions {
   usePendingState?: boolean;
   traceListener?: any;
   emitConsoleLogs?: boolean;
+}
+
+export interface RunCallResult {
+  returnValue: Uint8Array;
+  /** All the gas the call used, with the gas it takes to start one. */
+  gasUsed: bigint;
+  /** Why the execution failed, if it did. */
+  exceptionError?: Error;
+  createdAddress?: any;
 }
 
 export interface RunTransactionResult {
@@ -494,7 +494,8 @@ export class KorythosNode extends EventEmitter {
   }
 
   public async traceCallFrames(
-    call: CallParams,
+    transaction: any,
+    sender: any,
     options: { usePendingState?: boolean } = {}
   ): Promise<QrlTraceFrame> {
     const createFrameCollector = this._runtime.vmQrl.createFrameCollector;
@@ -502,25 +503,16 @@ export class KorythosNode extends EventEmitter {
       throw new InvalidInputError("QRL frame trace collector is unavailable");
     }
 
-    const root: QrlTraceFrame = {
-      kind: "call",
-      depth: 0,
-      target: call.to,
-      from: call.from,
-      input: call.data,
-      value: call.value,
-      gasLimit: call.gasLimit,
-      steps: [],
-      children: [],
-    };
+    const root = createRootTraceFrame(transaction, sender);
     const collector = createFrameCollector(root);
-    const result = await this.runCall(call, {
+    const result = await this.runCall(transaction, sender, {
       usePendingState: options.usePendingState,
       traceListener: collector.listener,
       emitConsoleLogs: false,
     });
     root.returnValue = result.returnValue;
     root.gasUsed = result.gasUsed;
+    root.createdAddress = result.createdAddress;
     root.errorMessage = result.exceptionError?.message;
     if (collector.lastError !== undefined) {
       this._failedStackTraces += 1;
@@ -539,21 +531,7 @@ export class KorythosNode extends EventEmitter {
       throw new InvalidInputError("QRL frame trace collector is unavailable");
     }
 
-    const root: QrlTraceFrame = {
-      kind: transaction.to === undefined ? "create" : "call",
-      depth: 0,
-      target: transaction.to,
-      from: sender,
-      input: transaction.data,
-      value: transaction.value,
-      gasLimit: transaction.gasLimit,
-      code:
-        transaction.to === undefined
-          ? new Uint8Array(transaction.data)
-          : undefined,
-      steps: [],
-      children: [],
-    };
+    const root = createRootTraceFrame(transaction, sender);
     const collector = createFrameCollector(root);
     const latestBlock = await this._getLatestBlock();
     const one: bigint = (global as any).BigInt(1);
@@ -598,7 +576,8 @@ export class KorythosNode extends EventEmitter {
   }
 
   public async debugTraceCall(
-    call: CallParams,
+    transaction: any,
+    sender: any,
     config: QrlTraceConfig = {},
     options: { usePendingState?: boolean } = {}
   ): Promise<any> {
@@ -609,14 +588,14 @@ export class KorythosNode extends EventEmitter {
       throw new InvalidInputError("QRL struct log collector is unavailable");
     }
     const collector = createRawStructLogCollector(config);
-    const result = await this.runCall(call, {
+    const result = await this.runCall(transaction, sender, {
       usePendingState: options.usePendingState,
       traceListener: collector.listener,
       emitConsoleLogs: false,
     });
     const outcome = {
       gasUsed: result.gasUsed,
-      gasLimit: call.gasLimit,
+      gasLimit: transaction.gasLimit,
       returnValue: result.returnValue,
       failed: result.exceptionError !== undefined,
       errorMessage: result.exceptionError?.message,
@@ -1278,13 +1257,22 @@ export class KorythosNode extends EventEmitter {
     return block;
   }
 
+  /**
+   * Runs a call as go-qrl runs one: as a transaction of which nothing is
+   * kept. It pays for the gas it takes to start a transaction and for its
+   * access list, and its sender has to hold the value and the fee it names.
+   * What a call is spared is the nonce, and that its sender has no code.
+   *
+   * A call that go-qrl refuses before it runs is refused here by the error of
+   * the QRL runtime, which is thrown.
+   */
   public async runCall(
-    call: CallParams,
+    transaction: any,
+    sender: any,
     options: RunCallOptions = {}
-  ): Promise<any> {
+  ): Promise<RunCallResult> {
     const latestBlock = await this._getLatestBlock();
     const usePendingState = options.usePendingState === true;
-    const one: bigint = (global as any).BigInt(1);
     const stateManager = usePendingState
       ? this._pendingStateManager ?? this._stateManager
       : this._stateManager;
@@ -1298,49 +1286,69 @@ export class KorythosNode extends EventEmitter {
         : stateManager === this._stateManager
         ? this._vm
         : this._pendingVm ?? this._createVm(stateManager);
+    const context = await this._getCallContext(latestBlock, usePendingState);
 
     await stateManager.checkpoint();
     try {
-      if (call.value !== (global as any).BigInt(0)) {
-        await stateManager.subBalance(call.from, call.value);
-        await stateManager.addBalance(call.to, call.value);
-      }
-
-      return await vm.qrvm.runCall({
-        to: call.to,
-        caller: call.from,
-        origin: call.from,
-        data: call.data,
-        value: call.value,
-        gasLimit: call.gasLimit,
-        context: {
-          coinbase: this._context.coinbase ?? latestBlock.header.coinbase,
-          blockNumber: usePendingState
-            ? (latestBlock.header.number as bigint) + one
-            : latestBlock.header.number,
-          timestamp:
-            this._context.timestamp ??
-            (usePendingState
-              ? this._pendingBlockTimestamp ??
-                this._calculateNextBlockTimestamp(latestBlock)
-              : latestBlock.header.timestamp),
-          gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
-          chainId: this._context.chainId ?? (global as any).BigInt(1),
-          baseFee: usePendingState
-            ? this._baseFeeAfter(latestBlock)
-            : this._context.baseFee ?? latestBlock.header.baseFee,
-          gasPrice: call.gasPrice,
-          ...(usePendingState
-            ? await this._getNextBlockEnvironment(latestBlock)
-            : await this._getBlockEnvironment(
-                latestBlock.header.number,
-                latestBlock.header.random
-              )),
-        },
+      const result = await vm.runTx({
+        tx: transaction,
+        sender,
+        context,
+        skipNonce: true,
       });
+      return {
+        returnValue: result.returnValue,
+        gasUsed: result.gasUsed,
+        exceptionError:
+          result.executionError ??
+          (result.status === 0 ? new Error("execution failed") : undefined),
+        createdAddress: result.createdAddress,
+      };
     } finally {
       await stateManager.revert();
     }
+  }
+
+  /**
+   * The base fee a call is run with: that of the latest block, or of the one
+   * that comes after it for a call in the pending block.
+   */
+  public async getCallBaseFee(usePendingState: boolean): Promise<bigint> {
+    const latestBlock = await this._getLatestBlock();
+    return (await this._getCallContext(latestBlock, usePendingState)).baseFee;
+  }
+
+  // The block a call runs in: the latest one, or the one that comes after it.
+  private async _getCallContext(
+    latestBlock: Block,
+    usePendingState: boolean
+  ): Promise<any> {
+    const one: bigint = (global as any).BigInt(1);
+    return {
+      coinbase: this._context.coinbase ?? latestBlock.header.coinbase,
+      blockNumber: usePendingState
+        ? (latestBlock.header.number as bigint) + one
+        : latestBlock.header.number,
+      timestamp:
+        this._context.timestamp ??
+        (usePendingState
+          ? this._pendingBlockTimestamp ??
+            this._calculateNextBlockTimestamp(latestBlock)
+          : latestBlock.header.timestamp),
+      gasLimit: this._context.gasLimit ?? latestBlock.header.gasLimit,
+      chainId: this._context.chainId ?? one,
+      baseFee: usePendingState
+        ? this._baseFeeAfter(latestBlock)
+        : this._context.baseFee ?? latestBlock.header.baseFee,
+      // As in go-qrl, a call that names no fee pays none.
+      noBaseFee: true,
+      ...(usePendingState
+        ? await this._getNextBlockEnvironment(latestBlock)
+        : await this._getBlockEnvironment(
+            latestBlock.header.number,
+            latestBlock.header.random
+          )),
+    };
   }
 
   private async _correctInitialEstimation(
@@ -1442,7 +1450,8 @@ export class KorythosNode extends EventEmitter {
         tx: transaction,
         sender: executionContext.sender,
         context: executionContext.context,
-        skipBalance: true,
+        // As for a call, go-qrl spares an estimation the nonce and no more:
+        // the sender has to hold the value and the fee the request names.
         skipNonce: true,
       });
       const error: Error | undefined = runTxResult.executionError;
@@ -2331,6 +2340,25 @@ function replaceMap<KeyT, ValueT>(
   for (const [key, value] of source) {
     target.set(key, value);
   }
+}
+
+// The frame a trace of a transaction, or of a call run as one, starts from.
+function createRootTraceFrame(transaction: any, sender: any): QrlTraceFrame {
+  return {
+    kind: transaction.to === undefined ? "create" : "call",
+    depth: 0,
+    target: transaction.to,
+    from: sender,
+    input: transaction.data,
+    value: transaction.value,
+    gasLimit: transaction.gasLimit,
+    code:
+      transaction.to === undefined
+        ? new Uint8Array(transaction.data)
+        : undefined,
+    steps: [],
+    children: [],
+  };
 }
 
 function hashKey(hash: Uint8Array): string {

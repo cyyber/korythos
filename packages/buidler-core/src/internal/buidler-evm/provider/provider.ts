@@ -374,7 +374,6 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
       chainId: toRuntimeBigInt(this._chainId),
       addressFromBytes: (value: Uint8Array) => utilQrl.Address.fromBytes(value),
       defaultGasLimit: toRuntimeBigInt(this._blockGasLimit),
-      noBaseFee: true,
       txFeeCap:
         config.txFeeCap === undefined
           ? DEFAULT_TX_FEE_CAP
@@ -384,8 +383,6 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
         new txQrl.DynamicFeeTransaction(data),
       transactionFromSerialized: (data: Uint8Array) =>
         txQrl.DynamicFeeTransaction.fromSerialized(data),
-      effectiveGasPrice: (transaction: any, executionContext: any) =>
-        vmQrl.effectiveGasPrice(transaction, executionContext),
     };
     this._qrlModule = new QrlModule(
       qrlModuleConfig,

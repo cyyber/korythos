@@ -533,7 +533,8 @@ describe("Korythos QRL node transactions", function () {
     assert.equal(consoleLogs, 0);
     assert.isAtLeast(executionOptions.length, 2);
     for (const options of executionOptions) {
-      assert.isTrue(options.skipBalance);
+      // As go-qrl does, it looks at what the sender holds.
+      assert.isUndefined(options.skipBalance);
       assert.isTrue(options.skipNonce);
       assert.equal(options.context.blockNumber, bigint(1));
       assert.equal(options.context.timestamp, bigint(101));

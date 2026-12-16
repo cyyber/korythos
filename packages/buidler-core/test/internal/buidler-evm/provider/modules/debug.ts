@@ -62,16 +62,50 @@ describe("Debug module", function () {
     assert.equal(calls[0].data.gasLimit, bigint(100));
     assert.equal(calls[0].data.gasFeeCap, bigint(5));
     assert.equal(calls[0].data.gasTipCap, bigint(1));
-    assert.equal(calls[1].method, "effectiveGasPrice");
-    assert.equal(calls[2].method, "call");
-    assert.equal(calls[2].call.gasPrice, bigint(7));
-    assert.deepEqual(calls[2].call.data, new Uint8Array([0x12, 0x34]));
-    assert.deepEqual(calls[2].config, {
+    assert.equal(calls[1].method, "call");
+    assert.deepEqual(calls[1].transaction.data, new Uint8Array([0x12, 0x34]));
+    assert.deepEqual(calls[1].sender, { id: "from" });
+    assert.deepEqual(calls[1].config, {
       disableStack: false,
       enableMemory: false,
       limit: 3,
     });
-    assert.deepEqual(calls[2].options, { usePendingState: true });
+    assert.deepEqual(calls[1].options, { usePendingState: true });
+  });
+
+  it("traces a call as go-qrl runs one", async function () {
+    const calls: any[] = [];
+    const module = createModule(calls);
+
+    // No gas: the gas go-qrl gives a call. No sender: the zero address. No
+    // receiver: the creation of a contract.
+    await module.processRequest("debug_traceCall", [{ input: "0x6000" }]);
+    assert.equal(calls[0].data.gasLimit, bigint(50000000));
+    assert.equal(calls[0].data.nonce, bigint(8));
+    assert.isUndefined(calls[0].data.to);
+    assert.deepEqual(calls[0].data.data, new Uint8Array([0x60, 0]));
+    assert.deepEqual(calls[1].sender, { id: "zero" });
+    assert.deepEqual(calls[1].options, { usePendingState: false });
+
+    // One that is refused before it runs is refused in the words of go-qrl.
+    const refused = createModule(
+      [],
+      Object.assign(new Error("refused by the runtime"), {
+        code: "INTRINSIC_GAS_TOO_LOW",
+      })
+    );
+    try {
+      await refused.processRequest("debug_traceCall", [
+        { from: FROM, to: TO, gas: "0x1" },
+      ]);
+      assert.fail("a refused call should not be traced");
+    } catch (error) {
+      assert.instanceOf(error, InvalidInputError);
+      assert.equal(
+        (error as Error).message,
+        "tracing failed: intrinsic gas too low: have 1, want 21000"
+      );
+    }
   });
 
   it("rejects unsupported trace options and state tags", async function () {
@@ -124,9 +158,10 @@ describe("Debug module", function () {
   });
 });
 
-function createModule(calls: any[]): DebugModule {
-  const fromAddress = { id: "from" };
-  const toAddress = { id: "to" };
+function createModule(calls: any[], callError?: Error): DebugModule {
+  const fromAddress = { id: "from", toString: () => FROM };
+  const toAddress = { id: "to", toString: () => TO };
+  const zeroAddress = { id: "zero", toString: () => `Q${"00".repeat(64)}` };
   const node = ({
     getPendingAccountNonce: async () => bigint(9),
     getAccountNonce: async () => bigint(8),
@@ -139,8 +174,25 @@ function createModule(calls: any[]): DebugModule {
     }),
     getCoinbaseAddress: async () => ({ id: "coinbase" }),
     getBlockGasLimit: async () => bigint(1000),
-    debugTraceCall: async (call: any, traceConfig: any, options: any) => {
-      calls.push({ method: "call", call, config: traceConfig, options });
+    getAccountBalance: async () => bigint(0),
+    getPendingAccountBalance: async () => bigint(0),
+    getCallBaseFee: async () => bigint(0),
+    debugTraceCall: async (
+      transaction: any,
+      sender: any,
+      traceConfig: any,
+      options: any
+    ) => {
+      if (callError !== undefined) {
+        throw callError;
+      }
+      calls.push({
+        method: "call",
+        transaction,
+        sender: { id: sender.id },
+        config: traceConfig,
+        options,
+      });
       return { kind: "call-trace" };
     },
     debugTraceTransaction: async (hash: any, traceConfig: any) => {
@@ -150,8 +202,9 @@ function createModule(calls: any[]): DebugModule {
   } as any) as KorythosNode;
   const config: DebugModuleConfig = {
     chainId: bigint(1337),
-    addressFromBytes: (value) => (value[0] === 1 ? fromAddress : toAddress),
-    defaultGasLimit: bigint(200),
+    addressFromBytes: (value) =>
+      value[0] === 1 ? fromAddress : value[0] === 2 ? toAddress : zeroAddress,
+    intrinsicGas: () => bigint(21000),
     createTransaction: (data) => {
       calls.push({ method: "createTransaction", data });
       return {
@@ -159,10 +212,6 @@ function createModule(calls: any[]): DebugModule {
         gasFeeCap: data.gasFeeCap,
         gasTipCap: data.gasTipCap,
       };
-    },
-    effectiveGasPrice: (transaction, context) => {
-      calls.push({ method: "effectiveGasPrice", transaction, context });
-      return bigint(7);
     },
   };
   return new DebugModule(config, node);

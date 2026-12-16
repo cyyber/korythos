@@ -184,6 +184,9 @@ export interface RpcTransactionRequestInput {
 
 export type RpcTransactionRequest = t.TypeOf<typeof rpcTransactionRequest>;
 
+// What a call or an estimation is asked with: the fields of a transaction
+// request, of which go-qrl wants none. One that names no sender comes from
+// the zero address, and one that names no receiver creates a contract.
 export const rpcCallRequest = t.type(
   {
     from: optional(rpcAddress),
@@ -195,13 +198,15 @@ export const rpcCallRequest = t.type(
     data: optional(rpcData),
     input: optional(rpcData),
     accessList: optional(rpcAccessList),
+    nonce: optional(rpcQuantity),
+    chainId: optional(rpcQuantity),
   },
   "RpcCallRequest"
 );
 
 export interface RpcCallRequestInput {
   from?: string;
-  to: string;
+  to?: string;
   gas?: string;
   maxFeePerGas?: string;
   maxPriorityFeePerGas?: string;
@@ -209,6 +214,8 @@ export interface RpcCallRequestInput {
   data?: string;
   input?: string;
   accessList?: RpcAccessListInput[];
+  nonce?: string;
+  chainId?: string;
 }
 
 export type RpcCallRequest = t.TypeOf<typeof rpcCallRequest>;

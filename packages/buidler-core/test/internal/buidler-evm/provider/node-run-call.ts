@@ -2,7 +2,6 @@ import { assert } from "chai";
 import { keccak_512 } from "js-sha3";
 
 import {
-  CallParams,
   KorythosNode,
   QrlNodeRuntime,
 } from "../../../../src/internal/buidler-evm/provider/node";
@@ -15,11 +14,11 @@ const bytesToBigInt = (bytes: Uint8Array): bigint =>
   bigint(`0x${Buffer.from(bytes).toString("hex")}`);
 
 describe("Korythos QRL node calls", function () {
-  it("Runs a call in the latest block context and reverts its state changes", async function () {
-    let receivedCall: any;
-    const runtime = createRuntime(async (call, callStateManager) => {
-      receivedCall = call;
-      await callStateManager.addBalance(call.to, bigint(5));
+  it("Runs a call as a transaction in the latest block and keeps nothing of it", async function () {
+    let received: any;
+    const runtime = createRuntime(async (options, callStateManager) => {
+      received = options;
+      await callStateManager.addBalance("receiver", bigint(5));
       return executionResult(42);
     });
     const node = await KorythosNode.create(runtime, {
@@ -34,28 +33,40 @@ describe("Korythos QRL node calls", function () {
     const stateManager = (node as any)._stateManager;
     await stateManager.setBalance("sender", bigint(100));
     await stateManager.setBalance("receiver", bigint(0));
+    const transaction = callTransaction();
 
-    const result = await node.runCall(callParams());
+    const result = await node.runCall(transaction, "sender");
 
-    assert.deepEqual(result, executionResult(42));
+    assert.deepEqual(result, {
+      returnValue: new Uint8Array([42]),
+      gasUsed: bigint(1),
+      exceptionError: undefined,
+      createdAddress: undefined,
+    });
     assert.equal(await stateManager.getBalance("sender"), bigint(100));
     assert.equal(await stateManager.getBalance("receiver"), bigint(0));
-    assert.equal(receivedCall.caller, "sender");
-    assert.equal(receivedCall.origin, "sender");
-    assert.equal(receivedCall.context.blockNumber, bigint(0));
-    assert.equal(receivedCall.context.timestamp, bigint(10));
-    assert.equal(receivedCall.context.gasLimit, bigint(1_000_000));
-    assert.equal(receivedCall.context.chainId, bigint(7));
-    assert.equal(receivedCall.context.baseFee, bigint(3));
-    assert.equal(receivedCall.context.gasPrice, bigint(2));
-    assert.equal(receivedCall.context.coinbase, "coinbase");
+    assert.strictEqual(received.tx, transaction);
+    assert.equal(received.sender, "sender");
+    // As in go-qrl, a call is spared the nonce and that its sender has no
+    // code, and nothing else: its sender has to hold what it spends.
+    assert.isTrue(received.skipNonce);
+    assert.isUndefined(received.skipBalance);
+    assert.equal(received.context.blockNumber, bigint(0));
+    assert.equal(received.context.timestamp, bigint(10));
+    assert.equal(received.context.gasLimit, bigint(1_000_000));
+    assert.equal(received.context.chainId, bigint(7));
+    assert.equal(received.context.baseFee, bigint(3));
+    assert.equal(received.context.coinbase, "coinbase");
+    // A call that names no fee pays none.
+    assert.isTrue(received.context.noBaseFee);
+    assert.equal(await node.getCallBaseFee(false), bigint(3));
   });
 
   it("Runs pending calls against the pending state", async function () {
     let usedStateManager: StateManager | undefined;
-    let receivedCall: any;
-    const runtime = createRuntime(async (call, callStateManager) => {
-      receivedCall = call;
+    let received: any;
+    const runtime = createRuntime(async (options, callStateManager) => {
+      received = options;
       usedStateManager = callStateManager;
       return executionResult(7);
     });
@@ -68,25 +79,27 @@ describe("Korythos QRL node calls", function () {
     internalNode._pendingVm = internalNode._createVm(pendingStateManager);
     await node.setNextBlockTimestamp(bigint(100));
 
-    const result = await node.runCall(callParams(), { usePendingState: true });
+    const result = await node.runCall(callTransaction(), "sender", {
+      usePendingState: true,
+    });
 
-    assert.deepEqual(result, executionResult(7));
+    assert.deepEqual(result.returnValue, new Uint8Array([7]));
     assert.strictEqual(usedStateManager, pendingStateManager);
-    assert.equal(receivedCall.context.blockNumber, bigint(1));
-    assert.equal(receivedCall.context.timestamp, bigint(100));
+    assert.equal(received.context.blockNumber, bigint(1));
+    assert.equal(received.context.timestamp, bigint(100));
   });
 
   it("Runs a call with the random of the block it runs in", async function () {
     const contexts: any[] = [];
-    const runtime = createRuntime(async (call) => {
-      contexts.push(call.context);
+    const runtime = createRuntime(async (options) => {
+      contexts.push(options.context);
       return executionResult(1);
     });
     const node = await KorythosNode.create(runtime);
     const genesis = await node.getLatestBlock();
 
-    await node.runCall(callParams());
-    await node.runCall(callParams(), { usePendingState: true });
+    await node.runCall(callTransaction(), "sender");
+    await node.runCall(callTransaction(), "sender", { usePendingState: true });
 
     // The latest block is the genesis block, the pending one comes after it.
     assert.equal(contexts[0].prevRandao, bigint(0));
@@ -98,15 +111,15 @@ describe("Korythos QRL node calls", function () {
 
   it("Runs a call with the hashes of the blocks before the one it runs in", async function () {
     const contexts: any[] = [];
-    const runtime = createRuntime(async (call) => {
-      contexts.push(call.context);
+    const runtime = createRuntime(async (options) => {
+      contexts.push(options.context);
       return executionResult(1);
     });
     const node = await KorythosNode.create(runtime);
     const genesis = await node.getLatestBlock();
 
-    await node.runCall(callParams());
-    await node.runCall(callParams(), { usePendingState: true });
+    await node.runCall(callTransaction(), "sender");
+    await node.runCall(callTransaction(), "sender", { usePendingState: true });
 
     // No block comes before the genesis block.
     assert.equal(contexts[0].blockHashes.size, 0);
@@ -116,33 +129,59 @@ describe("Korythos QRL node calls", function () {
 
   it("Returns call failures without preserving their state changes", async function () {
     const failure = new Error("execution reverted");
-    const runtime = createRuntime(async (call, callStateManager) => {
-      await callStateManager.addBalance(call.to, bigint(9));
+    const runtime = createRuntime(async (_options, callStateManager) => {
+      await callStateManager.addBalance("receiver", bigint(9));
       return {
         ...executionResult(42),
-        exceptionError: failure,
+        status: 0,
+        executionError: failure,
       };
     });
     const node = await KorythosNode.create(runtime);
     const stateManager = (node as any)._stateManager;
     await stateManager.setBalance("sender", bigint(100));
 
-    const result = await node.runCall(callParams());
+    const result = await node.runCall(callTransaction(), "sender");
 
     assert.strictEqual(result.exceptionError, failure);
+    assert.deepEqual(result.returnValue, new Uint8Array([42]));
     assert.equal(await stateManager.getBalance("sender"), bigint(100));
     assert.equal(await stateManager.getBalance("receiver"), bigint(0));
+  });
+
+  it("Returns the address of a contract a call creates, and keeps nothing of it", async function () {
+    const runtime = createRuntime(async () => ({
+      ...executionResult(42),
+      createdAddress: "created",
+    }));
+    const node = await KorythosNode.create(runtime);
+
+    const result = await node.runCall(
+      { ...callTransaction(), to: undefined },
+      "sender"
+    );
+    assert.equal(result.createdAddress, "created");
+
+    const frame = await node.traceCallFrames(
+      { ...callTransaction(), to: undefined },
+      "sender"
+    );
+    assert.equal(frame.kind, "create");
+    assert.isUndefined(frame.target);
+    assert.deepEqual(frame.code, new Uint8Array([1, 2, 3]));
+    assert.equal(frame.createdAddress, "created");
   });
 
   it("Builds call frames and struct-log traces without preserving state", async function () {
     const listeners: any[] = [];
     const runtime = createRuntime(
-      async (call, callStateManager, evmOptions) => {
+      async (_options, callStateManager, evmOptions) => {
         listeners.push(evmOptions.traceListener);
-        await callStateManager.addBalance(call.to, bigint(9));
+        await callStateManager.addBalance("receiver", bigint(9));
         return {
           ...executionResult(42),
-          exceptionError: new Error("execution reverted"),
+          status: 0,
+          executionError: new Error("execution reverted"),
         };
       }
     );
@@ -150,13 +189,15 @@ describe("Korythos QRL node calls", function () {
     const stateManager = (node as any)._stateManager;
     await stateManager.setBalance("sender", bigint(100));
 
-    const frame = await node.traceCallFrames(callParams());
+    const frame = await node.traceCallFrames(callTransaction(), "sender");
     assert.equal(frame.kind, "call");
     assert.equal(frame.target, "receiver");
+    assert.equal(frame.from, "sender");
+    assert.equal(frame.gasLimit, bigint(100_000));
     assert.equal(frame.errorMessage, "execution reverted");
     assert.deepEqual(frame.returnValue, new Uint8Array([42]));
 
-    const trace = await node.debugTraceCall(callParams(), {
+    const trace = await node.debugTraceCall(callTransaction(), "sender", {
       disableStack: true,
       limit: 2,
     });
@@ -169,28 +210,32 @@ describe("Korythos QRL node calls", function () {
     assert.equal(await stateManager.getBalance("receiver"), bigint(0));
   });
 
-  it("Reverts state when call execution throws", async function () {
-    const runtime = createRuntime(async (call, callStateManager) => {
-      await callStateManager.addBalance(call.to, bigint(9));
+  it("Reverts state when a call is refused or its execution throws", async function () {
+    const runtime = createRuntime(async (_options, callStateManager) => {
+      await callStateManager.addBalance("receiver", bigint(9));
       throw new Error("call failed");
     });
     const node = await KorythosNode.create(runtime);
     const stateManager = (node as any)._stateManager;
     await stateManager.setBalance("sender", bigint(100));
 
-    await assertRejects(() => node.runCall(callParams()), "call failed");
+    await assertRejects(
+      () => node.runCall(callTransaction(), "sender"),
+      "call failed"
+    );
 
     assert.equal(await stateManager.getBalance("sender"), bigint(100));
     assert.equal(await stateManager.getBalance("receiver"), bigint(0));
   });
 });
 
-function callParams(): CallParams {
+// The transaction a call is run as.
+function callTransaction(): any {
   return {
     to: "receiver",
-    from: "sender",
     gasLimit: bigint(100_000),
-    gasPrice: bigint(2),
+    gasFeeCap: bigint(0),
+    gasTipCap: bigint(0),
     value: bigint(10),
     data: new Uint8Array([1, 2, 3]),
   };
@@ -202,12 +247,13 @@ function executionResult(value: number): any {
     gasUsed: bigint(1),
     gasRemaining: bigint(99_999),
     gasRefund: bigint(0),
+    status: 1,
   };
 }
 
 function createRuntime(
-  runCall: (
-    call: any,
+  runTx: (
+    options: any,
     stateManager: StateManager,
     evmOptions?: any
   ) => Promise<any>
@@ -216,10 +262,6 @@ function createRuntime(
 
   class QRVM {
     public constructor(public readonly options: any) {}
-
-    public async runCall(call: any): Promise<any> {
-      return runCall(call, this.options.stateManager, this.options);
-    }
   }
 
   class VM {
@@ -229,6 +271,11 @@ function createRuntime(
     public constructor(public readonly options: any) {
       this.stateManager = options.stateManager;
       this.qrvm = options.qrvm;
+    }
+
+    // A call is run as a transaction.
+    public async runTx(options: any): Promise<any> {
+      return runTx(options, this.stateManager, this.qrvm.options);
     }
   }
 

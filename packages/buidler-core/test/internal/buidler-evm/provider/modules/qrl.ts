@@ -11,6 +11,7 @@ import {
   QrlModuleConfig,
 } from "../../../../../src/internal/buidler-evm/provider/modules/qrl";
 import { KorythosNode } from "../../../../../src/internal/buidler-evm/provider/node";
+import { toQrlChecksumAddress } from "../../../../../src/internal/qrl/address";
 
 const bigint = (value: string | number): bigint =>
   (global as any).BigInt(value);
@@ -275,8 +276,155 @@ describe("QRL module", function () {
     assert.equal(createdTransactions[0].gasTipCap, bigint(1));
     assert.equal(createdTransactions[0].value, bigint(2));
     assert.deepEqual(createdTransactions[0].data, new Uint8Array([0x12, 0x34]));
-    assert.equal(calls[0].call.gasPrice, bigint(9));
+    // The node is given the transaction the call is run as, and its sender.
+    assert.equal(calls[0].tx.gasLimit, bigint(100));
+    assert.equal(calls[0].sender.toString(), ADDRESS);
     assert.isTrue(calls[0].options.usePendingState);
+  });
+
+  it("runs a call as go-qrl runs one", async function () {
+    const createdTransactions: Array<Record<string, any>> = [];
+    const calls: any[] = [];
+    const module = createModule({ createdTransactions, calls });
+
+    // A call that names no gas has the gas go-qrl gives one, and no more
+    // than that if it names more.
+    await module.processRequest("qrl_call", [{ from: ADDRESS, to: COINBASE }]);
+    await module.processRequest("qrl_call", [
+      { from: ADDRESS, to: COINBASE, gas: "0x5f5e100" },
+    ]);
+    assert.equal(createdTransactions[0].gasLimit, bigint(50000000));
+    assert.equal(createdTransactions[1].gasLimit, bigint(50000000));
+    // It names no fee, and so pays none.
+    assert.equal(createdTransactions[0].gasFeeCap, bigint(0));
+    assert.equal(createdTransactions[0].gasTipCap, bigint(0));
+    assert.isFalse(calls[0].options.usePendingState);
+
+    // Without a sender it comes from the zero address, and without a
+    // receiver it is the creation of a contract that is not kept.
+    await module.processRequest("qrl_call", [
+      {
+        input: "0x6000",
+        accessList: [{ address: COINBASE, storageKeys: [] }],
+      },
+    ]);
+    assert.equal(calls[2].sender.toString(), `Q${"00".repeat(64)}`);
+    assert.isUndefined(createdTransactions[2].to);
+    assert.deepEqual(createdTransactions[2].data, new Uint8Array([0x60, 0]));
+    assert.lengthOf(createdTransactions[2].accessList, 1);
+    assert.equal(
+      createdTransactions[2].accessList[0].address.toString(),
+      COINBASE
+    );
+  });
+
+  it("refuses a call go-qrl refuses before it runs, in its words", async function () {
+    const refusal = (code: string) =>
+      Object.assign(new Error("refused by the runtime"), { code });
+    const refusalOf = async (
+      code: string,
+      request: Record<string, any>,
+      options: ModuleTestOptions = {}
+    ) => {
+      const error = await captureError(() =>
+        createModule({
+          callError: refusal(code),
+          intrinsicGas: bigint(21000),
+          ...options,
+        }).processRequest("qrl_call", [
+          { from: ADDRESS, to: COINBASE, ...request },
+        ])
+      );
+      assert.instanceOf(error, QrlExecutionError);
+      assert.equal((error as QrlExecutionError).code, -32000);
+      return error.message;
+    };
+    const address = toQrlChecksumAddress(ADDRESS);
+
+    assert.equal(
+      await refusalOf("INSUFFICIENT_FUNDS", { value: "0x15" }),
+      `err: insufficient funds for gas * price + value: address ${address} have 10 want 21 (supplied gas 50000000)`
+    );
+    assert.equal(
+      await refusalOf("INSUFFICIENT_FUNDS", {
+        gas: "0x64",
+        maxFeePerGas: "0x2",
+        value: "0x1",
+      }),
+      `err: insufficient funds for gas * price + value: address ${address} have 10 want 201 (supplied gas 100)`
+    );
+    assert.equal(
+      await refusalOf("INTRINSIC_GAS_TOO_LOW", { gas: "0x1" }),
+      "err: intrinsic gas too low: have 1, want 21000 (supplied gas 1)"
+    );
+    assert.equal(
+      await refusalOf("FEE_CAP_BELOW_TIP", {
+        maxFeePerGas: "0x1",
+        maxPriorityFeePerGas: "0x2",
+      }),
+      `err: max priority fee per gas higher than max fee per gas: address ${address}, maxPriorityFeePerGas: 2, maxFeePerGas: 1 (supplied gas 50000000)`
+    );
+    assert.equal(
+      await refusalOf(
+        "FEE_CAP_BELOW_BASE_FEE",
+        { maxFeePerGas: "0x1", maxPriorityFeePerGas: "0x1" },
+        { callBaseFee: bigint(7) }
+      ),
+      `err: max fee per gas less than block base fee: address ${address}, maxFeePerGas: 1 baseFee: 7 (supplied gas 50000000)`
+    );
+    assert.equal(
+      await refusalOf("INIT_CODE_SIZE_EXCEEDED", { data: "0x010203" }),
+      "err: max initcode size exceeded: code size 3 limit 49152 (supplied gas 50000000)"
+    );
+
+    // It is refused whatever the network does with a call that fails.
+    const quiet = await captureError(() =>
+      createModule({
+        callError: refusal("INTRINSIC_GAS_TOO_LOW"),
+        throwOnCallFailures: false,
+      }).processRequest("qrl_call", [
+        { from: ADDRESS, to: COINBASE, gas: "0x1" },
+      ])
+    );
+    assert.equal(quiet.message, "err: intrinsic gas too low (supplied gas 1)");
+
+    // An error that is no refusal is not worded as one.
+    const other = new Error("the runtime broke");
+    const thrown = await captureError(() =>
+      createModule({ callError: other }).processRequest("qrl_call", [
+        { from: ADDRESS, to: COINBASE },
+      ])
+    );
+    assert.strictEqual(thrown, other);
+  });
+
+  it("refuses an estimation go-qrl refuses before it runs, in its words", async function () {
+    const error = await captureError(() =>
+      createModule({
+        estimateResult: {
+          estimation: bigint(1000),
+          error: Object.assign(new Error("refused by the runtime"), {
+            code: "INSUFFICIENT_FUNDS",
+          }),
+        },
+      }).processRequest("qrl_estimateGas", [
+        { from: ADDRESS, to: COINBASE, value: "0x15" },
+      ])
+    );
+    assert.instanceOf(error, QrlExecutionError);
+    assert.equal(
+      error.message,
+      `err: insufficient funds for gas * price + value: address ${toQrlChecksumAddress(
+        ADDRESS
+      )} have 10 want 21 (supplied gas 1000)`
+    );
+
+    // Without a sender it is estimated from the zero address.
+    const estimates: any[] = [];
+    await createModule({ estimates }).processRequest("qrl_estimateGas", [
+      { to: COINBASE },
+    ]);
+    assert.equal(estimates[0].sender.toString(), `Q${"00".repeat(64)}`);
   });
 
   it("reports call failures with return data", async function () {
@@ -993,6 +1141,8 @@ interface ModuleTestOptions {
   seenAddresses?: string[];
   createdTransactions?: Array<Record<string, any>>;
   calls?: any[];
+  callError?: Error;
+  callBaseFee?: bigint;
   estimates?: any[];
   sentTransactions?: any[];
   filterOperations?: any[];
@@ -1111,11 +1261,12 @@ function createModule(options: ModuleTestOptions = {}): QrlModule {
         });
         return subscriptionId === bigint(22);
       },
-      traceCallFrames: async (call: any, traceOptions: any) => {
-        const frame = { kind: "call", call, options: traceOptions };
+      traceCallFrames: async (tx: any, sender: any, traceOptions: any) => {
+        const frame = { kind: "call", tx, sender, options: traceOptions };
         options.traceFrames?.push(frame);
         return frame;
       },
+      getCallBaseFee: async () => options.callBaseFee ?? bigint(0),
       traceEstimateGasFrames: async (
         tx: any,
         sender: any,
@@ -1131,8 +1282,11 @@ function createModule(options: ModuleTestOptions = {}): QrlModule {
         return frame;
       },
       recordStackTraceFailure: () => undefined,
-      runCall: async (call: any, callOptions: any) => {
-        options.calls?.push({ call, options: callOptions });
+      runCall: async (tx: any, sender: any, callOptions: any) => {
+        options.calls?.push({ tx, sender, options: callOptions });
+        if (options.callError !== undefined) {
+          throw options.callError;
+        }
         return (
           options.callResult ?? {
             returnValue: new Uint8Array([0x2a]),
@@ -1210,7 +1364,6 @@ function createModule(options: ModuleTestOptions = {}): QrlModule {
       }
       return options.rawTransaction ?? { hash: () => bytes(4) };
     },
-    effectiveGasPrice: () => bigint(9),
   };
   return new QrlModule(
     config,
