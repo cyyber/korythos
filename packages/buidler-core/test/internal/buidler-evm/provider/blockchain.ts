@@ -20,6 +20,7 @@ describe("QRL blockchain", function () {
     assert.strictEqual(await getLatestBlock(blockchain), next);
     assert.strictEqual(await getBlock(blockchain, bigint(0)), genesis);
     assert.strictEqual(await getBlock(blockchain, next.hash()), next);
+    assert.isTrue(blockchain.hasBlock(next.hash()));
   });
 
   it("Rejects gaps in the canonical block sequence", async function () {
@@ -90,6 +91,7 @@ describe("QRL blockchain", function () {
     const blockchain = new Blockchain();
     await assertRejects(() => getLatestBlock(blockchain));
     await assertRejects(() => getBlock(blockchain, new Uint8Array(64).fill(9)));
+    assert.isFalse(blockchain.hasBlock(new Uint8Array(64).fill(9)));
     await assertRejects(() =>
       deleteBlock(blockchain, new Uint8Array(64).fill(9))
     );

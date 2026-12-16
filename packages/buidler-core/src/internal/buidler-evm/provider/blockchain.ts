@@ -41,6 +41,10 @@ export class Blockchain {
     callback(null);
   }
 
+  public hasBlock(hash: Uint8Array): boolean {
+    return this._blockNumberByHash.has(blockHashKey(hash));
+  }
+
   public getBlock(
     hashOrBlockNumber: Uint8Array | bigint,
     callback: Callback<Block>

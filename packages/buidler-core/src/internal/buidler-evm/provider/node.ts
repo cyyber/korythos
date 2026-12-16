@@ -352,8 +352,10 @@ export class KorythosNode extends EventEmitter {
     return this._getBlock(blockNumber);
   }
 
+  // A hash of no block is no block, as a number of none is: go-qrl answers
+  // both with null.
   public async getBlockByHash(hash: Uint8Array): Promise<Block | undefined> {
-    return this._getBlock(hash);
+    return this._blockchain.hasBlock(hash) ? this._getBlock(hash) : undefined;
   }
 
   public async getBlockByTransactionHash(
@@ -849,7 +851,10 @@ export class KorythosNode extends EventEmitter {
   public async getLogs(filter: QRLLogFilter): Promise<RpcLogOutput[]> {
     if (filter.blockHash !== undefined) {
       const block = await this.getBlockByHash(filter.blockHash);
-      return block === undefined ? [] : formatMatchingLogs(block, filter);
+      if (block === undefined) {
+        throw new InvalidInputError("unknown block");
+      }
+      return formatMatchingLogs(block, filter);
     }
 
     const latest = await this.getLatestBlockNumber();

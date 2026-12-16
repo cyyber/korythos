@@ -672,6 +672,46 @@ describe("Korythos QRVM provider", function () {
     );
   });
 
+  it("answers for a block hash the chain does not have as go-qrl does", async () => {
+    const provider = new KorythosQrvmProvider({
+      chainId: 1337,
+      qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+      accounts: [{ address: SENDER, balance: RICH_BALANCE }],
+    });
+    const NO_BLOCK = `0x${"ab".repeat(64)}`;
+    const genesis = await provider.send("qrl_getBlockByNumber", ["0x0", false]);
+    assert.equal(
+      (await provider.send("qrl_getBlockByHash", [genesis.hash, false])).number,
+      "0x0"
+    );
+
+    // There is no such block, which is not an error.
+    assert.isNull(await provider.send("qrl_getBlockByHash", [NO_BLOCK, false]));
+    assert.isNull(
+      await provider.send("qrl_getBlockTransactionCountByHash", [NO_BLOCK])
+    );
+    assert.isNull(
+      await provider.send("qrl_getTransactionByBlockHashAndIndex", [
+        NO_BLOCK,
+        "0x0",
+      ])
+    );
+    assert.isNull(await provider.send("qrl_getBlockReceipts", [NO_BLOCK]));
+
+    // The logs of a block that is not there are an error.
+    try {
+      await provider.send("qrl_getLogs", [{ blockHash: NO_BLOCK }]);
+      assert.fail("the logs of an unknown block were answered");
+    } catch (error) {
+      assert.equal((error as any).message, "unknown block");
+      assert.equal((error as any).code, -32000);
+    }
+    assert.deepEqual(
+      await provider.send("qrl_getLogs", [{ blockHash: genesis.hash }]),
+      []
+    );
+  });
+
   it("answers qrl_feeHistory as a go-qrl node does", async () => {
     const provider = new KorythosQrvmProvider({
       chainId: 1337,
