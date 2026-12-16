@@ -248,7 +248,8 @@ probes the connection on startup works against `korythosqrvm` too:
 
 - `net_version`, `net_listening`, `net_peerCount`
 - `web3_clientVersion`, `web3_sha3` (keccak-256, like go-qrl)
-- `qrl_coinbase`, `qrl_mining`, `qrl_syncing`
+- `qrl_syncing`
+- `qrl_getBlockReceipts`, by the number, the tag or the hash of a block
 - `qrl_getBlockTransactionCountByNumber` / `...ByHash`
 - `qrl_getTransactionByBlockNumberAndIndex` / `...ByBlockHashAndIndex`
 - `debug_traceCall`, `debug_traceTransaction` (go-qrl-shaped `structLogs`;
@@ -376,6 +377,12 @@ are pending.
   the network does not have is answered with
   `the method qrl_x does not exist/is not available`, and a `qrl_getLogs`
   range that ends before it starts with `invalid block range params`.
+- `qrl_coinbase` and `qrl_mining` are answered by `korythosqrvm` only. A
+  go-qrl node has neither; the coinbase of a block is its `miner` field.
+- A go-qrl node has methods that `korythosqrvm` does not: `qrl_feeHistory`,
+  `qrl_getHeaderByNumber` / `...ByHash`, `qrl_getRawTransactionByHash`,
+  `qrl_fillTransaction`, `qrl_createAccessList`, `qrl_getProof` and
+  `txpool_*`.
 - A transaction with a nonce above the next one is refused (`nonce too
   high`), as is one that offers less than the base fee. A go-qrl node takes
   both and keeps them waiting, which a chain that mines every transaction

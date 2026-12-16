@@ -132,6 +132,11 @@ export class QrlModule {
           ...this._getBlockByNumberParams(params)
         );
 
+      case "qrl_getBlockReceipts":
+        return this._getBlockReceiptsAction(
+          ...this._getBlockReceiptsParams(params)
+        );
+
       case "qrl_getBlockTransactionCountByHash":
         return this._getBlockTransactionCountByHashAction(
           ...this._getBlockTransactionCountByHashParams(params)
@@ -401,6 +406,47 @@ export class QrlModule {
     return block === undefined
       ? null
       : getRpcBlock(block, includeTransactions ?? false);
+  }
+
+  // qrl_getBlockReceipts
+
+  // As in go-qrl, the block is named by its number, a tag or its hash.
+  private _getBlockReceiptsParams(params: any[]): [BlockTag | Uint8Array] {
+    if (
+      params.length === 1 &&
+      typeof params[0] === "string" &&
+      params[0].length === 2 + 2 * BLOCK_HASH_BYTES
+    ) {
+      return validateParams(params, rpcHash);
+    }
+    return validateParams(params, rpcBlockTag);
+  }
+
+  /**
+   * The receipts of all the transactions of a block, in their order, and
+   * null for a block that does not exist.
+   */
+  private async _getBlockReceiptsAction(
+    block: BlockTag | Uint8Array
+  ): Promise<RpcTransactionReceiptOutput[] | null> {
+    const found =
+      block instanceof Uint8Array
+        ? await this._node.getBlockByHash(block)
+        : await this._resolveBlock(block);
+    if (found === undefined) {
+      return null;
+    }
+
+    const receipts: RpcTransactionReceiptOutput[] = [];
+    for (const transaction of found.transactions) {
+      const receipt = await this._node.getTransactionReceipt(
+        transaction.hash()
+      );
+      if (receipt !== undefined) {
+        receipts.push(getRpcTransactionReceipt(receipt));
+      }
+    }
+    return receipts;
   }
 
   // qrl_getBlockTransactionCountByHash
@@ -1355,6 +1401,9 @@ const QUANTA = 1e18;
 
 // The bytes of an address.
 const QRL_ADDRESS_BYTES = 64;
+
+// The bytes of the hash of a block.
+const BLOCK_HASH_BYTES = 64;
 
 // The gas of a transaction that does nothing but move value.
 const LEAST_TRANSACTION_GAS: bigint = (global as any).BigInt(21000);

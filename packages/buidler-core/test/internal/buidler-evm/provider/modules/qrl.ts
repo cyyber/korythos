@@ -226,6 +226,33 @@ describe("QRL module", function () {
     );
   });
 
+  it("answers with the receipts of a block, as go-qrl does", async function () {
+    const module = createModule();
+    const receipt = await module.processRequest("qrl_getTransactionReceipt", [
+      TRANSACTION_HASH,
+    ]);
+    assert.isNotNull(receipt);
+
+    // The block by its number, by a tag and by its hash.
+    for (const block of ["0x7", "latest", BLOCK_HASH]) {
+      assert.deepEqual(
+        await module.processRequest("qrl_getBlockReceipts", [block]),
+        [receipt]
+      );
+    }
+    // A block that does not exist.
+    assert.isNull(await module.processRequest("qrl_getBlockReceipts", ["0x9"]));
+    assert.isNull(
+      await module.processRequest("qrl_getBlockReceipts", [
+        `0x${"ee".repeat(64)}`,
+      ])
+    );
+    await assertRejects(
+      () => module.processRequest("qrl_getBlockReceipts", []),
+      InvalidArgumentsError
+    );
+  });
+
   it("formats blocks and block transaction counts", async function () {
     const module = createModule();
     const latest = await module.processRequest("qrl_getBlockByNumber", [

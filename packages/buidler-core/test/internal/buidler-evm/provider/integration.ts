@@ -928,6 +928,24 @@ describe("Korythos QRVM provider", function () {
     assert.equal(reused.message, "nonce too low: next nonce 1, tx nonce 0");
     assert.equal(reused.code, -32000);
 
+    // The receipts of a block are those of its transactions.
+    const mined = await provider.send("qrl_getBlockByNumber", [
+      "latest",
+      false,
+    ]);
+    const receipts = await provider.send("qrl_getBlockReceipts", ["latest"]);
+    assert.lengthOf(receipts, 1);
+    assert.deepEqual(
+      receipts[0],
+      await provider.send("qrl_getTransactionReceipt", [mined.transactions[0]])
+    );
+    assert.deepEqual(
+      await provider.send("qrl_getBlockReceipts", [mined.hash]),
+      receipts
+    );
+    assert.deepEqual(await provider.send("qrl_getBlockReceipts", ["0x0"]), []);
+    assert.isNull(await provider.send("qrl_getBlockReceipts", ["0x9"]));
+
     // An estimation that names a fee the sender cannot pay for any gas at.
     const estimate = await refusal("qrl_estimateGas", {
       from: POOR,
