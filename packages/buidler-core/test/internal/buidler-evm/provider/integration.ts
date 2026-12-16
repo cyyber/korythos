@@ -1172,6 +1172,225 @@ describe("Korythos QRVM provider", function () {
     }
   });
 
+  it("creates the access list a go-qrl node creates", async () => {
+    const provider = new KorythosQrvmProvider({
+      chainId: 1337,
+      qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+      accounts: [{ address: SENDER, balance: RICH_BALANCE }],
+    });
+    const OTHER = `Q${"03".repeat(64)}`;
+    const NOBODY = `Q${"09".repeat(64)}`;
+    const word = (value: number) =>
+      `0x${value.toString(16).padStart(128, "0")}`;
+    // A contract that keeps 7 in its slot 0 and 0x1234 in its slot 5, and
+    // when called writes its slot 1 and reads its slot 0; and one that calls
+    // the contract it is given, asks the balance of the account it is given,
+    // and reads its own slot 3. As on the go-qrl node these were run on.
+    const STORE =
+      "0x60075f55611234600555600c60145f39600c5ff3602a6001555f545f5260405ff3";
+    const CALLER =
+      "0x6014600a5f3960145ff35f5f5f5f5f5f355af1506040353150600354500";
+    const deploy = async (data: string) =>
+      (
+        await provider.send("qrl_getTransactionReceipt", [
+          await provider.send("qrl_sendTransaction", [
+            { from: SENDER, data, gas: "0x30d40" },
+          ]),
+        ])
+      ).contractAddress;
+    const store = await deploy(STORE);
+    const caller = await deploy(`${CALLER}0`);
+    const callData = `0x${store.slice(1).toLowerCase()}${OTHER.slice(1)}`;
+    // The second is called once, which makes the first write its slot 1.
+    await provider.send("qrl_sendTransaction", [
+      { from: SENDER, to: caller, data: callData, gas: "0x30d40" },
+    ]);
+
+    // An access list has no order: compared with its accounts and slots
+    // sorted.
+    const create = async (request: Record<string, any>, ...block: any[]) => {
+      const result = await provider.send("qrl_createAccessList", [
+        request,
+        ...block,
+      ]);
+      return {
+        ...result,
+        accessList: result.accessList
+          .map((tuple: any) => ({
+            address: tuple.address,
+            storageKeys: [...tuple.storageKeys].sort(),
+          }))
+          .sort((left: any, right: any) =>
+            left.address.localeCompare(right.address)
+          ),
+      };
+    };
+    const sorted = (...tuples: Array<[string, number[]]>) =>
+      tuples
+        .map(([address, slots]) => ({ address, storageKeys: slots.map(word) }))
+        .sort((left, right) => left.address.localeCompare(right.address));
+    const refusal = async (request: Record<string, any>, ...block: any[]) => {
+      try {
+        await create(request, ...block);
+      } catch (error) {
+        return error as any;
+      }
+      assert.fail("an access list was created");
+    };
+
+    // A transfer touches nothing but its sender and its receiver.
+    assert.deepEqual(
+      await create({ from: SENDER, to: RECEIVER, value: "0x1" }),
+      { accessList: [], gasUsed: "0x5208" }
+    );
+
+    // The receiver is listed with the slots of its own that it touches, and
+    // the gas is what the call uses with the list: what go-qrl answered.
+    assert.deepEqual(await create({ from: SENDER, to: store }), {
+      accessList: sorted([store, [0, 1]]),
+      gasUsed: "0x6b1d",
+    });
+    // The contract a transaction creates is its receiver.
+    const created = await create({ from: SENDER, data: STORE });
+    assert.equal(created.gasUsed, "0x18f13");
+    assert.lengthOf(created.accessList, 1);
+    assert.deepEqual(created.accessList[0].storageKeys, [word(0), word(5)]);
+    assert.equal(
+      created.accessList[0].address,
+      // The address it would have, with the next nonce of the sender.
+      await deploy(STORE)
+    );
+
+    // What the receiver calls and asks about is listed, with its storage.
+    const expected = sorted([OTHER, []], [caller, [3]], [store, [0, 1]]);
+    const called = await create({ from: SENDER, to: caller, data: callData });
+    assert.deepEqual(called.accessList, expected);
+    for (const block of ["latest", "pending"]) {
+      assert.deepEqual(
+        await create({ from: SENDER, to: caller, data: callData }, block),
+        called
+      );
+    }
+    const latest = await provider.send("qrl_getBlockByNumber", [
+      "latest",
+      false,
+    ]);
+    assert.deepEqual(
+      await create({ from: SENDER, to: caller, data: callData }, latest.hash),
+      called
+    );
+    assert.deepEqual(
+      await create({ from: SENDER, to: caller, data: callData }, latest.number),
+      called
+    );
+    // The gas is that of the transaction sent with the list.
+    const receipt = await provider.send("qrl_getTransactionReceipt", [
+      await provider.send("qrl_sendTransaction", [
+        {
+          from: SENDER,
+          to: caller,
+          data: callData,
+          gas: "0x30d40",
+          accessList: called.accessList,
+        },
+      ]),
+    ]);
+    assert.equal(receipt.status, "0x1");
+    assert.equal(receipt.gasUsed, called.gasUsed);
+
+    // What the request lists is kept, but for the sender and the receiver.
+    assert.deepEqual(
+      (
+        await create({
+          from: SENDER,
+          to: caller,
+          data: callData,
+          accessList: [{ address: NOBODY, storageKeys: [word(9)] }],
+        })
+      ).accessList,
+      sorted([OTHER, []], [NOBODY, [9]], [caller, [3]], [store, [0, 1]])
+    );
+    assert.deepEqual(
+      await create({
+        from: SENDER,
+        to: store,
+        accessList: [
+          { address: SENDER, storageKeys: [] },
+          { address: store, storageKeys: [word(8)] },
+        ],
+      }),
+      { accessList: sorted([store, [0, 1]]), gasUsed: "0x6b1d" }
+    );
+    // A precompile is warm as it is.
+    assert.deepEqual(
+      await create({
+        from: SENDER,
+        to: `Q${"00".repeat(63)}04`,
+        data: "0x01",
+      }),
+      { accessList: [], gasUsed: "0x522a" }
+    );
+
+    // A transaction that fails has an access list, and its failure with it.
+    assert.deepEqual(await create({ from: SENDER, data: "0x5f5ffd" }), {
+      accessList: [],
+      error: "execution reverted",
+      gasUsed: "0xcf3e",
+    });
+    assert.deepEqual(await create({ from: SENDER, data: "0xfe" }), {
+      accessList: [],
+      error: "invalid opcode: INVALID",
+      gasUsed: "0x2faf080",
+    });
+
+    // One that is refused before it runs has none.
+    // It is run in the pending block, with the base fee of that block.
+    const baseFee = parseInt(
+      (await provider.send("qrl_getHeaderByNumber", ["pending"])).baseFeePerGas,
+      16
+    );
+    const hash = "0x[0-9a-f]{128}";
+    for (const [request, message] of [
+      [
+        { from: SENDER, to: store, gas: "0x1" },
+        `^failed to apply transaction: ${hash} err: intrinsic gas too low: have 1, want 21000$`,
+      ],
+      [
+        { from: NOBODY, to: RECEIVER, value: "0x1" },
+        `^failed to apply transaction: ${hash} err: insufficient funds for gas \\* price \\+ value: address ${NOBODY} have 0 want [0-9]+$`,
+      ],
+      // No sender is the zero address, which holds the tips of the blocks
+      // and no more.
+      [
+        { to: store },
+        `^failed to apply transaction: ${hash} err: insufficient funds for gas \\* price \\+ value: address Q0{128} have [0-9]+ want [0-9]+$`,
+      ],
+      [
+        {
+          from: SENDER,
+          to: store,
+          maxFeePerGas: "0x1",
+          maxPriorityFeePerGas: "0x1",
+        },
+        `^failed to apply transaction: ${hash} err: max fee per gas less than block base fee: address ${SENDER}, maxFeePerGas: 1 baseFee: ${baseFee}$`,
+      ],
+      [{ from: SENDER }, "^contract creation without any data provided$"],
+    ] as Array<[Record<string, any>, string]>) {
+      const error = await refusal(request);
+      assert.match(error.message, new RegExp(message));
+      assert.equal(error.code, -32000);
+    }
+    assert.equal(
+      (await refusal({ from: SENDER, to: store }, "0x99")).message,
+      "header not found"
+    );
+    assert.equal(
+      (await refusal({ from: SENDER, to: store }, `0x${"ab".repeat(64)}`))
+        .message,
+      "header for hash not found"
+    );
+  });
+
   it("runs a call as go-qrl runs one", async () => {
     const STRANGER = `Q${"0a".repeat(64)}`;
     const provider = new KorythosQrvmProvider({

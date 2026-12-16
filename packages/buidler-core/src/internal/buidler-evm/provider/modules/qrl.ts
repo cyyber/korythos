@@ -1,3 +1,4 @@
+import { AccessListTracer, AccessTuple } from "../access-list";
 import { Block } from "../blockchain";
 import {
   InvalidArgumentsError,
@@ -42,6 +43,7 @@ import {
   getRpcTransactionJson,
   getRpcTransactionReceipt,
   numberToRpcQuantity,
+  RpcAccessListOutput,
   RpcBlockOutput,
   RpcFeeHistoryOutput,
   RpcFilledTransactionOutput,
@@ -72,6 +74,8 @@ export interface QrlModuleConfig {
   intrinsicGas?: (transaction: any) => bigint;
   createTransaction: (data: Record<string, any>) => any;
   transactionFromSerialized: (data: Uint8Array) => any;
+  /** The address of the contract an account creates with a nonce. */
+  contractAddressOf?: (sender: any, nonce: bigint) => any;
 }
 
 interface QrlExecutionRequest {
@@ -119,6 +123,11 @@ export class QrlModule {
 
       case "qrl_coinbase":
         return this._coinbaseAction(...this._coinbaseParams(params));
+
+      case "qrl_createAccessList":
+        return this._createAccessListAction(
+          ...this._createAccessListParams(params)
+        );
 
       case "qrl_estimateGas":
         return this._estimateGasAction(...this._estimateGasParams(params));
@@ -360,6 +369,127 @@ export class QrlModule {
 
   private async _coinbaseAction(): Promise<string> {
     return (await this._node.getCoinbaseAddress()).toString();
+  }
+
+  // qrl_createAccessList
+
+  // As in go-qrl, the block may be named by its hash too.
+  private _createAccessListParams(
+    params: any[]
+  ): [RpcCallRequest, BlockTag | Uint8Array | undefined] {
+    if (params.length === 2 && isBlockHash(params[1])) {
+      const [request] = validateParams([params[0]], rpcCallRequest);
+      const [hash] = validateParams([params[1]], rpcHash);
+      return [request, hash];
+    }
+    return validateParams(params, rpcCallRequest, optionalBlockTag);
+  }
+
+  /**
+   * The access list of a transaction: the accounts and the storage slots it
+   * touches, but for its sender, its receiver and the precompiles. As go-qrl
+   * does, the transaction is filled in as qrl_sendTransaction fills it in,
+   * with the gas limit of a call, and run in the pending block if no other
+   * is named. It is run again with the list it gave until it gives the same
+   * list, since what a transaction touches can depend on what it is given.
+   *
+   * A transaction that fails still has an access list, and is answered with
+   * its failure as `error`.
+   */
+  private async _createAccessListAction(
+    request: RpcCallRequest,
+    block: BlockTag | Uint8Array | undefined
+  ): Promise<RpcAccessListOutput> {
+    const usePendingState = await this._usesPendingStateOf(block ?? "pending");
+    const contractAddressOf = this._config.contractAddressOf;
+    if (contractAddressOf === undefined) {
+      throw new InvalidInputError("QRL contract addresses are unavailable");
+    }
+
+    const { transaction: filled, sender } = await this._fillTransaction({
+      ...request,
+      gas: getCallGasLimit(request.gas),
+    });
+    const senderBytes: Uint8Array = sender.toBytes();
+    const receiver: Uint8Array = (
+      filled.to ?? contractAddressOf(sender, filled.nonce)
+    ).toBytes();
+    const withAccessList = (accessList: AccessTuple[]) =>
+      this._config.createTransaction({
+        chainId: filled.chainId,
+        nonce: filled.nonce,
+        gasTipCap: filled.gasTipCap,
+        gasFeeCap: filled.gasFeeCap,
+        gasLimit: filled.gasLimit,
+        to: filled.to,
+        value: filled.value,
+        data: filled.data,
+        accessList: accessList.map((tuple) => ({
+          address: this._config.addressFromBytes(tuple.address),
+          storageKeys: tuple.storageKeys,
+        })),
+      });
+
+    let previous = new AccessListTracer(
+      request.accessList ?? [],
+      senderBytes,
+      receiver
+    );
+    for (let run = 0; run < MAX_ACCESS_LIST_RUNS; run++) {
+      const accessList = previous.accessList();
+      const transaction = withAccessList(accessList);
+      const tracer = new AccessListTracer(accessList, senderBytes, receiver);
+
+      let result: RunCallResult;
+      try {
+        result = await this._node.runCall(transaction, sender, {
+          usePendingState,
+          traceListener: tracer.listener,
+          emitConsoleLogs: false,
+        });
+      } catch (error) {
+        if (getRefusalMessage(error) === undefined) {
+          throw error;
+        }
+        const refusal = getCallRefusalMessage(error, {
+          transaction,
+          sender,
+          balance: usePendingState
+            ? await this._node.getPendingAccountBalance(sender)
+            : await this._node.getAccountBalance(sender),
+          baseFee: await this._node.getCallBaseFee(usePendingState),
+          intrinsicGas: this._config.intrinsicGas?.(transaction),
+        });
+        throw new InvalidInputError(
+          `failed to apply transaction: ${bufferToRpcData(
+            transaction.hash()
+          )} err: ${refusal}`
+        );
+      }
+
+      if (tracer.equals(previous)) {
+        return {
+          accessList: accessList.map((tuple) => ({
+            address: this._config.addressFromBytes(tuple.address).toString(),
+            storageKeys: tuple.storageKeys.map((key) => bufferToRpcData(key)),
+          })),
+          ...(result.exceptionError === undefined
+            ? {}
+            : {
+                error: getExecutionFailureMessage(
+                  result.exceptionError.message,
+                  result.returnValue
+                ),
+              }),
+          gasUsed: numberToRpcQuantity(result.gasUsed),
+        };
+      }
+      previous = tracer;
+    }
+
+    throw new InvalidInputError(
+      `the access list did not settle in ${MAX_ACCESS_LIST_RUNS} runs`
+    );
   }
 
   // qrl_estimateGas
@@ -1639,6 +1769,22 @@ export class QrlModule {
     );
   }
 
+  /**
+   * Like _usesPendingState, for a block that may be named by its hash too.
+   */
+  private async _usesPendingStateOf(
+    block: BlockTag | Uint8Array
+  ): Promise<boolean> {
+    if (!(block instanceof Uint8Array)) {
+      return this._usesPendingState(block);
+    }
+    const found = await this._node.getBlockByHash(block);
+    if (found === undefined) {
+      throw new InvalidInputError("header for hash not found");
+    }
+    return this._usesPendingState(found.header.number);
+  }
+
   private _usesPendingState(blockTag: OptionalBlockTag): Promise<boolean> {
     return usesPendingState(blockTag, () => this._node.getLatestBlockNumber());
   }
@@ -1676,6 +1822,15 @@ function isIntrinsicGasTooLow(error: any): boolean {
 const INVALID_OPCODE = 0xfe;
 // The most bytes of code a contract may have.
 const MAX_CODE_SIZE = 24576;
+
+// How often a transaction is run for its access list before the list is
+// given up on: one whose list keeps changing would be run for ever.
+const MAX_ACCESS_LIST_RUNS = 64;
+
+// A block hash, as a parameter that may also be a block number or a tag.
+function isBlockHash(value: unknown): boolean {
+  return typeof value === "string" && value.length === 2 + 2 * BLOCK_HASH_BYTES;
+}
 
 /**
  * What go-qrl says of an execution that failed without reverting, for what

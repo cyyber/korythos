@@ -256,6 +256,11 @@ probes the connection on startup works against `korythosqrvm` too:
   and `qrl_getRawTransactionByBlockHashAndIndex`: the bytes of a transaction,
   as `qrl_sendRawTransaction` takes them, and `0x` where there is no such
   transaction
+- `qrl_createAccessList`: the accounts and the storage slots a transaction
+  touches, but for its sender, its receiver and the precompiles, with the gas
+  it uses when it is given that list. A transaction that fails is answered
+  with its list and its failure as `error`. The block may be named by its
+  number, a tag or its hash, and is the pending one if none is named
 - `qrl_fillTransaction`: the transaction `qrl_sendTransaction` would send for
   a request, with its fees, its nonce and its gas filled in, as `tx` and as
   its bytes `raw`. It is not signed and not sent: its signature and its
@@ -401,8 +406,7 @@ are pending.
   range that ends before it starts with `invalid block range params`.
 - `qrl_coinbase` and `qrl_mining` are answered by `korythosqrvm` only. A
   go-qrl node has neither; the coinbase of a block is its `miner` field.
-- A go-qrl node has methods that `korythosqrvm` does not:
-  `qrl_createAccessList` and `qrl_getProof`.
+- A go-qrl node has a method that `korythosqrvm` does not: `qrl_getProof`.
 - A transaction with a nonce above the next one is refused (`nonce too
   high`), as is one that offers less than the base fee. A go-qrl node takes
   both and keeps them waiting, which a chain that mines every transaction

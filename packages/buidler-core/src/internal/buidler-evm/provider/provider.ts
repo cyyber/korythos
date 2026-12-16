@@ -389,6 +389,8 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
         new txQrl.DynamicFeeTransaction(data),
       transactionFromSerialized: (data: Uint8Array) =>
         txQrl.DynamicFeeTransaction.fromSerialized(data),
+      contractAddressOf: (sender: any, nonce: bigint) =>
+        utilQrl.createContractAddress(sender, nonce),
     };
     this._qrlModule = new QrlModule(
       qrlModuleConfig,

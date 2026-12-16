@@ -357,6 +357,14 @@ export type RpcTransactionJsonOutput = Omit<
   "from" | "gasPrice" | "blockHash" | "blockNumber" | "transactionIndex"
 >;
 
+// What qrl_createAccessList is answered with: the list, the gas the
+// transaction used with it, and what it failed with, if it failed.
+export interface RpcAccessListOutput {
+  accessList: RpcAccessTupleOutput[];
+  error?: string;
+  gasUsed: string;
+}
+
 // What qrl_fillTransaction is answered with: the transaction and its bytes.
 export interface RpcFilledTransactionOutput {
   raw: string;
