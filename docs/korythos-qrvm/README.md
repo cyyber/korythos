@@ -250,6 +250,12 @@ probes the connection on startup works against `korythosqrvm` too:
 - `web3_clientVersion`, `web3_sha3` (keccak-256, like go-qrl)
 - `qrl_syncing`
 - `qrl_getBlockReceipts`, by the number, the tag or the hash of a block
+- `qrl_feeHistory`: the base fee and the share of its gas that was used, block
+  by block, and what the transactions of each block paid the coinbase at the
+  percentiles asked for. As a go-qrl node does, it wants all three
+  parameters (the percentiles may be `[]` or `null`), answers for no more
+  than 1024 blocks, and counts the pending block as the last one when asked
+  for `pending`
 - `qrl_getBlockTransactionCountByNumber` / `...ByHash`
 - `qrl_getTransactionByBlockNumberAndIndex` / `...ByBlockHashAndIndex`
 - `debug_traceCall`, `debug_traceTransaction` (go-qrl-shaped `structLogs`;
@@ -379,7 +385,7 @@ are pending.
   range that ends before it starts with `invalid block range params`.
 - `qrl_coinbase` and `qrl_mining` are answered by `korythosqrvm` only. A
   go-qrl node has neither; the coinbase of a block is its `miner` field.
-- A go-qrl node has methods that `korythosqrvm` does not: `qrl_feeHistory`,
+- A go-qrl node has methods that `korythosqrvm` does not:
   `qrl_getHeaderByNumber` / `...ByHash`, `qrl_getRawTransactionByHash`,
   `qrl_fillTransaction`, `qrl_createAccessList`, `qrl_getProof` and
   `txpool_*`.

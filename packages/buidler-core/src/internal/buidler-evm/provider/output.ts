@@ -209,6 +209,15 @@ export function numberToRpcQuantity(n: number | bigint): string {
   return `0x${normalized.toString(16)}`;
 }
 
+// What qrl_feeHistory is answered with. Without a block to answer with, it
+// is the block number 0 and null for the ratios, as from go-qrl.
+export interface RpcFeeHistoryOutput {
+  oldestBlock: string;
+  reward?: string[][];
+  baseFeePerGas?: string[];
+  gasUsedRatio: number[] | null;
+}
+
 export function bufferToRpcData(buffer: Uint8Array, pad: number = 0): string {
   let value = `0x${Buffer.from(buffer).toString("hex")}`;
   if (pad > 0 && value.length < pad + 2) {

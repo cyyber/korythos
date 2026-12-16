@@ -5,6 +5,13 @@ import {
   MethodNotFoundError,
   QrlExecutionError,
 } from "../errors";
+import {
+  getBlockRewards,
+  MAX_FEE_HISTORY_BLOCKS,
+  parseFeeHistoryBlockCount,
+  parseRewardPercentiles,
+  validateRewardPercentiles,
+} from "../fee-history";
 import { parseLogFilter, QRLLogFilter } from "../filter";
 import {
   BlockTag,
@@ -34,6 +41,7 @@ import {
   getRpcTransactionReceipt,
   numberToRpcQuantity,
   RpcBlockOutput,
+  RpcFeeHistoryOutput,
   RpcLogOutput,
   RpcTransactionOutput,
   RpcTransactionReceiptOutput,
@@ -110,6 +118,9 @@ export class QrlModule {
 
       case "qrl_estimateGas":
         return this._estimateGasAction(...this._estimateGasParams(params));
+
+      case "qrl_feeHistory":
+        return this._feeHistoryAction(...this._feeHistoryParams(params));
 
       case "qrl_gasPrice":
         return this._gasPriceAction(...this._gasPriceParams(params));
@@ -332,6 +343,120 @@ export class QrlModule {
     return numberToRpcQuantity(
       await this._estimateGas(request, await this._usesPendingState(blockTag))
     );
+  }
+
+  // qrl_feeHistory
+
+  // As go-qrl does, it wants all three: the number of blocks, the last of
+  // them, and the percentiles, which may be null.
+  private _feeHistoryParams(params: any[]): [bigint, BlockTag, number[]] {
+    if (params.length > 3) {
+      throw new InvalidArgumentsError("too many arguments, want at most 3");
+    }
+    if (params.length < 3) {
+      throw new InvalidArgumentsError(
+        `missing value for required argument ${params.length}`
+      );
+    }
+    const blockCount = parseFeeHistoryBlockCount(params[0]);
+    const newestBlock = rpcBlockTag.decode(params[1]);
+    if (newestBlock.isLeft()) {
+      throw new InvalidArgumentsError(
+        `invalid argument 1: ${JSON.stringify(
+          params[1]
+        )} is not a block number, "earliest", "latest" or "pending"`
+      );
+    }
+    return [blockCount, newestBlock.value, parseRewardPercentiles(params[2])];
+  }
+
+  /**
+   * The base fee and the share of its gas that was used, block by block, of
+   * `blockCount` blocks up to `newestBlock`, with the base fee of the block
+   * after them; and what the transactions of each paid the coinbase at the
+   * percentiles, if any are asked for.
+   */
+  private async _feeHistoryAction(
+    blockCount: bigint,
+    newestBlock: BlockTag,
+    percentiles: number[]
+  ): Promise<RpcFeeHistoryOutput> {
+    const zero: bigint = (global as any).BigInt(0);
+    const one: bigint = (global as any).BigInt(1);
+    // What go-qrl answers when it has no block to answer with.
+    const nothing: RpcFeeHistoryOutput = {
+      oldestBlock: numberToRpcQuantity(zero),
+      gasUsedRatio: null,
+    };
+    if (blockCount === zero) {
+      return nothing;
+    }
+    validateRewardPercentiles(percentiles);
+
+    const head = await this._node.getLatestBlockNumber();
+    let pendingBlock: Block | undefined;
+    let last: bigint;
+    if (newestBlock === "pending") {
+      pendingBlock = await this._node.getPendingBlock();
+      last = head + one;
+    } else if (newestBlock === "latest") {
+      last = head;
+    } else if (newestBlock === "earliest") {
+      last = zero;
+    } else {
+      // tslint:disable-next-line:strict-comparisons
+      if (head < newestBlock) {
+        throw new InvalidInputError(
+          `request beyond head block: requested ${newestBlock}, head ${head}`
+        );
+      }
+      last = newestBlock;
+    }
+
+    const most: bigint = (global as any).BigInt(MAX_FEE_HISTORY_BLOCKS);
+    // tslint:disable-next-line:strict-comparisons
+    let count: bigint = blockCount > most ? most : blockCount;
+    // tslint:disable-next-line:strict-comparisons
+    if (last + one < count) {
+      count = last + one;
+    }
+    const oldest: bigint = last + one - count;
+
+    const baseFees: Array<bigint> = [];
+    const gasUsedRatio: number[] = [];
+    const reward: string[][] = [];
+    // tslint:disable-next-line:strict-comparisons
+    for (let number = oldest; number <= last; number += one) {
+      const block: Block | undefined =
+        pendingBlock !== undefined && number === last
+          ? pendingBlock
+          : await this._node.getBlockByNumber(number);
+      if (block === undefined) {
+        break;
+      }
+      // The base fee of the block after this one is that of the next block
+      // of the list, and the last entry for the last block.
+      baseFees[gasUsedRatio.length] = block.header.baseFee;
+      baseFees[gasUsedRatio.length + 1] = this._node.getBaseFeeAfter(block);
+      gasUsedRatio.push(
+        Number(block.header.gasUsed) / Number(block.header.gasLimit)
+      );
+      reward.push(
+        getBlockRewards(block, percentiles).map((value) =>
+          numberToRpcQuantity(value)
+        )
+      );
+    }
+    if (gasUsedRatio.length === 0) {
+      return nothing;
+    }
+
+    return {
+      oldestBlock: numberToRpcQuantity(oldest),
+      ...(percentiles.length === 0 ? {} : { reward }),
+      baseFeePerGas: baseFees.map((value) => numberToRpcQuantity(value)),
+      gasUsedRatio,
+    };
   }
 
   // qrl_gasPrice

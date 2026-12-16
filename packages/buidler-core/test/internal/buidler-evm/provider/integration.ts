@@ -672,6 +672,220 @@ describe("Korythos QRVM provider", function () {
     );
   });
 
+  it("answers qrl_feeHistory as a go-qrl node does", async () => {
+    const provider = new KorythosQrvmProvider({
+      chainId: 1337,
+      qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+      accounts: [{ address: SENDER, balance: RICH_BALANCE }],
+    });
+    const history = (...params: any[]) =>
+      provider.send("qrl_feeHistory", params);
+    const refusal = async (...params: any[]) => {
+      try {
+        await history(...params);
+      } catch (error) {
+        return error as any;
+      }
+      assert.fail("qrl_feeHistory was not refused");
+    };
+
+    // The transactions of four blocks, and the answers a go-qrl node gave
+    // after it mined the same four on a new chain: a transfer a block, each
+    // with its own tip, and the creation of a contract in the third.
+    const FEE_CAP = "0x2e90edd001";
+    for (const send of [
+      {
+        to: RECEIVER,
+        value: "0x1",
+        gas: "0x5208",
+        maxPriorityFeePerGas: "0x1",
+      },
+      {
+        to: RECEIVER,
+        value: "0x1",
+        gas: "0x5208",
+        maxPriorityFeePerGas: "0x3b9aca00",
+      },
+      {
+        data: "0x610007600c5f396100075ff35a5f5260405ff3",
+        gas: "0x186a0",
+        maxPriorityFeePerGas: "0x5",
+      },
+      {
+        to: RECEIVER,
+        value: "0x1",
+        gas: "0x5208",
+        maxPriorityFeePerGas: "0x2",
+      },
+    ]) {
+      await provider.send("qrl_sendTransaction", [
+        { from: SENDER, maxFeePerGas: FEE_CAP, ...send },
+      ]);
+    }
+    const BASE_FEES = [
+      "0x174876e800",
+      "0x145f680b00",
+      "0x11d4d9834e",
+      "0xf9b7114ea",
+      "0xdaabe5c19",
+      "0xbf651ae2c",
+    ];
+    const RATIOS = [0, 0.00105, 0.00105, 0.0027352, 0.00105];
+
+    assert.deepEqual(await history(4, "latest", [25, 50, 75]), {
+      oldestBlock: "0x1",
+      reward: [
+        ["0x1", "0x1", "0x1"],
+        ["0x3b9aca00", "0x3b9aca00", "0x3b9aca00"],
+        ["0x5", "0x5", "0x5"],
+        ["0x2", "0x2", "0x2"],
+      ],
+      baseFeePerGas: BASE_FEES.slice(1),
+      gasUsedRatio: RATIOS.slice(1),
+    });
+    // Without percentiles there are no rewards; the number of blocks may be
+    // hex or decimal digits, and the percentiles null.
+    for (const count of ["0x4", "4", 4]) {
+      assert.deepEqual(
+        await history(count, "latest", count === 4 ? null : []),
+        {
+          oldestBlock: "0x1",
+          baseFeePerGas: BASE_FEES.slice(1),
+          gasUsedRatio: RATIOS.slice(1),
+        }
+      );
+    }
+    assert.deepEqual(await history(2, "0x2", [50]), {
+      oldestBlock: "0x1",
+      reward: [["0x1"], ["0x3b9aca00"]],
+      baseFeePerGas: BASE_FEES.slice(1, 4),
+      gasUsedRatio: RATIOS.slice(1, 3),
+    });
+    // More blocks than there are: all there are, from the first.
+    for (const count of [10, 2000]) {
+      assert.deepEqual(await history(count, "latest", [50]), {
+        oldestBlock: "0x0",
+        reward: [["0x0"], ["0x1"], ["0x3b9aca00"], ["0x5"], ["0x2"]],
+        baseFeePerGas: BASE_FEES,
+        gasUsedRatio: RATIOS,
+      });
+    }
+    assert.deepEqual(await history(3, "earliest", []), {
+      oldestBlock: "0x0",
+      baseFeePerGas: BASE_FEES.slice(0, 2),
+      gasUsedRatio: [0],
+    });
+    // The pending block is the block after the latest one, here an empty one.
+    assert.deepEqual(await history(3, "pending", [10, 90]), {
+      oldestBlock: "0x3",
+      reward: [
+        ["0x5", "0x5"],
+        ["0x2", "0x2"],
+        ["0x0", "0x0"],
+      ],
+      baseFeePerGas: [...BASE_FEES.slice(3), "0xa77877867"],
+      gasUsedRatio: [0.0027352, 0.00105, 0],
+    });
+    // No blocks asked for: nothing, whatever else is asked.
+    for (const params of [
+      [0, "latest", [50]],
+      ["", "latest", []],
+      [0, "latest", [101]],
+    ]) {
+      assert.deepEqual(await history(...params), {
+        oldestBlock: "0x0",
+        gasUsedRatio: null,
+      });
+    }
+
+    for (const [params, message, code] of [
+      [
+        [1, "0x99", []],
+        "request beyond head block: requested 153, head 4",
+        -32000,
+      ],
+      [[1, "latest", [101]], "invalid reward percentile: 101.000000", -32000],
+      // The percentiles are looked at before the block.
+      [[1, "0x99", [101]], "invalid reward percentile: 101.000000", -32000],
+      [
+        [1, "latest", [50, 50]],
+        "invalid reward percentile: #0:50.000000 >= #1:50.000000",
+        -32000,
+      ],
+      [[1, "latest"], "missing value for required argument 2", -32602],
+      [[1], "missing value for required argument 1", -32602],
+      [[], "missing value for required argument 0", -32602],
+      [
+        ["abc", "latest", []],
+        'invalid argument 0: invalid hex or decimal integer "abc"',
+        -32602,
+      ],
+      [
+        [1, "soon", []],
+        'invalid argument 1: "soon" is not a block number, "earliest", "latest" or "pending"',
+        -32602,
+      ],
+      [
+        [1, "latest", 50],
+        "invalid argument 2: reward percentiles must be a list of numbers",
+        -32602,
+      ],
+      [[1, "latest", [], 1], "too many arguments, want at most 3", -32602],
+    ] as Array<[any[], string, number]>) {
+      const error = await refusal(...params);
+      assert.equal(error.message, message);
+      assert.equal(error.code, code);
+    }
+  });
+
+  it("weighs the rewards of qrl_feeHistory by the gas of each transaction", async () => {
+    const provider = new KorythosQrvmProvider({
+      chainId: 1337,
+      qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+      automine: false,
+      accounts: [{ address: SENDER, balance: RICH_BALANCE }],
+    });
+    // Three transfers in one block, not in the order of what they pay.
+    for (const tip of ["0x9", "0x1", "0x5"]) {
+      await provider.send("qrl_sendTransaction", [
+        {
+          from: SENDER,
+          to: RECEIVER,
+          value: "0x1",
+          gas: "0x5208",
+          maxFeePerGas: "0x2e90edd001",
+          maxPriorityFeePerGas: tip,
+        },
+      ]);
+    }
+    const expected = {
+      oldestBlock: "0x1",
+      reward: [["0x1", "0x1", "0x5", "0x9", "0x9"]],
+      gasUsedRatio: [0.00315],
+    };
+
+    // They are in the pending block before they are mined.
+    const pending = await provider.send("qrl_feeHistory", [
+      1,
+      "pending",
+      [0, 33, 50, 67, 100],
+    ]);
+    assert.deepEqual(pending.reward, expected.reward);
+    assert.deepEqual(pending.gasUsedRatio, expected.gasUsedRatio);
+    assert.equal(pending.oldestBlock, "0x1");
+    assert.equal(pending.baseFeePerGas[0], "0x145f680b00");
+
+    await provider.send("qrl_mine");
+    const mined = await provider.send("qrl_feeHistory", [
+      1,
+      "latest",
+      [0, 33, 50, 67, 100],
+    ]);
+    assert.deepEqual(mined.reward, expected.reward);
+    assert.deepEqual(mined.gasUsedRatio, expected.gasUsedRatio);
+    assert.deepEqual(mined.baseFeePerGas, pending.baseFeePerGas);
+  });
+
   it("runs a call as go-qrl runs one", async () => {
     const STRANGER = `Q${"0a".repeat(64)}`;
     const provider = new KorythosQrvmProvider({

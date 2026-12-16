@@ -688,6 +688,13 @@ export class KorythosNode extends EventEmitter {
   }
 
   /**
+   * The base fee of the block that comes after `block`.
+   */
+  public getBaseFeeAfter(block: Block): bigint {
+    return this._baseFeeAfter(block);
+  }
+
+  /**
    * The base fee of the latest block, and 0 on a chain without a base fee.
    */
   public async getBaseFee(): Promise<bigint> {
