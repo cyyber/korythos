@@ -721,7 +721,7 @@ describe("Korythos QRVM provider", function () {
     assert.equal(reused.message, "nonce too low");
     assert.equal(reused.code, -32000);
 
-    // An estimation that names a fee the sender cannot pay.
+    // An estimation that names a fee the sender cannot pay for any gas at.
     const estimate = await refusal("qrl_estimateGas", {
       from: POOR,
       to: RECEIVER,
@@ -729,11 +729,79 @@ describe("Korythos QRVM provider", function () {
       maxFeePerGas: "0x174876e800",
       maxPriorityFeePerGas: "0x1",
     });
-    assert.equal(
-      estimate.message,
-      "insufficient funds for gas * price + value"
-    );
+    assert.equal(estimate.message, "gas required exceeds allowance (0)");
     assert.equal(estimate.code, -32000);
+
+    // And one that moves all the sender has, or more.
+    const transfer1000 = await refusal("qrl_estimateGas", {
+      from: POOR,
+      to: RECEIVER,
+      value: "0x3e8",
+      maxFeePerGas: "0x174876e800",
+      maxPriorityFeePerGas: "0x1",
+    });
+    assert.equal(transfer1000.message, "insufficient funds for transfer");
+    assert.equal(transfer1000.code, -32000);
+  });
+
+  it("estimates with no more gas than the sender can pay for, as go-qrl does", async () => {
+    // A transfer costs 21000 gas. At the most this sender offers for a unit
+    // of gas it can pay for 30000, and not for the gas of a whole block.
+    const FEE_CAP = "0x2e90edd001";
+    const big = (value: string | number): bigint =>
+      (global as any).BigInt(value);
+    const SMALL = `Q${"04".repeat(64)}`;
+    const provider = new KorythosQrvmProvider({
+      chainId: 1337,
+      qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+      accounts: [
+        { address: SMALL, balance: (big(30000) * big(FEE_CAP)).toString() },
+      ],
+    });
+    const request = {
+      from: SMALL,
+      to: RECEIVER,
+      maxFeePerGas: FEE_CAP,
+      maxPriorityFeePerGas: "0x1",
+    };
+
+    assert.equal(await provider.send("qrl_estimateGas", [request]), "0x5208");
+
+    // Sent without a gas limit, it is given the gas it was estimated to need.
+    const txHash = await provider.send("qrl_sendTransaction", [request]);
+    const sent = await provider.send("qrl_getTransactionByHash", [txHash]);
+    assert.equal(sent.gas, "0x5208");
+    const receipt = await provider.send("qrl_getTransactionReceipt", [txHash]);
+    assert.equal(receipt.status, "0x1");
+
+    // What is left pays for less than a transfer needs.
+    let caught: any;
+    try {
+      await provider.send("qrl_estimateGas", [request]);
+    } catch (error) {
+      caught = error;
+    }
+    assert.isDefined(caught);
+    assert.match(caught.message, /^gas required exceeds allowance \(\d+\)$/);
+    assert.equal(caught.code, -32000);
+  });
+
+  it("lets an account that holds little send what it can pay for", async () => {
+    // One Quanta: far more than a transfer costs, and less than the fee of a
+    // whole block.
+    const provider = createProvider("korythosqrvm", {
+      chainId: 1,
+      from: SENDER,
+      qrlJsMonorepoPath: QRLJS_MONOREPO_PATH,
+      accounts: [{ address: SENDER, balance: "1000000000000000000" }],
+    });
+
+    const txHash = await provider.send("qrl_sendTransaction", [
+      { to: RECEIVER, value: "0x1" },
+    ]);
+    const receipt = await provider.send("qrl_getTransactionReceipt", [txHash]);
+    assert.equal(receipt.status, "0x1");
+    assert.equal(receipt.gasUsed, "0x5208");
   });
 
   it("has no base fee with initialBaseFeePerGas 0", async () => {

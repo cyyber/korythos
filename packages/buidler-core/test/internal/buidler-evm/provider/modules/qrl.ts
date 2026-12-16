@@ -449,11 +449,24 @@ describe("QRL module", function () {
       ]),
       TRANSACTION_HASH
     );
-    assert.equal(createdTransactions[0].nonce, bigint(3));
+    // It names no gas limit, so it is estimated first, up to the gas limit
+    // of a block, and sent with what the estimation found.
+    assert.lengthOf(createdTransactions, 2);
     assert.equal(createdTransactions[0].gasLimit, bigint(1000));
-    assert.equal(createdTransactions[0].value, bigint(5));
+    assert.equal(createdTransactions[1].nonce, bigint(3));
+    assert.equal(createdTransactions[1].gasLimit, bigint(42));
+    assert.equal(createdTransactions[1].value, bigint(5));
+    assert.lengthOf(sentTransactions, 1);
+    assert.equal(sentTransactions[0].tx.gasLimit, bigint(42));
     assert.equal(sentTransactions[0].sender.toString(), ADDRESS);
     assert.isFalse(sentTransactions[0].raw);
+
+    // One that names its gas limit is sent with it, and not estimated.
+    await module.processRequest("qrl_sendTransaction", [
+      { from: ADDRESS, to: COINBASE, gas: "0x64" },
+    ]);
+    assert.lengthOf(createdTransactions, 3);
+    assert.equal(createdTransactions[2].gasLimit, bigint(100));
 
     await assertRejects(
       () =>
@@ -659,7 +672,7 @@ describe("QRL module", function () {
     });
     const send = (fees: Record<string, string>) =>
       module.processRequest("qrl_sendTransaction", [
-        { from: ADDRESS, to: COINBASE, ...fees },
+        { from: ADDRESS, to: COINBASE, gas: "0x5208", ...fees },
       ]);
 
     assert.equal(

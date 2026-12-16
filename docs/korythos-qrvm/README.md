@@ -112,7 +112,12 @@ which goes to the coinbase, so:
   always 1 planck, which is what go-qrl's developer mode suggests on a new
   chain; a go-qrl node then follows the tips of recent transactions,
 - a `qrl_sendTransaction` that leaves a fee out gets what go-qrl gives it: the
-  suggested tip, and that tip over twice the base fee as the most it pays,
+  suggested tip, and that tip over twice the base fee as the most it pays;
+  one that leaves `gas` out gets the gas it is estimated to need,
+- a `qrl_estimateGas` that names a fee tries no more gas than the sender can
+  pay for at that fee, as in go-qrl, so an account that holds little can
+  still send what it can afford; where that is not enough it fails with
+  `gas required exceeds allowance (N)`,
 - a `qrl_call` or `qrl_estimateGas` that names no fee pays none.
 
 Set `initialBaseFeePerGas` to start at another base fee. `0` turns the base

@@ -334,43 +334,9 @@ export class QrlModule {
     blockTag: OptionalBlockTag
   ): Promise<string> {
     this._validateStateBlockTag(blockTag);
-    const { transaction, sender } = await this._createTransaction(
-      request,
-      blockTag === "pending",
-      await this._node.getBlockGasLimit()
+    return numberToRpcQuantity(
+      await this._estimateGas(request, blockTag === "pending")
     );
-    const result = await this._node.estimateGas(transaction, sender, {
-      usePendingState: blockTag === "pending",
-    });
-    if (
-      result.error !== undefined ||
-      result.runTxResult?.executionError !== undefined ||
-      result.runTxResult?.status === 0
-    ) {
-      const traceFrame = this._stackTracesEnabled
-        ? await this._traceEstimateGasFailure(
-            transaction,
-            sender,
-            blockTag === "pending"
-          )
-        : undefined;
-      const error = result.error ?? new Error("QRL gas estimation failed");
-      // As go-qrl says it: no gas limit up to the highest one is enough.
-      throw isOutOfGas(error)
-        ? new QrlExecutionError(
-            `gas required exceeds allowance (${result.estimation})`,
-            undefined,
-            undefined,
-            traceFrame
-          )
-        : createExecutionError(
-            error,
-            result.runTxResult?.returnValue,
-            undefined,
-            traceFrame
-          );
-    }
-    return numberToRpcQuantity(result.estimation);
   }
 
   // qrl_gasPrice
@@ -759,10 +725,23 @@ export class QrlModule {
   private async _sendTransactionAction(
     request: RpcTransactionRequest
   ): Promise<string> {
+    const { gasTipCap, gasFeeCap } = await this._resolveFees(request, true);
+    const withFees: QrlExecutionRequest = {
+      ...request,
+      maxFeePerGas: gasFeeCap,
+      maxPriorityFeePerGas: gasTipCap,
+    };
+    // As in go-qrl, a transaction that names no gas limit gets the gas it is
+    // estimated to need.
+    const gas: bigint =
+      request.gas === undefined && request.gasLimit === undefined
+        ? await this._estimateGas(withFees, true)
+        : this._resolveGasLimit(request, (global as any).BigInt(0));
+
     const { transaction, sender } = await this._createTransaction(
-      request,
+      { ...withFees, gas, gasLimit: gas },
       true,
-      this._config.defaultGasLimit,
+      gas,
       true
     );
     return this._submitTransaction(
@@ -882,6 +861,99 @@ export class QrlModule {
       data: request.data ?? new Uint8Array(0),
     });
     return { transaction, sender };
+  }
+
+  /**
+   * The least gas limit a request runs with, found as go-qrl finds it.
+   */
+  private async _estimateGas(
+    request: QrlExecutionRequest,
+    usePendingState: boolean
+  ): Promise<bigint> {
+    const highest = await this._highestGasLimitOf(request, usePendingState);
+    // tslint:disable-next-line:strict-comparisons
+    if (highest <= (global as any).BigInt(0)) {
+      throw new QrlExecutionError(
+        `gas required exceeds allowance (${highest})`
+      );
+    }
+
+    const { transaction, sender } = await this._createTransaction(
+      { ...request, gas: highest, gasLimit: highest },
+      usePendingState,
+      highest
+    );
+    const result = await this._node.estimateGas(transaction, sender, {
+      usePendingState,
+    });
+    if (
+      result.error !== undefined ||
+      result.runTxResult?.executionError !== undefined ||
+      result.runTxResult?.status === 0
+    ) {
+      const traceFrame = this._stackTracesEnabled
+        ? await this._traceEstimateGasFailure(
+            transaction,
+            sender,
+            usePendingState
+          )
+        : undefined;
+      const error = result.error ?? new Error("QRL gas estimation failed");
+      // As go-qrl says it: no gas limit up to the highest one is enough.
+      throw isOutOfGas(error) || isIntrinsicGasTooLow(error)
+        ? new QrlExecutionError(
+            `gas required exceeds allowance (${highest})`,
+            undefined,
+            undefined,
+            traceFrame
+          )
+        : createExecutionError(
+            error,
+            result.runTxResult?.returnValue,
+            undefined,
+            traceFrame
+          );
+    }
+    return result.estimation;
+  }
+
+  /**
+   * The highest gas limit an estimation tries, as go-qrl picks it: the gas
+   * limit the request names, or that of a block; and no more than the sender
+   * can pay for at the fee the request names, once the value is put aside.
+   * Without that last part, a sender that can pay for the gas it needs would
+   * be refused for not having the fee of a whole block.
+   */
+  private async _highestGasLimitOf(
+    request: QrlExecutionRequest,
+    usePendingState: boolean
+  ): Promise<bigint> {
+    const zero: bigint = (global as any).BigInt(0);
+    const blockGasLimit = await this._node.getBlockGasLimit();
+    const named = this._resolveGasLimit(request, blockGasLimit);
+    // tslint:disable-next-line:strict-comparisons
+    const highest = named >= LEAST_TRANSACTION_GAS ? named : blockGasLimit;
+
+    const feeCap = request.maxFeePerGas ?? zero;
+    if (feeCap === zero || request.from === undefined) {
+      return highest;
+    }
+
+    const sender = this._config.addressFromBytes(request.from);
+    let available: bigint = usePendingState
+      ? await this._node.getPendingAccountBalance(sender)
+      : await this._node.getAccountBalance(sender);
+    if (request.value !== undefined) {
+      // tslint:disable-next-line:strict-comparisons
+      if (request.value >= available) {
+        throw new InvalidInputError("insufficient funds for transfer");
+      }
+      available -= request.value;
+    }
+
+    const allowance = available / feeCap;
+    // tslint:disable-next-line:strict-comparisons
+    return highest > allowance ? allowance : highest;
   }
 
   /**
@@ -1119,6 +1191,13 @@ function getRefusalMessage(error: any): string | undefined {
   }
 
   return undefined;
+}
+
+// The gas of a transaction that does nothing but move value.
+const LEAST_TRANSACTION_GAS: bigint = (global as any).BigInt(21000);
+
+function isIntrinsicGasTooLow(error: any): boolean {
+  return error?.code === "INTRINSIC_GAS_TOO_LOW";
 }
 
 function isRevert(error: Error): boolean {
