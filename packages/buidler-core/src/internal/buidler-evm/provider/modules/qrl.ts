@@ -184,6 +184,21 @@ export class QrlModule {
       case "qrl_getLogs":
         return this._getLogsAction(...this._getLogsParams(params));
 
+      case "qrl_getRawTransactionByBlockHashAndIndex":
+        return this._getRawTransactionByBlockHashAndIndexAction(
+          ...this._getTransactionByBlockHashAndIndexParams(params)
+        );
+
+      case "qrl_getRawTransactionByBlockNumberAndIndex":
+        return this._getRawTransactionByBlockNumberAndIndexAction(
+          ...this._getTransactionByBlockNumberAndIndexParams(params)
+        );
+
+      case "qrl_getRawTransactionByHash":
+        return this._getRawTransactionByHashAction(
+          ...this._getTransactionByHashParams(params)
+        );
+
       case "qrl_getStorageAt":
         return this._getStorageAtAction(...this._getStorageAtParams(params));
 
@@ -716,6 +731,43 @@ export class QrlModule {
       throw new InvalidInputError("invalid block range params");
     }
     return this._node.getLogs(filter);
+  }
+
+  // qrl_getRawTransactionByBlockHashAndIndex
+  // qrl_getRawTransactionByBlockNumberAndIndex
+  // qrl_getRawTransactionByHash
+
+  // The bytes of a transaction, as it is sent with qrl_sendRawTransaction.
+  // As from go-qrl, they are no bytes, "0x", for a transaction that is not
+  // there, where the transaction itself is answered with null.
+
+  private async _getRawTransactionByBlockHashAndIndexAction(
+    hash: Uint8Array,
+    index: bigint
+  ): Promise<string> {
+    return this._rawTransactionAtIndex(
+      await this._node.getBlockByHash(hash),
+      index
+    );
+  }
+
+  private async _getRawTransactionByBlockNumberAndIndexAction(
+    tag: BlockTag,
+    index: bigint
+  ): Promise<string> {
+    return this._rawTransactionAtIndex(await this._resolveBlock(tag), index);
+  }
+
+  // A transaction that is mined, or one that waits to be.
+  private async _getRawTransactionByHashAction(
+    hash: Uint8Array
+  ): Promise<string> {
+    const indexed = await this._node.getIndexedTransactionByHash(hash);
+    return bufferToRpcData(
+      indexed === undefined
+        ? new Uint8Array(0)
+        : indexed.transaction.serialize()
+    );
   }
 
   // qrl_getStorageAt
@@ -1519,6 +1571,16 @@ export class QrlModule {
       return this._node.getBlockByNumber((global as any).BigInt(0));
     }
     return this._node.getBlockByNumber(tag);
+  }
+
+  private _rawTransactionAtIndex(
+    block: Block | undefined,
+    index: bigint
+  ): string {
+    const transaction = block?.transactions[Number(index)];
+    return bufferToRpcData(
+      transaction === undefined ? new Uint8Array(0) : transaction.serialize()
+    );
   }
 
   private _transactionAtIndex(

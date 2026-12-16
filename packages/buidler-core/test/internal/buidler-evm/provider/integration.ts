@@ -2010,6 +2010,37 @@ describe("Korythos QRVM provider", function () {
     assert.equal(sent.extraParams, "0x");
     assert.equal(sent.to.toLowerCase(), RECEIVER.toString().toLowerCase());
     assert.equal(receipt.type, "0x2");
+
+    // And so are its bytes, the ones it was sent as.
+    assert.equal(
+      await provider.send("qrl_getRawTransactionByHash", [txHash]),
+      raw
+    );
+    assert.equal(
+      await provider.send("qrl_getRawTransactionByBlockNumberAndIndex", [
+        receipt.blockNumber,
+        "0x0",
+      ]),
+      raw
+    );
+    assert.equal(
+      await provider.send("qrl_getRawTransactionByBlockHashAndIndex", [
+        receipt.blockHash,
+        "0x0",
+      ]),
+      raw
+    );
+    // As from go-qrl: no bytes where there is no such transaction.
+    const NO_HASH = `0x${"ab".repeat(64)}`;
+    for (const [method, params] of [
+      ["qrl_getRawTransactionByHash", [NO_HASH]],
+      ["qrl_getRawTransactionByBlockNumberAndIndex", ["latest", "0x1"]],
+      ["qrl_getRawTransactionByBlockNumberAndIndex", ["0x99", "0x0"]],
+      ["qrl_getRawTransactionByBlockHashAndIndex", [receipt.blockHash, "0x1"]],
+      ["qrl_getRawTransactionByBlockHashAndIndex", [NO_HASH, "0x0"]],
+    ] as Array<[string, any[]]>) {
+      assert.equal(await provider.send(method, params), "0x");
+    }
     assert.isNull(receipt.contractAddress);
 
     // Tampered signature must be rejected.

@@ -252,6 +252,10 @@ probes the connection on startup works against `korythosqrvm` too:
 - `qrl_getBlockReceipts`, by the number, the tag or the hash of a block
 - `qrl_getHeaderByNumber` and `qrl_getHeaderByHash`: the header of a block,
   which is the block without its size, its transactions and its withdrawals
+- `qrl_getRawTransactionByHash`, `qrl_getRawTransactionByBlockNumberAndIndex`
+  and `qrl_getRawTransactionByBlockHashAndIndex`: the bytes of a transaction,
+  as `qrl_sendRawTransaction` takes them, and `0x` where there is no such
+  transaction
 - `qrl_feeHistory`: the base fee and the share of its gas that was used, block
   by block, and what the transactions of each block paid the coinbase at the
   percentiles asked for. As a go-qrl node does, it wants all three
@@ -389,8 +393,8 @@ are pending.
 - `qrl_coinbase` and `qrl_mining` are answered by `korythosqrvm` only. A
   go-qrl node has neither; the coinbase of a block is its `miner` field.
 - A go-qrl node has methods that `korythosqrvm` does not:
-  `qrl_getRawTransactionByHash`, `qrl_fillTransaction`,
-  `qrl_createAccessList`, `qrl_getProof` and `txpool_*`.
+  `qrl_fillTransaction`, `qrl_createAccessList`, `qrl_getProof` and
+  `txpool_*`.
 - A transaction with a nonce above the next one is refused (`nonce too
   high`), as is one that offers less than the base fee. A go-qrl node takes
   both and keeps them waiting, which a chain that mines every transaction

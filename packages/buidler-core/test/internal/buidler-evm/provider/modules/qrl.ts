@@ -33,6 +33,7 @@ const qrlAddress = (byte: number) => ({
 function fixture() {
   const transaction = {
     hash: () => bytes(4),
+    serialize: () => new Uint8Array([0x02, 0xc0, 0xff]),
     type: 2,
     chainId: bigint(1337),
     nonce: bigint(1),
@@ -401,6 +402,54 @@ describe("QRL module", function () {
     assert.isNull(
       await module.processRequest("qrl_getTransactionReceipt", [UNKNOWN_HASH])
     );
+  });
+
+  it("answers with the bytes of a transaction, as go-qrl does", async function () {
+    const module = createModule();
+    const RAW = "0x02c0ff";
+
+    assert.equal(
+      await module.processRequest("qrl_getRawTransactionByHash", [
+        TRANSACTION_HASH,
+      ]),
+      RAW
+    );
+    assert.equal(
+      await module.processRequest(
+        "qrl_getRawTransactionByBlockNumberAndIndex",
+        ["latest", "0x0"]
+      ),
+      RAW
+    );
+    assert.equal(
+      await module.processRequest("qrl_getRawTransactionByBlockHashAndIndex", [
+        BLOCK_HASH,
+        "0x0",
+      ]),
+      RAW
+    );
+
+    // No bytes of a transaction that is not there: not null, and no error.
+    for (const [method, params] of [
+      ["qrl_getRawTransactionByHash", [UNKNOWN_HASH]],
+      ["qrl_getRawTransactionByBlockNumberAndIndex", ["latest", "0x1"]],
+      ["qrl_getRawTransactionByBlockNumberAndIndex", ["0x99", "0x0"]],
+      ["qrl_getRawTransactionByBlockHashAndIndex", [BLOCK_HASH, "0x1"]],
+      ["qrl_getRawTransactionByBlockHashAndIndex", [UNKNOWN_HASH, "0x0"]],
+    ] as Array<[string, any[]]>) {
+      assert.equal(await module.processRequest(method, params), "0x");
+    }
+    for (const [method, params] of [
+      ["qrl_getRawTransactionByHash", []],
+      ["qrl_getRawTransactionByHash", ["0x1234"]],
+      ["qrl_getRawTransactionByBlockNumberAndIndex", ["latest"]],
+      ["qrl_getRawTransactionByBlockHashAndIndex", [BLOCK_HASH]],
+    ] as Array<[string, any[]]>) {
+      await assertRejects(
+        () => module.processRequest(method, params),
+        InvalidArgumentsError
+      );
+    }
   });
 
   it("calls contracts against the pending state", async function () {
