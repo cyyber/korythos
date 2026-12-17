@@ -13,7 +13,6 @@ import {
 } from "../../../types";
 import { KorythosError } from "../../core/errors";
 import { ERRORS } from "../../core/errors-list";
-import { decodeQrlFunctionResult } from "../../qrl/abi";
 import { isValidQrlAddress } from "../../qrl/address";
 import {
   buildQrlStackTraceLines,
@@ -34,6 +33,7 @@ import {
   MethodNotSupportedError,
   QrlExecutionError,
 } from "./errors";
+import { decodeQrlRevertReason } from "./failures";
 import { rpcHash, validateParams } from "./input";
 import { BuidlerModule } from "./modules/buidler";
 import { DebugModule } from "./modules/debug";
@@ -667,9 +667,6 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
   }
 }
 
-// Selectors of the compiler's built-in errors. Hyperion (hypc >= 0.4.0)
-// derives them with Keccak-512: bytes4(keccak512("Error(string)")).
-const ERROR_STRING_SELECTOR = "0x2b24bd42";
 const QRL_HEX_DATA_REGEX = /^(0x|0X)?[0-9a-fA-F]*$/;
 
 function createRawTransactionSigner(utilQrl: any, chainId: number): any {
@@ -701,22 +698,6 @@ function createRawTransactionSigner(utilQrl: any, chainId: number): any {
       ),
   };
 }
-// bytes4(keccak512("Panic(uint512)")): the panic code is one 64-byte word.
-const PANIC_SELECTOR = "0x137f82bd";
-// What go-qrl says for each panic code.
-const PANIC_DESCRIPTIONS: { [code: string]: string } = {
-  "0": "generic panic",
-  "1": "assert(false)",
-  "17": "arithmetic underflow or overflow",
-  "18": "division or modulo by zero",
-  "33": "enum overflow",
-  "34": "invalid encoded storage byte array accessed",
-  "49": "out-of-bounds array access; popping on an empty array",
-  "50": "out-of-bounds access of an array or bytesN",
-  "65": "out of memory",
-  "81": "uninitialized function",
-};
-
 /**
  * Adds the decoded revert reason to local provider errors as go-qrl does
  * ("execution reverted: <reason>"), and the hash of a failed transaction
@@ -743,64 +724,6 @@ function enrichQrlProviderError(error: any): any {
 
   return error;
 }
-
-function decodeQrlRevertReason(data: unknown): string | undefined {
-  if (typeof data !== "string" || !data.startsWith("0x")) {
-    return undefined;
-  }
-
-  const body = `0x${data.slice(ERROR_STRING_SELECTOR.length)}`;
-
-  try {
-    if (data.startsWith(ERROR_STRING_SELECTOR)) {
-      const [reason] = decodeQrlFunctionResult(
-        REVERT_REASON_ABI,
-        "Error(string)",
-        body
-      );
-      return `${reason}`;
-    }
-
-    if (data.startsWith(PANIC_SELECTOR)) {
-      const [code] = decodeQrlFunctionResult(
-        REVERT_PANIC_ABI,
-        "Panic(uint512)",
-        body
-      );
-      return (
-        PANIC_DESCRIPTIONS[code.toString(10)] ??
-        `unknown panic code: 0x${code.toString(16)}`
-      );
-    }
-  } catch {
-    return undefined;
-  }
-
-  return undefined;
-}
-
-// Synthetic fragments reusing the standard QRL ABI machinery, mirroring the
-// console-log approach: the revert payload types double as outputs so
-// `decodeQrlFunctionResult` can decode the error body.
-const REVERT_REASON_ABI = [
-  {
-    type: "function",
-    name: "Error",
-    inputs: [{ name: "reason", type: "string" }],
-    outputs: [{ name: "reason", type: "string" }],
-    stateMutability: "view",
-  },
-];
-
-const REVERT_PANIC_ABI = [
-  {
-    type: "function",
-    name: "Panic",
-    inputs: [{ name: "code", type: "uint512" }],
-    outputs: [{ name: "code", type: "uint512" }],
-    stateMutability: "view",
-  },
-];
 
 function normalizeLocalAccountAddress(
   utilQrl: any,
