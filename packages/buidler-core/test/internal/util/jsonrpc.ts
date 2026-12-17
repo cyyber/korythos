@@ -5,6 +5,12 @@ import { isValidJsonResponse } from "../../../src/internal/util/jsonrpc";
 describe("JSON-RPC", function () {
   describe("JSON-RPC response validation", function () {
     describe("Invalid responses", function () {
+      it("Should say of what is no object that it is no response", function () {
+        for (const payload of [null, undefined, 5, "text", true]) {
+          assert.isFalse(isValidJsonResponse(payload));
+        }
+      });
+
       it("Should validate the jsonrpc field", function () {
         assert.isFalse(
           isValidJsonResponse({

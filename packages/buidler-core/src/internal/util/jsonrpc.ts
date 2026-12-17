@@ -46,6 +46,10 @@ export function parseJsonResponse(text: string): JsonRpcResponse {
 }
 
 export function isValidJsonRequest(payload: any): boolean {
+  if (typeof payload !== "object" || payload === null) {
+    return false;
+  }
+
   if (payload.jsonrpc !== "2.0") {
     return false;
   }
@@ -66,6 +70,10 @@ export function isValidJsonRequest(payload: any): boolean {
 }
 
 export function isValidJsonResponse(payload: any) {
+  if (typeof payload !== "object" || payload === null) {
+    return false;
+  }
+
   if (payload.jsonrpc !== "2.0") {
     return false;
   }

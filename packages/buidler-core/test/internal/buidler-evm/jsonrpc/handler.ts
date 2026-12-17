@@ -118,6 +118,50 @@ describe("QRL JSON-RPC server", function () {
     assert.equal(response.error.code, -32600);
   });
 
+  it("stays up when what it is sent is no request at all", async function () {
+    // A null, alone or in a batch, used to end the process that served.
+    for (const body of ["null", "5", '"text"', "true"]) {
+      const response = await postRaw(port, body);
+      assert.equal(response.error.code, -32600, body);
+      assert.isNull(response.id, body);
+    }
+    for (const body of ["[null]", "[5]", '["text"]', "[[null]]"]) {
+      const responses = await postRaw(port, body);
+      assert.lengthOf(responses, 1, body);
+      assert.equal(responses[0].error.code, -32600, body);
+      assert.isNull(responses[0].id, body);
+    }
+
+    const ws = await openWs(port);
+    try {
+      for (const body of ["null", "5", "[null]"]) {
+        const answered = new Promise<any>((resolve) =>
+          ws.once("message", (raw: any) => resolve(JSON.parse(`${raw}`)))
+        );
+        ws.send(body);
+        const response = await answered;
+        assert.equal(
+          (Array.isArray(response) ? response[0] : response).error.code,
+          -32600,
+          body
+        );
+      }
+      assert.deepEqual(await wsCall(ws, rpc("qrl_chainId", [], 31)), {
+        jsonrpc: "2.0",
+        id: 31,
+        result: "0x539",
+      });
+    } finally {
+      ws.close();
+    }
+
+    assert.deepEqual(await postRaw(port, JSON.stringify(rpc("qrl_chainId"))), {
+      jsonrpc: "2.0",
+      id: 1,
+      result: "0x539",
+    });
+  });
+
   it("passes provider error codes through", async function () {
     const response = await postRaw(
       port,

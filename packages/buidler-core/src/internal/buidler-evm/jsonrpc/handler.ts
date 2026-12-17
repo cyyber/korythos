@@ -150,7 +150,8 @@ export default class JsonRpcHandler {
         rpcResp = _handleError(new InternalError("Internal error"));
       }
 
-      if (rpcReq !== undefined) {
+      // What was sent may be JSON and still no request: a null has no id.
+      if (rpcReq !== undefined && rpcReq !== null) {
         rpcResp.id = rpcReq.id;
       }
 
