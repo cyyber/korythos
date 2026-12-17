@@ -118,7 +118,63 @@ Notes:
 - One difference is left: a `gasCost` of more than 2^53 - 1 is rounded to
   the nearest number JavaScript can hold. Only the step at which a run
   fails for asking for more than 128 GiB of memory has such a cost.
-- Custom tracers (`tracer` config) are rejected.
+- `tracer` names another tracer to trace with: see below.
+
+### Tracers
+
+`tracer`, in the options of a trace, names one of the tracers of go-qrl that
+are written in Go, to have what it answers in place of the `structLogs`.
+`tracerConfig` has its options. Each answers what it answers on a go-qrl
+node, for `debug_traceTransaction`, `debug_traceCall` and the traces of a
+block:
+
+```js
+const calls = await network.provider.send("debug_traceTransaction", [
+  txHash,
+  { tracer: "callTracer", tracerConfig: { withLog: true } },
+]);
+// { from, gas, gasUsed, to, input, output, calls: [...], logs: [...], value, type: "CALL" }
+
+const changed = await network.provider.send("debug_traceCall", [
+  { from, to, data },
+  "latest",
+  { tracer: "prestateTracer", tracerConfig: { diffMode: true } },
+]);
+// { post: { Q...: { balance, nonce, storage } }, pre: { Q...: { balance, nonce, code } } }
+```
+
+- `callTracer`: the calls of a run, each with the calls it made in `calls`.
+  A call has its `type` (`CALL`, `STATICCALL`, `DELEGATECALL`, `CREATE` or
+  `CREATE2`), `from`, `to`, `input`, `output`, `gas`, `gasUsed` and `value`,
+  and one that failed has the `error` go-qrl has for it, and the
+  `revertReason` if it reverted with an `Error(string)` or a
+  `Panic(uint512)`. `onlyTopCall: true` leaves out the calls within the
+  first one. `withLog: true` adds to each call the `logs` it made, unless it
+  failed or a call it was made in did.
+- `flatCallTracer`: the same calls in one list, as the traces of Parity are:
+  each with its `action`, its `result`, the `traceAddress` that leads to it
+  and how many `subtraces` it has. The calls of precompiles are left out
+  unless `includePrecompiles: true` asks for them.
+- `prestateTracer`: the accounts a run looked at, each with the balance, the
+  nonce, the code and the storage slots it had before the transaction. With
+  `diffMode: true` it answers what the transaction changed of them instead:
+  what they had in `pre`, and what they have now in `post`.
+- `4byteTracer`: how many times each function was called, by its selector
+  and the size of what it was given, such as `"0x2b24bd42-128": 1`.
+- `noopTracer`: nothing, as `{}`.
+- `muxTracer`: several of these at once. Its `tracerConfig` names each with
+  its options, and it answers what each answers, under its name.
+
+A tracer is made when there is a transaction to trace, as on go-qrl: options
+it cannot read are refused then, in the words of go-qrl, and a block without
+transactions refuses nothing. `timeout` is read as go-qrl reads it, and
+refused if it is no duration (`time: invalid duration "soon"`), but a trace
+is not cut short at it.
+
+go-qrl runs a `tracer` that is none of these as JavaScript, which
+`korythosqrvm` does not do: the tracers go-qrl has in JavaScript
+(`opcountTracer`, `bigramTracer`, `trigramTracer`, `unigramTracer`,
+`qrvmdisTracer`) and the code of a tracer are refused.
 
 ## Diagnostic failure accounting
 

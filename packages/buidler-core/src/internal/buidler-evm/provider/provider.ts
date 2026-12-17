@@ -380,7 +380,7 @@ export class KorythosQrvmProvider extends EventEmitter implements IQrlProvider {
               : printQrlConsoleLog(data);
 
     const node = await KorythosNode.create(
-      { blockQrl, qrvmQrl, stateQrl, txQrl, vmQrl },
+      { blockQrl, qrvmQrl, stateQrl, txQrl, utilQrl, vmQrl },
       {
         accounts,
         automine: config.automine ?? true,

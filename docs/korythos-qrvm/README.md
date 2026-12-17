@@ -355,8 +355,11 @@ probes the connection on startup works against `korythosqrvm` too:
   for `pending`
 - `qrl_getBlockTransactionCountByNumber` / `...ByHash`
 - `qrl_getTransactionByBlockNumberAndIndex` / `...ByBlockHashAndIndex`
-- `debug_traceCall`, `debug_traceTransaction` (go-qrl-shaped `structLogs`;
-  see the [stack traces guide](../guides/stack-traces.md))
+- `debug_traceCall`, `debug_traceTransaction` (go-qrl-shaped `structLogs`,
+  or what one of the native tracers of go-qrl answers when `tracer` names
+  it: `callTracer`, `flatCallTracer`, `prestateTracer`, `4byteTracer`,
+  `noopTracer` or `muxTracer`; see the
+  [stack traces guide](../guides/stack-traces.md))
 - `debug_traceBlockByNumber`, `debug_traceBlockByHash`, `debug_traceBlock`:
   the trace of every transaction of a block, as `{ txHash, result }`, each
   run on the state the one before it left. `debug_traceBlock` takes the
@@ -535,8 +538,14 @@ are pending.
   to its disk (`debug_chaindbProperty`, `debug_dbGet`, `debug_gcStats`,
   `debug_cpuProfile`, `debug_printBlock`, `debug_traceChain`,
   `debug_standardTraceBlockToFile`, and so on).
-- A trace is made of `structLogs`. A go-qrl node can trace with another
-  tracer, such as `callTracer`; `korythosqrvm` refuses the `tracer` option.
+- A trace is made of `structLogs`, or by one of the tracers of go-qrl that
+  are written in Go, which answer here what they answer on a go-qrl node. A
+  go-qrl node also runs a tracer that is written in JavaScript: one it has
+  by name (`opcountTracer`, `bigramTracer`, `trigramTracer`,
+  `unigramTracer`, `qrvmdisTracer`), or the code of one given as `tracer`.
+  `korythosqrvm` refuses those. The `timeout` of a trace is read, and
+  refused if Go would not read it as a duration, but a trace is not cut
+  short at it.
 - The steps of a trace are those of go-qrl, each with the same `gasCost`,
   `storage`, `refund` and `returnData`, and the step at which a call fails
   with what its instruction would have cost and the `error` go-qrl has

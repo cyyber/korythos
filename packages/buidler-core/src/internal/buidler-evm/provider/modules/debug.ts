@@ -1029,6 +1029,9 @@ const UINT64_END = 18446744073709551616;
 // object. It takes the name of an option in any case, and null for an option
 // as none. What it cannot read is refused in the words of go-qrl, which names
 // the field the value was for: the first one, in the order of the request.
+//
+// The tracer a trace names is not looked at here, and neither is the time
+// the trace may take: go-qrl reads them when it has a transaction to trace.
 function parseTraceConfig(
   raw: unknown,
   argument: number = 1,
@@ -1086,15 +1089,19 @@ function parseTraceConfig(
     config[name] = value;
   }
 
-  if (config.tracer !== undefined) {
-    throw new InvalidArgumentsError("custom tracers are not supported");
-  }
-
-  return {
+  const options: QrlTraceConfig = {
     disableStack: config.disableStack === true,
     enableMemory: config.enableMemory === true,
     disableStorage: config.disableStorage === true,
     enableReturnData: config.enableReturnData === true,
     limit: config.limit,
   };
+  if (config.tracer !== undefined) {
+    options.tracer = config.tracer;
+    options.tracerConfig = config.tracerConfig;
+  }
+  if (config.timeout !== undefined) {
+    options.timeout = config.timeout;
+  }
+  return options;
 }

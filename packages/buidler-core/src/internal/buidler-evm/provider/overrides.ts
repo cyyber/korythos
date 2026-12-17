@@ -234,7 +234,7 @@ export function callAndBlockOf(params: any[]): any[] {
   return params[1] === null || params.length === 1 ? [call] : [call, params[1]];
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
+export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 

@@ -176,19 +176,19 @@ describe("Debug module", function () {
       }
     }
 
-    // An option may be named in any case, null is none, and a limit below 0
-    // is one. What go-qrl reads and the local network has no use for is
-    // read and left.
+    // The tracer a trace names goes to the node with its options, and so
+    // does the time the trace may take: they are read when there is a
+    // transaction to trace. An option may be named in any case, null is
+    // none, and a limit below 0 is one.
     calls.length = 0;
     await module.processRequest("debug_traceTransaction", [
       TRANSACTION_HASH,
       {
-        ENABLEMEMORY: true,
+        Tracer: "callTracer",
+        TRACERCONFIG: { onlyTopCall: "yes" },
         timeout: "soon",
         limit: -1,
         disableStack: null,
-        tracer: null,
-        tracerConfig: 5,
         reexec: 5,
         debug: true,
         nope: 1,
@@ -196,22 +196,28 @@ describe("Debug module", function () {
     ]);
     assert.deepEqual(calls[0].config, {
       disableStack: false,
-      enableMemory: true,
+      enableMemory: false,
       disableStorage: false,
       enableReturnData: false,
       limit: -1,
+      tracer: "callTracer",
+      tracerConfig: { onlyTopCall: "yes" },
+      timeout: "soon",
+    });
+    // The options of a tracer are nothing without a tracer.
+    calls.length = 0;
+    await module.processRequest("debug_traceTransaction", [
+      TRANSACTION_HASH,
+      { tracer: null, tracerConfig: 5, timeout: null },
+    ]);
+    assert.deepEqual(calls[0].config, {
+      disableStack: false,
+      enableMemory: false,
+      disableStorage: false,
+      enableReturnData: false,
+      limit: undefined,
     });
     calls.length = 0;
-    // A trace is made of the steps of a run only: a tracer is refused.
-    await assertRejects(
-      () =>
-        module.processRequest("debug_traceCall", [
-          request,
-          "latest",
-          { tracer: "callTracer" },
-        ]),
-      InvalidArgumentsError
-    );
     // The latest block may be named by its number, and one that does not
     // exist yet is refused in the words of go-qrl.
     assert.deepEqual(

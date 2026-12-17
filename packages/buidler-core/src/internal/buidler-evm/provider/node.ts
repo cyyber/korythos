@@ -31,6 +31,7 @@ import {
 import { AccountOverride, BlockOverrides } from "./overrides";
 import { AccountProof, getAccountProof, readState, StateView } from "./proof";
 import { createStructLogCollector, StructLogConfig } from "./struct-logs";
+import { createTracer, tracerOf, TracerOptions } from "./tracers";
 
 export interface QrlNodeRuntime {
   blockQrl: {
@@ -46,6 +47,16 @@ export interface QrlNodeRuntime {
   };
   txQrl?: {
     DynamicFeeTransaction: new (data?: any) => any;
+  };
+  /** What tells the addresses of contracts, which the tracers ask. */
+  utilQrl?: {
+    Address: { fromBytes: (bytes: Uint8Array) => any };
+    createContractAddress: (sender: any, nonce: bigint) => any;
+    createContractAddress2: (
+      sender: any,
+      salt: Uint8Array,
+      initCodeHash: Uint8Array
+    ) => any;
   };
   vmQrl: {
     VM: new (options?: any) => any;
@@ -99,8 +110,13 @@ export interface RunCallOptions {
   /** What the call is told of its block in place of what the block has. */
   blockOverrides?: BlockOverrides;
   traceListener?: any;
-  /** The listener of a run that needs the state the run is made on. */
-  traceListenerOf?: (stateManager: any) => any;
+  /**
+   * The listener of a run that needs the state the run is made on, or what
+   * the run is told of its block.
+   */
+  traceListenerOf?: (stateManager: any, context: any) => any;
+  /** Called when the call has run, on the state it left: before it is undone. */
+  ran?: (result: RunCallResult, stateManager: any) => Promise<void>;
   emitConsoleLogs?: boolean;
 }
 
@@ -153,7 +169,10 @@ export interface EstimateGasResult {
   error?: Error;
 }
 
-export type QrlTraceConfig = StructLogConfig;
+/**
+ * How a run is traced: with the tracer that is named, or else by its steps.
+ */
+export interface QrlTraceConfig extends StructLogConfig, TracerOptions {}
 
 export interface QrlTransactionReplayResult {
   gasUsed: bigint;
@@ -161,6 +180,23 @@ export interface QrlTransactionReplayResult {
   returnValue: Uint8Array;
   failed: boolean;
   errorMessage?: string;
+  /** The contract the transaction made, if it made one. */
+  createdAddress?: any;
+}
+
+/** A transaction that is replayed, and where it is. */
+export interface QrlReplayedTransaction {
+  transaction: any;
+  sender: any;
+  block: Block;
+  index: number;
+}
+
+// A trace of one transaction: what listens to its run, and what it answers
+// once the transaction has run, on the state it left.
+interface QrlTrace {
+  listener: any;
+  result: (outcome: QrlTransactionReplayResult) => Promise<any>;
 }
 
 export interface QrlTraceFrame {
@@ -396,7 +432,10 @@ export class KorythosNode extends EventEmitter {
 
   public async replayTransaction(
     hash: Uint8Array,
-    traceListener: any | ((transaction: any, stateManager: any) => any)
+    traceListener:
+      | any
+      | ((replayed: QrlReplayedTransaction, stateManager: any) => any),
+    ran?: (outcome: QrlTransactionReplayResult) => Promise<void>
   ): Promise<QrlTransactionReplayResult> {
     const receipt = await this.getTransactionReceipt(hash);
     if (receipt?.blockHash === undefined) {
@@ -412,15 +451,16 @@ export class KorythosNode extends EventEmitter {
     await this._replayBlock(block, false, {
       // Nothing after the transaction is run.
       until: () => outcome !== undefined,
-      listenerOf: (index, transaction, stateManager) =>
+      listenerOf: (index, transaction, stateManager, sender) =>
         hashKey(transaction.hash()) !== target
           ? undefined
           : typeof traceListener === "function"
-          ? traceListener(transaction, stateManager)
+          ? traceListener({ transaction, sender, block, index }, stateManager)
           : traceListener,
       ran: async (index, transaction, result) => {
         if (hashKey(transaction.hash()) === target) {
           outcome = replayResultOf(transaction, result);
+          await ran?.(outcome);
         }
       },
     });
@@ -440,20 +480,26 @@ export class KorythosNode extends EventEmitter {
     isPending: boolean,
     config: QrlTraceConfig = {}
   ): Promise<Array<{ txHash: Uint8Array; result: any }>> {
-    const opcodeName = opcodeNameOf(this._runtime);
     const traces: Array<{ txHash: Uint8Array; result: any }> = [];
-    let collector: ReturnType<typeof createStructLogCollector> | undefined;
+    let trace: QrlTrace | undefined;
     await this._replayBlock(block, isPending, {
-      listenerOf: (index, transaction, stateManager) => {
-        collector = structLogCollectorOf(config, transaction, stateManager);
-        return collector.listener;
+      listenerOf: (index, transaction, stateManager, sender) => {
+        trace = traceOf(this._runtime, config, {
+          transaction,
+          sender,
+          coinbase: block.header.coinbase,
+          stateManager,
+          blockHash: block.hash(),
+          blockNumber: block.header.number,
+          transactionHash: transaction.hash(),
+          transactionIndex: index,
+        });
+        return trace.listener;
       },
       ran: async (index, transaction, result) => {
-        const outcome = replayResultOf(transaction, result);
-        const steps = collector !== undefined ? await collector.finish() : [];
         traces.push({
           txHash: transaction.hash(),
-          result: getRpcDebugTrace(outcome, steps, opcodeName),
+          result: await trace!.result(replayResultOf(transaction, result)),
         });
       },
     });
@@ -594,42 +640,61 @@ export class KorythosNode extends EventEmitter {
     config: QrlTraceConfig = {},
     options: RunCallOptions = {}
   ): Promise<any> {
-    const opcodeName = opcodeNameOf(this._runtime);
-    let collector: ReturnType<typeof createStructLogCollector> | undefined;
-    const result = await this.runCall(transaction, sender, {
+    let trace: QrlTrace | undefined;
+    let answer: any;
+    await this.runCall(transaction, sender, {
       ...options,
-      traceListenerOf: (stateManager) => {
-        collector = structLogCollectorOf(config, transaction, stateManager);
-        return collector.listener;
+      // A call is of no block and of no transaction, as in go-qrl.
+      traceListenerOf: (stateManager, context) => {
+        trace = traceOf(this._runtime, config, {
+          transaction,
+          sender,
+          coinbase: context.coinbase,
+          stateManager,
+        });
+        return trace.listener;
+      },
+      ran: async (result) => {
+        answer = await trace!.result({
+          gasUsed: result.gasUsed,
+          gasLimit: transaction.gasLimit,
+          returnValue: result.returnValue,
+          failed: result.exceptionError !== undefined,
+          errorMessage: result.exceptionError?.message,
+          createdAddress: result.createdAddress,
+        });
       },
       emitConsoleLogs: false,
     });
-    const outcome = {
-      gasUsed: result.gasUsed,
-      gasLimit: transaction.gasLimit,
-      returnValue: result.returnValue,
-      failed: result.exceptionError !== undefined,
-      errorMessage: result.exceptionError?.message,
-    };
-    const steps = collector !== undefined ? await collector.finish() : [];
-    return getRpcDebugTrace(outcome, steps, opcodeName);
+    return answer;
   }
 
   public async debugTraceTransaction(
     hash: Uint8Array,
     config: QrlTraceConfig = {}
   ): Promise<any> {
-    const opcodeName = opcodeNameOf(this._runtime);
-    let collector: ReturnType<typeof createStructLogCollector> | undefined;
-    const outcome = await this.replayTransaction(
+    let trace: QrlTrace | undefined;
+    let answer: any;
+    await this.replayTransaction(
       hash,
-      (transaction: any, stateManager: any) => {
-        collector = structLogCollectorOf(config, transaction, stateManager);
-        return collector.listener;
+      (replayed: QrlReplayedTransaction, stateManager: any) => {
+        trace = traceOf(this._runtime, config, {
+          transaction: replayed.transaction,
+          sender: replayed.sender,
+          coinbase: replayed.block.header.coinbase,
+          stateManager,
+          blockHash: replayed.block.hash(),
+          blockNumber: replayed.block.header.number,
+          transactionHash: hash,
+          transactionIndex: replayed.index,
+        });
+        return trace.listener;
+      },
+      async (outcome) => {
+        answer = await trace!.result(outcome);
       }
     );
-    const steps = collector !== undefined ? await collector.finish() : [];
-    return getRpcDebugTrace(outcome, steps, opcodeName);
+    return answer;
   }
 
   public recordStackTraceFailure(): void {
@@ -1397,9 +1462,15 @@ export class KorythosNode extends EventEmitter {
     const latestBlock = await this._getLatestBlock();
     const usePendingState = options.usePendingState === true;
     const stateManager = await this._getStateManager(options);
+    const context = withBlockOverrides(
+      options.block !== undefined
+        ? await this._getBlockContext(options.block)
+        : await this._getCallContext(latestBlock, usePendingState),
+      options.blockOverrides
+    );
     const traceListener =
       options.traceListenerOf !== undefined
-        ? options.traceListenerOf(stateManager)
+        ? options.traceListenerOf(stateManager, context)
         : options.traceListener;
     const vm =
       traceListener !== undefined
@@ -1413,12 +1484,6 @@ export class KorythosNode extends EventEmitter {
         : options.block !== undefined || options.stateOverrides !== undefined
         ? this._createVm(stateManager)
         : this._pendingVm ?? this._createVm(stateManager);
-    const context = withBlockOverrides(
-      options.block !== undefined
-        ? await this._getBlockContext(options.block)
-        : await this._getCallContext(latestBlock, usePendingState),
-      options.blockOverrides
-    );
 
     await stateManager.checkpoint();
     try {
@@ -1428,7 +1493,7 @@ export class KorythosNode extends EventEmitter {
         context,
         skipNonce: true,
       });
-      return {
+      const ran: RunCallResult = {
         returnValue: result.returnValue,
         gasUsed: result.gasUsed,
         exceptionError:
@@ -1436,6 +1501,8 @@ export class KorythosNode extends EventEmitter {
           (result.status === 0 ? new Error("execution failed") : undefined),
         createdAddress: result.createdAddress,
       };
+      await options.ran?.(ran, stateManager);
+      return ran;
     } finally {
       await stateManager.revert();
     }
@@ -1566,7 +1633,12 @@ export class KorythosNode extends EventEmitter {
     isPending: boolean,
     visitor: {
       until?: (transaction: any, index: number) => boolean;
-      listenerOf?: (index: number, transaction: any, stateManager: any) => any;
+      listenerOf?: (
+        index: number,
+        transaction: any,
+        stateManager: any,
+        sender: any
+      ) => any;
       ran?: (
         index: number,
         transaction: any,
@@ -1607,7 +1679,7 @@ export class KorythosNode extends EventEmitter {
       const vm = this._createVm(
         stateManager,
         false,
-        visitor.listenerOf?.(index, transaction, stateManager)
+        visitor.listenerOf?.(index, transaction, stateManager, sender)
       );
       const result = await vm.runTx({
         tx: transaction,
@@ -2544,6 +2616,66 @@ function opcodeNameOf(runtime: QrlNodeRuntime): (opcode: number) => string {
   return opcodeName;
 }
 
+// What a transaction that is about to be run is traced with. As in
+// go-qrl, the tracer a trace names is made for each transaction: one that
+// cannot be made is refused when there is a transaction to trace.
+function traceOf(
+  runtime: QrlNodeRuntime,
+  config: QrlTraceConfig,
+  run: {
+    transaction: any;
+    sender: any;
+    coinbase: any;
+    stateManager: any;
+    blockHash?: Uint8Array;
+    blockNumber?: bigint;
+    transactionHash?: Uint8Array;
+    transactionIndex?: number;
+  }
+): QrlTrace {
+  const spec = tracerOf(config);
+  if (spec === undefined) {
+    const opcodeName = opcodeNameOf(runtime);
+    const collector = structLogCollectorOf(
+      config,
+      run.transaction,
+      run.stateManager
+    );
+    return {
+      listener: collector.listener,
+      result: async (outcome) =>
+        getRpcDebugTrace(outcome, await collector.finish(), opcodeName),
+    };
+  }
+
+  const utilQrl = runtime.utilQrl;
+  if (utilQrl === undefined) {
+    throw new InvalidInputError("QRL address helpers are unavailable");
+  }
+  const tracer = createTracer(spec, {
+    ...run,
+    addresses: {
+      fromBytes: (bytes) => utilQrl.Address.fromBytes(bytes),
+      ofCreate: (creator, nonce) =>
+        utilQrl.createContractAddress(creator, nonce),
+      ofCreate2: (creator, salt, initCodeHash) =>
+        utilQrl.createContractAddress2(creator, salt, initCodeHash),
+    },
+  });
+  return {
+    listener: tracer.listener,
+    result: (outcome) =>
+      tracer.finish({
+        gasUsed: outcome.gasUsed,
+        returnValue: outcome.returnValue,
+        errorMessage: outcome.failed
+          ? outcome.errorMessage ?? "execution failed"
+          : undefined,
+        createdAddress: outcome.createdAddress,
+      }),
+  };
+}
+
 // The steps of a run of a transaction on a state, as go-qrl logs them.
 function structLogCollectorOf(
   config: QrlTraceConfig,
@@ -2566,6 +2698,7 @@ function replayResultOf(
     returnValue: result.returnValue,
     failed: result.status === 0,
     errorMessage: result.executionError?.message,
+    createdAddress: result.createdAddress,
   };
 }
 
