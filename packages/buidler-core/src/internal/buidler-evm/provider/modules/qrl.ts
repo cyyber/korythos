@@ -14,12 +14,13 @@ import {
   parseRewardPercentiles,
   validateRewardPercentiles,
 } from "../fee-history";
-import { parseLogFilter, QRLLogFilter } from "../filter";
+import { logFilterOf, parseLogFilter, QRLLogFilter } from "../filter";
 import {
   BlockTag,
   blockTag as rpcBlockTag,
   OptionalBlockTag,
   optionalBlockTag,
+  optionalBoolean,
   readParam,
   RpcAccessList,
   rpcAddress,
@@ -29,11 +30,12 @@ import {
   RpcCallRequest,
   rpcData,
   rpcFilterId,
+  rpcFilterRequest,
+  RpcFilterRequest,
   rpcHash,
   rpcIndex,
   rpcString,
   rpcStrings,
-  rpcSubscribeRequest,
   RpcSubscribeRequest,
   rpcTransactionRequest,
   RpcTransactionRequest,
@@ -1390,49 +1392,63 @@ export class QrlModule {
 
   // qrl_subscribe
 
+  /**
+   * The parameters of a subscription, as go-qrl reads them. The first is
+   * its kind, which is to be a string, and one of the kinds there are. Then
+   * the kind and what it takes are read as the parameters of any method
+   * are: the first that cannot be read is refused, then one that is too
+   * many, then one that is missing. The kind counts as a parameter, so a
+   * subscription to the heads wants "at most 1".
+   */
   private _subscribeParams(
     params: any[]
-  ): [RpcSubscribeRequest, unknown | undefined] {
-    if (params.length === 0) {
-      throw new InvalidInputError(
-        "Expected subscription name as first argument"
-      );
-    }
-    if (params.length > 2) {
+  ): [RpcSubscribeRequest, boolean | RpcFilterRequest | undefined] {
+    const kind: unknown = params[0];
+    if (typeof kind !== "string") {
       throw new InvalidArgumentsError(
-        "qrl_subscribe expects a type and optional arguments"
+        "expected subscription name as first argument"
       );
     }
-    const request = validateParams([params[0]], rpcSubscribeRequest)[0];
-    return [request, params[1]];
+
+    switch (kind) {
+      case "newHeads":
+      case "syncing":
+        validateParams(params, rpcString);
+        return [kind, undefined];
+
+      case "newPendingTransactions":
+        return [kind, validateParams(params, rpcString, optionalBoolean)[1]];
+
+      case "logs":
+        return [kind, validateParams(params, rpcString, rpcFilterRequest)[1]];
+    }
+
+    throw new MethodNotFoundError(
+      `no ${JSON.stringify(kind)} subscription in qrl namespace`
+    );
   }
 
   private async _subscribeAction(
     request: RpcSubscribeRequest,
-    options: unknown | undefined
+    options: boolean | RpcFilterRequest | undefined
   ): Promise<string> {
     switch (request) {
       case "newHeads":
-        if (options !== undefined) {
-          throw new InvalidArgumentsError(
-            "qrl_subscribe newHeads does not accept arguments"
-          );
-        }
         return numberToRpcQuantity(this._node.newHeadsSubscription());
 
+      case "syncing":
+        return numberToRpcQuantity(this._node.newSyncingSubscription());
+
       case "newPendingTransactions":
-        if (options !== undefined && typeof options !== "boolean") {
-          throw new InvalidArgumentsError(
-            "qrl_subscribe newPendingTransactions flag must be a boolean"
-          );
-        }
         return numberToRpcQuantity(
           this._node.newPendingTransactionsSubscription(options === true)
         );
 
       case "logs":
         return numberToRpcQuantity(
-          this._node.newLogsSubscription(parseLogFilter(options ?? {}, 1))
+          this._node.newLogsSubscription(
+            logFilterOf(options as RpcFilterRequest)
+          )
         );
     }
   }
@@ -1464,7 +1480,11 @@ export class QrlModule {
   }
 
   private async _unsubscribeAction(subscriptionId: bigint): Promise<boolean> {
-    return this._node.unsubscribe(subscriptionId);
+    // As in go-qrl, a subscription that is not there is not a "false".
+    if (!this._node.unsubscribe(subscriptionId)) {
+      throw new InvalidInputError("subscription not found");
+    }
+    return true;
   }
 
   /**

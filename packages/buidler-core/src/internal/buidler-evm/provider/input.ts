@@ -439,24 +439,12 @@ export const rpcFilterRequest = goType<RpcFilterRequest>(
   filterCriteria
 );
 
-export interface RpcSubscribe {
-  request: RpcFilterRequest;
-}
-
-export type OptionalRpcFilterRequest = RpcFilterRequest | undefined;
-
-export const optionalRpcFilterRequest = optional(rpcFilterRequest);
-
-export type RpcSubscribeRequest = t.TypeOf<typeof rpcSubscribeRequest>;
-
-export const rpcSubscribeRequest = t.keyof(
-  {
-    newHeads: null,
-    newPendingTransactions: null,
-    logs: null,
-  },
-  "RpcSubscribe"
-);
+/** The subscriptions go-qrl has in its `qrl` namespace. */
+export type RpcSubscribeRequest =
+  | "newHeads"
+  | "newPendingTransactions"
+  | "logs"
+  | "syncing";
 
 export function validateParams(params: any[]): [];
 
@@ -570,14 +558,20 @@ export function validateParams(
 
 export function validateParams(
   params: any[],
-  subscribeRequest: typeof rpcSubscribeRequest
-): [RpcSubscribeRequest];
+  subscription: typeof rpcString
+): [string];
 
 export function validateParams(
   params: any[],
-  subscribeRequest: typeof rpcSubscribeRequest,
-  optionalFilterRequest: typeof optionalRpcFilterRequest
-): [RpcSubscribeRequest, OptionalRpcFilterRequest];
+  subscription: typeof rpcString,
+  fullTransactions: typeof optionalBoolean
+): [string, boolean | undefined];
+
+export function validateParams(
+  params: any[],
+  subscription: typeof rpcString,
+  filterRequest: typeof rpcFilterRequest
+): [string, RpcFilterRequest];
 
 export function validateParams(params: any[], ...types: Array<t.Type<any>>) {
   let optionalParams = 0;

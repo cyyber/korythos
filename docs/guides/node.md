@@ -116,12 +116,16 @@ WebSocket clients can subscribe to push notifications with `qrl_subscribe`
 - `newPendingTransactions` — pending pool admissions as hashes, or full
   transaction objects when the optional second parameter is `true`,
 - `logs` — logs matching optional `address`/`topics` criteria, of the
-  blocks that are mined after the subscription is made.
+  blocks that are mined after the subscription is made,
+- `syncing` — accepted as on a go-qrl node, and told nothing: a network of
+  one node never catches up with another.
 
 Subscriptions belong to the WebSocket connection that created them: other
 connections cannot observe or remove them, and closing the connection cleans
-them up. Over plain HTTP, `qrl_subscribe`/`qrl_unsubscribe` are rejected —
-push notifications need a live connection.
+them up. `qrl_unsubscribe` of a subscription the connection does not have
+is refused as go-qrl refuses it, with `subscription not found`. Over plain
+HTTP there is no connection to push through: `qrl_subscribe` is refused with
+`notifications not supported`, and `qrl_unsubscribe` finds no subscription.
 
 ## Limitations
 

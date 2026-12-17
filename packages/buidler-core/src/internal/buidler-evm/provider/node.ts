@@ -1010,6 +1010,10 @@ export class KorythosNode extends EventEmitter {
     return this._registerSubscription({ type: "newHeads" });
   }
 
+  public newSyncingSubscription(): bigint {
+    return this._registerSubscription({ type: "syncing" });
+  }
+
   public newPendingTransactionsSubscription(
     fullObjects: boolean = false
   ): bigint {

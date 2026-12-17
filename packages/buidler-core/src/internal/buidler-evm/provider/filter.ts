@@ -9,6 +9,7 @@ import {
   OptionalBlockTag,
   readParam,
   rpcFilterRequest,
+  RpcFilterRequest,
 } from "./input";
 import { bufferToRpcData, numberToRpcQuantity, RpcLogOutput } from "./output";
 import { finalizedBlockNumber } from "./state-block";
@@ -45,6 +46,9 @@ export type QRLInstalledFilter = (
 
 export type QRLSubscription =
   | { type: "newHeads" }
+  // Told when the node starts or stops catching up with a network, which a
+  // network of one node never does.
+  | { type: "syncing" }
   | { type: "newPendingTransactions"; fullObjects: boolean }
   | {
       type: "logs";
@@ -83,8 +87,11 @@ export function parseLogFilter(
   value: unknown,
   argument: number = 0
 ): QRLLogFilter {
-  const request = readParam(rpcFilterRequest, value, argument);
+  return logFilterOf(readParam(rpcFilterRequest, value, argument));
+}
 
+/** The filter a request that has been read is for. */
+export function logFilterOf(request: RpcFilterRequest): QRLLogFilter {
   return {
     fromBlock: request.fromBlock,
     toBlock: request.toBlock,

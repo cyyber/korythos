@@ -12,6 +12,7 @@ import {
 } from "../../util/jsonrpc";
 import {
   InternalError,
+  InvalidInputError,
   InvalidJsonInputError,
   InvalidRequestError,
   MethodNotFoundError,
@@ -96,23 +97,16 @@ export default class JsonRpcHandler {
         }
 
         // Subscriptions belong to the connection that created them: an
-        // unsubscribe for a foreign (or unknown) id answers false WITHOUT
-        // reaching the provider, so one client can never remove another
-        // client's subscription — ids are sequential and guessable. The
-        // shortcut applies ONLY to well-formed requests (exactly one string
+        // unsubscribe for a foreign (or unknown) id is answered as go-qrl
+        // answers it, "subscription not found", WITHOUT reaching the
+        // provider, so one client can never remove another client's
+        // subscription — ids are sequential and guessable. The shortcut
+        // applies ONLY to well-formed requests (exactly one string
         // parameter); malformed ones fall through to standard validation.
-        if (
-          rpcReq.method === "qrl_unsubscribe" &&
-          Array.isArray(rpcReq.params) &&
-          rpcReq.params.length === 1 &&
-          typeof rpcReq.params[0] === "string" &&
-          !subscriptions.has(rpcReq.params[0])
-        ) {
-          rpcResp = {
-            jsonrpc: "2.0",
-            id: rpcReq.id,
-            result: false,
-          };
+        if (isUnsubscribeOf(rpcReq, (id) => !subscriptions.has(id))) {
+          rpcResp = _handleError(
+            new InvalidInputError("subscription not found")
+          );
         } else {
           rpcResp = await this._handleRequest(rpcReq);
         }
@@ -178,18 +172,24 @@ export default class JsonRpcHandler {
   };
 
   // Subscriptions need a push channel; over plain HTTP they are rejected
-  // with a stable error (same behavior as go-qrl). Only WELL-FORMED
-  // requests take this shortcut — malformed ones go through the standard
-  // validation path and report invalid-request errors.
+  // in the words of go-qrl, whatever is asked for. A connection over HTTP
+  // has no subscription either, so none that it names is found: that is
+  // answered here, and never reaches the subscriptions of the connections
+  // that have them. Only WELL-FORMED requests take these shortcuts —
+  // malformed ones go through the standard validation path and report
+  // what is wrong with them.
   private _handleSingleHttpRequest = async (rpcReq: any) => {
-    if (
-      isValidJsonRequest(rpcReq) &&
-      (rpcReq.method === "qrl_subscribe" || rpcReq.method === "qrl_unsubscribe")
-    ) {
+    if (isValidJsonRequest(rpcReq) && rpcReq.method === "qrl_subscribe") {
       const rpcResp = _handleError(
-        new MethodNotFoundError(
-          `${rpcReq.method} is only supported over WebSocket connections`
-        )
+        new MethodNotFoundError("notifications not supported")
+      );
+      rpcResp.id = rpcReq.id;
+      return rpcResp;
+    }
+
+    if (isValidJsonRequest(rpcReq) && isUnsubscribeOf(rpcReq, () => true)) {
+      const rpcResp = _handleError(
+        new InvalidInputError("subscription not found")
       );
       rpcResp.id = rpcReq.id;
       return rpcResp;
@@ -256,6 +256,20 @@ export default class JsonRpcHandler {
       result,
     };
   };
+}
+
+/**
+ * Whether a request is to end one subscription that is named as they are,
+ * by a string, and that subscription is one of those asked about.
+ */
+function isUnsubscribeOf(rpcReq: any, asked: (id: string) => boolean): boolean {
+  return (
+    rpcReq.method === "qrl_unsubscribe" &&
+    Array.isArray(rpcReq.params) &&
+    rpcReq.params.length === 1 &&
+    typeof rpcReq.params[0] === "string" &&
+    asked(rpcReq.params[0])
+  );
 }
 
 const _readJsonHttpRequest = async (req: IncomingMessage): Promise<any> => {

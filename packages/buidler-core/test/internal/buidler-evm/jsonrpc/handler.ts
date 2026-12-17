@@ -83,12 +83,14 @@ function rpc(method: string, params: any[] = [], id: number = 1) {
 describe("QRL JSON-RPC server", function () {
   let server: JsonRpcServer;
   let port: number;
+  let served: MockProvider;
 
   before(async function () {
+    served = new MockProvider();
     server = new JsonRpcServer({
       hostname: "127.0.0.1",
       port: 0,
-      provider: new MockProvider() as any,
+      provider: served as any,
     });
     const address = await server.listen();
     port = address.port;
@@ -159,12 +161,15 @@ describe("QRL JSON-RPC server", function () {
   });
 
   it("rejects qrl_subscribe over HTTP with -32601, but validates malformed requests first", async function () {
-    const response = await postRaw(
-      port,
-      JSON.stringify(rpc("qrl_subscribe", ["newHeads"], 20))
-    );
-    assert.equal(response.error.code, -32601);
-    assert.include(response.error.message, "WebSocket");
+    // In the words of go-qrl, whatever is subscribed to.
+    for (const params of [["newHeads"], ["logs", {}], ["nope"], [], [5]]) {
+      const response = await postRaw(
+        port,
+        JSON.stringify(rpc("qrl_subscribe", params, 20))
+      );
+      assert.equal(response.error.code, -32601);
+      assert.equal(response.error.message, "notifications not supported");
+    }
 
     // A malformed request (bad jsonrpc member) reports invalid request, not
     // the transport error.
@@ -173,6 +178,28 @@ describe("QRL JSON-RPC server", function () {
       JSON.stringify({ jsonrpc: "1.0", method: "qrl_subscribe", id: 21 })
     );
     assert.equal(malformed.error.code, -32600);
+  });
+
+  it("finds no subscription to end over HTTP, as go-qrl does not", async function () {
+    // What names a subscription names none that a connection over HTTP
+    // has, and is not passed on to where those of the others are.
+    const response = await postRaw(
+      port,
+      JSON.stringify(rpc("qrl_unsubscribe", ["0x777"], 22))
+    );
+    assert.equal(response.id, 22);
+    assert.equal(response.error.code, -32000);
+    assert.equal(response.error.message, "subscription not found");
+    assert.notInclude(served.unsubscribedIds, "0x777");
+
+    // What names none is read where every request is.
+    const asked = served.unsubscribedIds.length;
+    const noParams = await postRaw(
+      port,
+      JSON.stringify(rpc("qrl_unsubscribe", [], 23))
+    );
+    assert.equal(noParams.error.code, -32602);
+    assert.equal(served.unsubscribedIds.length, asked);
   });
 
   it("keeps unsubscribe validation for malformed WebSocket requests", async function () {
@@ -189,15 +216,19 @@ describe("QRL JSON-RPC server", function () {
       assert.isUndefined(noParams.result);
       assert.isDefined(noParams.error);
 
-      // A well-formed foreign id answers false without reaching the
-      // provider.
+      // A well-formed foreign id is not found, as on a go-qrl node, and
+      // does not reach the provider.
       const foreign = await wsCall(ws, {
         jsonrpc: "2.0",
         method: "qrl_unsubscribe",
         params: ["0x999"],
         id: 31,
       });
-      assert.isFalse(foreign.result);
+      assert.isUndefined(foreign.result);
+      assert.equal(foreign.id, 31);
+      assert.equal(foreign.error.code, -32000);
+      assert.equal(foreign.error.message, "subscription not found");
+      assert.notInclude(served.unsubscribedIds, "0x999");
     } finally {
       ws.close();
     }

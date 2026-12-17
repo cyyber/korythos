@@ -613,7 +613,10 @@ describe("QRL node e2e", function () {
           })
         );
       });
-      assert.isFalse(foreignUnsubscribe.result);
+      // As a go-qrl node answers for a subscription a connection has not.
+      assert.isUndefined(foreignUnsubscribe.result);
+      assert.equal(foreignUnsubscribe.error.code, -32000);
+      assert.equal(foreignUnsubscribe.error.message, "subscription not found");
 
       // The subscription survived the foreign unsubscribe attempt. ws2
       // stays CONNECTED through this mine, so the isolation assertion below
@@ -691,6 +694,7 @@ describe("QRL node e2e", function () {
       assert.isDefined(httpSubscribe.error);
       // -32601, aligned with go-qrl's no-notification-transport error.
       assert.equal(httpSubscribe.error.code, -32601);
+      assert.equal(httpSubscribe.error.message, "notifications not supported");
 
       ws.close();
 
