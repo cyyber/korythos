@@ -44,8 +44,52 @@ local network supports works over the wire:
   hash, and the failure is in its receipt,
 - contract `console.log` output prints in the **node's** terminal.
 
-Batches are executed per-request (one failing entry does not abort the
-batch); ids map 1:1.
+## How a request is read
+
+A request is read as a go-qrl node reads it, over HTTP and over a
+WebSocket, so a client that is wrong about the shape of what it sends is
+told so here as it would be there:
+
+- `params` is a list. It may be left out, or be `null`, and the method
+  then has no parameters; anything else is refused with `-32602` and
+  `non-array args`.
+- `id` is a number, a text, a bool or `null`, and the answer has the same.
+  A request without an `id` is a notification: it is carried out and not
+  answered, over HTTP with an empty body.
+- What is JSON and no request is refused with `-32600` and
+  `invalid request`, by its `id` where it has one that can be sent back.
+  What is no JSON is refused with `-32700` and `parse error`.
+- A batch is carried out in its order, each request on its own: one that
+  fails does not end the batch, and each answer has the `id` of its
+  request. The requests in it that are notifications have no answer. A
+  batch of nothing is refused with `empty batch`, and one of more than
+  1,000 requests with `batch too large`, which is where a go-qrl node
+  draws the line unless it is set up otherwise.
+- Over HTTP, the `Content-Type` is `application/json`
+  (`application/json-rpc` and `application/jsonrequest` are read too).
+  Any other, or none, is refused with the status 415 before the body is
+  read; `curl` sends a form unless it is given
+  `-H 'Content-Type: application/json'`. `PUT` and `DELETE` are refused
+  with 405. A `GET` that carries nothing is answered with 200 and an empty
+  body, which is how a node is checked to be up.
+
+Where the local node still has an answer of its own:
+
+- A request that names a method that is not there **and** has `params`
+  that are no list is told `non-array args`; go-qrl tells it of the method.
+- Two requests one after the other in one body, or in one frame, are no
+  JSON here. go-qrl answers the first of them.
+- A frame of a WebSocket that is no JSON is answered with `parse error`,
+  an empty one with nothing, and the connection stays; go-qrl ends the
+  connection.
+- Any path is served. go-qrl serves `/` only, and answers 404 elsewhere.
+- `OPTIONS` is always answered with an empty body, for the preflight of a
+  browser.
+- A `Content-Type` is read up to its first `;`. One whose parameters cannot
+  be read, such as `application/json; charset`, is taken here and refused
+  by go-qrl.
+- No limit is set on the size of a body, or of the answers to a batch.
+  A go-qrl node stops at 5 MB and 25 MB unless it is set up otherwise.
 
 ## Options
 

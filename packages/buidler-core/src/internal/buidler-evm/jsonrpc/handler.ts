@@ -5,13 +5,13 @@ import WebSocket from "ws";
 
 import { IQrlProvider } from "../../../types";
 import {
-  isValidJsonRequest,
-  isValidJsonResponse,
-  JsonRpcRequest,
+  JsonRpcCall,
   JsonRpcResponse,
+  readJsonRpcMessage,
 } from "../../util/jsonrpc";
 import {
   InternalError,
+  InvalidArgumentsError,
   InvalidInputError,
   InvalidJsonInputError,
   InvalidRequestError,
@@ -21,6 +21,29 @@ import {
 // tslint:disable only-korythos-error
 
 const log = debug("buidler:core:qrl:jsonrpc");
+
+/**
+ * What a connection that can be pushed to has: the subscriptions that were
+ * made through it. A request over HTTP has no such connection.
+ */
+interface Connection {
+  subscriptions: Set<string>;
+  isClosed: () => boolean;
+}
+
+/** What is sent back for one message, or for a batch of them. */
+type Answer = JsonRpcResponse | JsonRpcResponse[];
+
+// How many messages a go-qrl node reads in one batch, as it is set up when
+// nothing is said about it.
+const BATCH_LIMIT = 1000;
+
+// The types of content go-qrl reads a request from.
+const JSON_CONTENT_TYPES = [
+  "application/json",
+  "application/json-rpc",
+  "application/jsonrequest",
+];
 
 export default class JsonRpcHandler {
   constructor(private readonly _provider: IQrlProvider) {}
@@ -32,35 +55,54 @@ export default class JsonRpcHandler {
       return;
     }
 
-    let jsonHttpRequest: any;
-    try {
-      jsonHttpRequest = await _readJsonHttpRequest(req);
-    } catch (error) {
-      this._sendResponse(res, _handleError(error));
+    // What go-qrl looks at before it reads anything: a GET that asks
+    // nothing is answered with nothing, which is how a node is checked to
+    // be there. Nothing is PUT or DELETEd, and a request is JSON that says
+    // it is.
+    if (req.method === "GET" && hasNoBody(req) && !hasQuery(req)) {
+      this._sendEmptyResponse(res);
       return;
     }
-
-    if (Array.isArray(jsonHttpRequest)) {
-      // Batch semantics: every entry is handled independently; a failing
-      // entry never aborts the batch, and ids map 1:1.
-      const responses = await Promise.all(
-        jsonHttpRequest.map((singleReq: any) =>
-          this._handleSingleHttpRequest(singleReq)
-        )
+    if (req.method === "PUT" || req.method === "DELETE") {
+      this._sendRefusal(req, res, 405, "method not allowed");
+      return;
+    }
+    if (!isJsonContentType(req.headers["content-type"])) {
+      this._sendRefusal(
+        req,
+        res,
+        415,
+        "invalid content type, only application/json is supported"
       );
-
-      this._sendResponse(res, responses);
       return;
     }
 
-    const rpcResp = await this._handleSingleHttpRequest(jsonHttpRequest);
+    let answer: Answer | undefined;
+    try {
+      answer = await this._answerText((await getRawBody(req)).toString());
+    } catch (error) {
+      answer = _handleError(error);
+    }
 
-    this._sendResponse(res, rpcResp);
+    // What wants no answer gets none: a notification, or an answer that
+    // was sent as if it were a request.
+    if (answer === undefined) {
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "application/json");
+      res.end();
+      return;
+    }
+
+    this._sendResponse(res, answer);
   };
 
   public handleWs = async (ws: WebSocket) => {
     const subscriptions = new Set<string>();
     let isClosed = false;
+    const connection: Connection = {
+      subscriptions,
+      isClosed: () => isClosed,
+    };
 
     const listener = (payload: { subscription: string; result: any }) => {
       // Only forward notifications for subscriptions created through this
@@ -86,76 +128,23 @@ export default class JsonRpcHandler {
     this._provider.addListener("notification", listener);
 
     ws.on("message", async (msg) => {
-      let rpcReq: JsonRpcRequest | undefined;
-      let rpcResp: JsonRpcResponse | undefined;
+      let answer: Answer | undefined;
+      try {
+        answer = await this._answerText(`${msg}`, connection);
+      } catch (error) {
+        answer = _handleError(error);
+      }
+
+      if (answer === undefined) {
+        return;
+      }
 
       try {
-        rpcReq = _readWsRequest(msg as string);
-
-        if (!isValidJsonRequest(rpcReq)) {
-          throw new InvalidRequestError("Invalid request");
-        }
-
-        // Subscriptions belong to the connection that created them: an
-        // unsubscribe for a foreign (or unknown) id is answered as go-qrl
-        // answers it, "subscription not found", WITHOUT reaching the
-        // provider, so one client can never remove another client's
-        // subscription — ids are sequential and guessable. The shortcut
-        // applies ONLY to well-formed requests (exactly one string
-        // parameter); malformed ones fall through to standard validation.
-        if (isUnsubscribeOf(rpcReq, (id) => !subscriptions.has(id))) {
-          rpcResp = _handleError(
-            new InvalidInputError("subscription not found")
-          );
-        } else {
-          rpcResp = await this._handleRequest(rpcReq);
-        }
-
-        // Track successful qrl_subscribe calls so notifications can be
-        // routed and cleaned up per connection. When the provider finishes
-        // AFTER the socket closed, the close handler has already run — the
-        // subscription must be released immediately instead of leaking.
-        if (
-          rpcReq.method === "qrl_subscribe" &&
-          isValidJsonResponse(rpcResp) &&
-          "result" in rpcResp
-        ) {
-          if (isClosed) {
-            try {
-              await this._provider.send("qrl_unsubscribe", [
-                (rpcResp as any).result,
-              ]);
-            } catch {
-              // Nothing to clean up if the provider dropped it already.
-            }
-          } else {
-            subscriptions.add((rpcResp as any).result);
-          }
-        }
-
-        // A successful own unsubscribe releases the id.
-        if (
-          rpcReq.method === "qrl_unsubscribe" &&
-          Array.isArray(rpcReq.params) &&
-          isValidJsonResponse(rpcResp) &&
-          (rpcResp as any).result === true
-        ) {
-          subscriptions.delete(rpcReq.params[0]);
-        }
+        ws.send(JSON.stringify(answer));
       } catch (error) {
-        rpcResp = _handleError(error);
+        // The connection went away while the answer was made.
+        _handleError(error);
       }
-
-      if (!isValidJsonResponse(rpcResp)) {
-        rpcResp = _handleError(new InternalError("Internal error"));
-      }
-
-      // What was sent may be JSON and still no request: a null has no id.
-      if (rpcReq !== undefined && rpcReq !== null) {
-        rpcResp.id = rpcReq.id;
-      }
-
-      ws.send(JSON.stringify(rpcResp));
     });
 
     ws.on("close", () => {
@@ -172,36 +161,188 @@ export default class JsonRpcHandler {
     });
   };
 
-  // Subscriptions need a push channel; over plain HTTP they are rejected
-  // in the words of go-qrl, whatever is asked for. A connection over HTTP
-  // has no subscription either, so none that it names is found: that is
-  // answered here, and never reaches the subscriptions of the connections
-  // that have them. Only WELL-FORMED requests take these shortcuts —
-  // malformed ones go through the standard validation path and report
-  // what is wrong with them.
-  private _handleSingleHttpRequest = async (rpcReq: any) => {
-    if (isValidJsonRequest(rpcReq) && rpcReq.method === "qrl_subscribe") {
-      const rpcResp = _handleError(
-        new MethodNotFoundError("notifications not supported")
-      );
-      rpcResp.id = rpcReq.id;
-      return rpcResp;
+  /**
+   * The answer to what a client sent, as go-qrl answers it: to one message,
+   * or to a batch of them, each on its own and in their order. A batch of
+   * nothing is refused, and one whose messages all want no answer gets
+   * none.
+   */
+  private async _answerText(
+    text: string,
+    connection?: Connection
+  ): Promise<Answer | undefined> {
+    if (text.trim() === "") {
+      return undefined;
     }
 
-    if (isValidJsonRequest(rpcReq) && isUnsubscribeOf(rpcReq, () => true)) {
-      const rpcResp = _handleError(
-        new InvalidInputError("subscription not found")
-      );
-      rpcResp.id = rpcReq.id;
-      return rpcResp;
+    let payload: unknown;
+    try {
+      payload = JSON.parse(text);
+    } catch (error) {
+      return _handleError(new InvalidJsonInputError("parse error"));
     }
 
-    return this._handleSingleRequest(rpcReq);
-  };
+    if (!Array.isArray(payload)) {
+      return this._answerMessage(payload, connection);
+    }
+
+    if (payload.length === 0) {
+      return _handleError(new InvalidRequestError("empty batch"));
+    }
+
+    // A batch that is too large is not read: it is refused once, by the id
+    // of the first call in it that wants an answer.
+    if (payload.length > BATCH_LIMIT) {
+      const refusal = _handleError(new InvalidRequestError("batch too large"));
+      for (const entry of payload) {
+        const message = readJsonRpcMessage(entry);
+        if (message.kind === "call" && message.answered) {
+          refusal.id = message.id as any;
+          break;
+        }
+      }
+      return [refusal];
+    }
+
+    const answers: JsonRpcResponse[] = [];
+    for (const message of payload) {
+      const answer = await this._answerMessage(message, connection);
+      if (answer !== undefined) {
+        answers.push(answer);
+      }
+    }
+
+    return answers.length > 0 ? answers : undefined;
+  }
+
+  private async _answerMessage(
+    payload: unknown,
+    connection?: Connection
+  ): Promise<JsonRpcResponse | undefined> {
+    const message = readJsonRpcMessage(payload);
+
+    if (message.kind === "ignored") {
+      return undefined;
+    }
+
+    if (message.kind === "invalid") {
+      return {
+        ..._handleError(new InvalidRequestError("invalid request")),
+        id: message.id as any,
+      };
+    }
+
+    let answer: JsonRpcResponse;
+    try {
+      const result = await this._call(message, connection);
+      // A provider that answers with nothing has gone wrong: an answer has
+      // a result.
+      answer =
+        result === undefined
+          ? _handleError(new InternalError("Internal error"))
+          : { jsonrpc: "2.0", id: message.id as any, result };
+    } catch (error) {
+      answer = _handleError(error);
+    }
+    answer.id = message.id as any;
+
+    // A call that came without an id is made, and not answered.
+    return message.answered ? answer : undefined;
+  }
+
+  private async _call(
+    message: JsonRpcCall,
+    connection?: Connection
+  ): Promise<any> {
+    const { method } = message;
+
+    // Subscriptions need a push channel; over plain HTTP they are refused
+    // in the words of go-qrl, whatever is asked for.
+    if (connection === undefined && method === "qrl_subscribe") {
+      throw new MethodNotFoundError("notifications not supported");
+    }
+
+    // The parameters are a list. A request may leave them out, or send a
+    // null for them, and then has none; a subscription names its kind in
+    // them, and so cannot.
+    let params: any[];
+    if (message.params === undefined || message.params === null) {
+      if (method === "qrl_subscribe") {
+        throw new InvalidArgumentsError("non-array args");
+      }
+      params = [];
+    } else if (Array.isArray(message.params)) {
+      params = message.params;
+    } else {
+      throw new InvalidArgumentsError("non-array args");
+    }
+
+    // Subscriptions belong to the connection that created them: an
+    // unsubscribe for a foreign (or unknown) id is answered as go-qrl
+    // answers it, "subscription not found", WITHOUT reaching the provider,
+    // so one client can never remove another client's subscription — ids
+    // are sequential and guessable — and a request over HTTP, which has no
+    // subscription, none at all. The shortcut applies ONLY to well-formed
+    // requests (exactly one string parameter); malformed ones fall through
+    // to standard validation.
+    if (
+      method === "qrl_unsubscribe" &&
+      params.length === 1 &&
+      typeof params[0] === "string" &&
+      (connection === undefined || !connection.subscriptions.has(params[0]))
+    ) {
+      throw new InvalidInputError("subscription not found");
+    }
+
+    const result = await this._provider.send(method, params);
+
+    if (connection !== undefined && method === "qrl_subscribe") {
+      // Track successful qrl_subscribe calls so notifications can be
+      // routed and cleaned up per connection. When the provider finishes
+      // AFTER the socket closed, the close handler has already run — the
+      // subscription must be released immediately instead of leaking.
+      if (connection.isClosed()) {
+        try {
+          await this._provider.send("qrl_unsubscribe", [result]);
+        } catch {
+          // Nothing to clean up if the provider dropped it already.
+        }
+      } else {
+        connection.subscriptions.add(result);
+      }
+    }
+
+    // A successful own unsubscribe releases the id.
+    if (
+      connection !== undefined &&
+      method === "qrl_unsubscribe" &&
+      result === true
+    ) {
+      connection.subscriptions.delete(params[0]);
+    }
+
+    return result;
+  }
 
   private _sendEmptyResponse(res: ServerResponse) {
     res.writeHead(200);
     res.end();
+  }
+
+  /** What is refused before it is read as a request, in plain words. */
+  private _sendRefusal(
+    req: IncomingMessage,
+    res: ServerResponse,
+    status: number,
+    words: string
+  ) {
+    // What was sent is not read, and is not left on the connection either,
+    // where it would be taken for the start of the next request.
+    req.resume();
+    res.statusCode = status;
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.end(`${words}\n`);
   }
 
   private _setCorsHeaders(res: ServerResponse) {
@@ -211,93 +352,36 @@ export default class JsonRpcHandler {
     res.setHeader("Access-Control-Allow-Headers", "*");
   }
 
-  private _sendResponse(
-    res: ServerResponse,
-    rpcResp: JsonRpcResponse | JsonRpcResponse[]
-  ) {
+  private _sendResponse(res: ServerResponse, answer: Answer) {
     res.statusCode = 200;
     res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify(rpcResp));
+    res.end(JSON.stringify(answer));
   }
-
-  private async _handleSingleRequest(req: any): Promise<JsonRpcResponse> {
-    if (!isValidJsonRequest(req)) {
-      return _handleError(new InvalidRequestError("Invalid request"));
-    }
-
-    const rpcReq: JsonRpcRequest = req;
-    let rpcResp: JsonRpcResponse | undefined;
-
-    try {
-      rpcResp = await this._handleRequest(rpcReq);
-    } catch (error) {
-      rpcResp = _handleError(error);
-    }
-
-    if (!isValidJsonResponse(rpcResp)) {
-      // Malformed response coming from the provider; report as internal.
-      rpcResp = _handleError(new InternalError("Internal error"));
-    }
-
-    if (rpcReq !== undefined) {
-      rpcResp.id = rpcReq.id !== undefined ? rpcReq.id : (null as any);
-    }
-
-    return rpcResp;
-  }
-
-  private _handleRequest = async (
-    req: JsonRpcRequest
-  ): Promise<JsonRpcResponse> => {
-    const result = await this._provider.send(req.method, req.params);
-
-    return {
-      jsonrpc: "2.0",
-      id: req.id,
-      result,
-    };
-  };
 }
 
-/**
- * Whether a request is to end one subscription that is named as they are,
- * by a string, and that subscription is one of those asked about.
- */
-function isUnsubscribeOf(rpcReq: any, asked: (id: string) => boolean): boolean {
+function hasNoBody(req: IncomingMessage): boolean {
+  const length = req.headers["content-length"];
+
   return (
-    rpcReq.method === "qrl_unsubscribe" &&
-    Array.isArray(rpcReq.params) &&
-    rpcReq.params.length === 1 &&
-    typeof rpcReq.params[0] === "string" &&
-    asked(rpcReq.params[0])
+    (length === undefined || Number(length) === 0) &&
+    req.headers["transfer-encoding"] === undefined
   );
 }
 
-const _readJsonHttpRequest = async (req: IncomingMessage): Promise<any> => {
-  let json;
+function hasQuery(req: IncomingMessage): boolean {
+  const url = req.url ?? "";
+  const mark = url.indexOf("?");
 
-  try {
-    const buf = await getRawBody(req);
-    const text = buf.toString();
+  return mark !== -1 && mark < url.length - 1;
+}
 
-    json = JSON.parse(text);
-  } catch (error) {
-    throw new InvalidJsonInputError(`Parse error: ${error.message}`);
+function isJsonContentType(header: string | undefined): boolean {
+  if (header === undefined) {
+    return false;
   }
 
-  return json;
-};
-
-const _readWsRequest = (msg: string): JsonRpcRequest => {
-  let json: any;
-  try {
-    json = JSON.parse(msg);
-  } catch (error) {
-    throw new InvalidJsonInputError(`Parse error: ${error.message}`);
-  }
-
-  return json;
-};
+  return JSON_CONTENT_TYPES.includes(header.split(";")[0].trim().toLowerCase());
+}
 
 const _handleError = (error: any): JsonRpcResponse => {
   log(`${error.message ?? error}`);

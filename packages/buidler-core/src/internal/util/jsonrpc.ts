@@ -45,28 +45,78 @@ export function parseJsonResponse(text: string): JsonRpcResponse {
   }
 }
 
-export function isValidJsonRequest(payload: any): boolean {
-  if (typeof payload !== "object" || payload === null) {
-    return false;
+/** What a call is known by: go-qrl takes anything but an object or a list. */
+export type JsonRpcId = number | string | boolean | null;
+
+/** A call of a method, with or without an id to answer it by. */
+export interface JsonRpcCall {
+  kind: "call";
+  id: JsonRpcId;
+  method: string;
+  params: unknown;
+  answered: boolean;
+}
+
+export type JsonRpcMessage =
+  | JsonRpcCall
+  // What is said nothing of: an answer that was sent as if it were a
+  // request.
+  | { kind: "ignored" }
+  // What is no request, with the id it is refused by.
+  | { kind: "invalid"; id: JsonRpcId };
+
+/**
+ * Reads what a client sent as go-qrl reads it.
+ *
+ * A message of version "2.0" that names a method is a call: one to answer
+ * if it has an id, which may be a null, and one to make without an answer
+ * if it has none. Anything else is no request, and is refused by its id if
+ * it has one that can be sent back. The parameters are not looked at here:
+ * what they are to be depends on the method.
+ */
+export function readJsonRpcMessage(payload: unknown): JsonRpcMessage {
+  if (
+    typeof payload !== "object" ||
+    payload === null ||
+    Array.isArray(payload)
+  ) {
+    return { kind: "invalid", id: null };
   }
 
-  if (payload.jsonrpc !== "2.0") {
-    return false;
+  const message: any = payload;
+  const hasVersion = message.jsonrpc === "2.0";
+  const hasId = message.id !== undefined;
+  const hasValidId =
+    hasId && (typeof message.id !== "object" || message.id === null);
+  const method: string =
+    typeof message.method === "string" ? message.method : "";
+  // A result may be a null, and an error is an object.
+  const hasError =
+    typeof message.error === "object" &&
+    message.error !== null &&
+    !Array.isArray(message.error);
+
+  if (hasVersion && method !== "" && (hasValidId || !hasId)) {
+    return {
+      kind: "call",
+      id: hasId ? message.id : null,
+      method,
+      params: message.params,
+      answered: hasId,
+    };
   }
 
-  if (typeof payload.id !== "number" && typeof payload.id !== "string") {
-    return false;
+  if (
+    hasVersion &&
+    hasValidId &&
+    method === "" &&
+    message.params === undefined &&
+    (message.result !== undefined || hasError)
+  ) {
+    return { kind: "ignored" };
   }
 
-  if (typeof payload.method !== "string") {
-    return false;
-  }
-
-  if (payload.params !== undefined && !Array.isArray(payload.params)) {
-    return false;
-  }
-
-  return true;
+  return { kind: "invalid", id: hasValidId ? message.id : null };
 }
 
 export function isValidJsonResponse(payload: any) {
