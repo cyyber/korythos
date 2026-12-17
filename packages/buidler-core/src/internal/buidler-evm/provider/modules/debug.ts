@@ -380,10 +380,11 @@ export class DebugModule {
   ): Promise<RpcStorageRange> {
     const named = await this._namedBlock(param);
     if (named.block === undefined) {
+      // go-qrl says how the block was named, as Go writes that.
       throw new InvalidInputError(
         named.hash !== undefined
           ? "header for hash not found"
-          : `block #${(param as bigint).toString()} not found`
+          : `block {0x${(param as any).toString(16)} <nil> false} not found`
       );
     }
     const block = named.block;
@@ -658,7 +659,17 @@ export class DebugModule {
     try {
       block = this._node.decodeBlock(bytes);
     } catch (error) {
-      throw new InvalidInputError(`could not decode block: ${error.message}`);
+      // What go-qrl says of no bytes, and of bytes that are no list.
+      const reason: string = error.message;
+      throw new InvalidInputError(
+        `could not decode block: ${
+          bytes.length === 0
+            ? "EOF"
+            : /expected a list/.test(reason)
+            ? "rlp: expected input list for types.extblock"
+            : reason
+        }`
+      );
     }
     const zero: bigint = (global as any).BigInt(0);
     const one: bigint = (global as any).BigInt(1);
@@ -788,6 +799,22 @@ export class DebugModule {
     stateOverrides?: AccountOverride[],
     blockOverrides?: BlockOverrides
   ): Promise<any> {
+    // A block that is not there is refused in the words go-qrl has for a
+    // trace, which are not those of a call.
+    if (
+      block instanceof Uint8Array &&
+      (await this._node.getBlockByHash(block)) === undefined
+    ) {
+      throw new InvalidInputError(`block ${bufferToRpcData(block)} not found`);
+    }
+    if (
+      typeof block === "bigint" &&
+      (await this._node.getBlockByNumber(block)) === undefined
+    ) {
+      throw new InvalidInputError(
+        `block #${(block as bigint).toString()} not found`
+      );
+    }
     // go-qrl traces no call on top of the block that is being made: what is
     // in that block may still change. A call is traced as one to come with
     // other state and another block, which its options take.

@@ -699,7 +699,7 @@ describe("Korythos QRVM", function () {
     );
 
     await assert.rejects(
-      () => kre.network.provider.send("qrl_sendRawTransaction", ["0x00"]),
+      () => kre.network.provider.send("qrl_sendRawTransaction", ["0x0000"]),
       /transaction type not supported/
     );
     await assert.rejects(

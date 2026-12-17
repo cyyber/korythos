@@ -344,6 +344,15 @@ describe("Korythos QRVM provider, the debug methods of go-qrl", function () {
     const undecoded = await refusal("debug_traceBlock", "0x1234");
     assert.match(undecoded.message, /^could not decode block: /);
     assert.equal(undecoded.code, -32000);
+    // What go-qrl says of no bytes at all, and of bytes that are no list.
+    assert.equal(
+      (await refusal("debug_traceBlock", "0x")).message,
+      "could not decode block: EOF"
+    );
+    assert.equal(
+      (await refusal("debug_traceBlock", "0x80")).message,
+      "could not decode block: rlp: expected input list for types.extblock"
+    );
     for (const method of [
       "debug_traceBlockByNumber",
       "debug_traceBlockByHash",
@@ -378,7 +387,7 @@ describe("Korythos QRVM provider, the debug methods of go-qrl", function () {
   });
 
   it("traces the STOP that ends code running off its end, as go-qrl does", async () => {
-    const { ask, send, receipts, store, caller } = await createChain();
+    const { ask, refusal, send, receipts, store, caller } = await createChain();
     const ops = (traced: any) => traced.structLogs.map((log: any) => log.op);
     const traceOf = (receipt: any) =>
       ask("debug_traceTransaction", receipt.transactionHash);
@@ -512,6 +521,17 @@ describe("Korythos QRVM provider, the debug methods of go-qrl", function () {
       ).slice(-1),
       ["STOP"]
     );
+    // A call on a block that is not there is refused in the words go-qrl
+    // has for a trace, which are not those of a call.
+    for (const [block, words] of [
+      [MISSING, `block ${MISSING} not found`],
+      [{ blockHash: MISSING }, `block ${MISSING} not found`],
+      ["0x99", "block #153 not found"],
+    ] as Array<[any, string]>) {
+      const noBlock = await refusal("debug_traceCall", { to: caller }, block);
+      assert.equal(noBlock.message, words);
+      assert.equal(noBlock.code, -32000);
+    }
   });
 
   it("traces a block of several transactions, and the one being made", async () => {
@@ -1142,7 +1162,12 @@ describe("Korythos QRVM provider, the debug methods of go-qrl", function () {
         -32000,
       ],
       [[MISSING, 0, store, "0x", 10], "header for hash not found", -32000],
-      [["0x99", 0, store, "0x", 10], "block #153 not found", -32000],
+      // go-qrl says how the block was named, as Go writes that.
+      [
+        ["0x99", 0, store, "0x", 10],
+        "block {0x99 <nil> false} not found",
+        -32000,
+      ],
       [[], "missing value for required argument 0", -32602],
       [
         ["0x4", 0, store, "0x"],

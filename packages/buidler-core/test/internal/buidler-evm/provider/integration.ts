@@ -1166,6 +1166,12 @@ describe("Korythos QRVM provider", function () {
         { from: `Q${"09".repeat(64)}`, to: RECEIVER, value: "0x1" },
         "insufficient funds for transfer",
       ],
+      // By then it has a value, of nothing if it named none: a sender that
+      // has nothing is told so of that one too.
+      [
+        { from: `Q${"09".repeat(64)}`, to: RECEIVER },
+        "insufficient funds for transfer",
+      ],
       [{ from: SENDER, data: "0x5f5ffd" }, "execution reverted"],
     ] as Array<[Record<string, any>, string]>) {
       const error = await refusal(request);
@@ -2560,13 +2566,20 @@ describe("Korythos QRVM provider", function () {
       assert.equal((error as any).code, -32601);
     }
     // Bytes that are not a transaction are refused as go-qrl refuses them:
-    // as an error of the transaction, of a type it does not know.
-    try {
-      await provider.send("qrl_sendRawTransaction", ["0x00"]);
-      assert.fail("junk raw transaction should be rejected");
-    } catch (error) {
-      assert.equal((error as any).code, -32000);
-      assert.equal((error as any).message, "transaction type not supported");
+    // as an error of the transaction, of a type it does not know, or too
+    // short to have a type and anything after it.
+    for (const [bytes, words] of [
+      ["0x0000", "transaction type not supported"],
+      ["0x00", "typed transaction too short"],
+      ["0x", "typed transaction too short"],
+    ]) {
+      try {
+        await provider.send("qrl_sendRawTransaction", [bytes]);
+        assert.fail("junk raw transaction should be rejected");
+      } catch (error) {
+        assert.equal((error as any).code, -32000);
+        assert.equal((error as any).message, words);
+      }
     }
   });
 

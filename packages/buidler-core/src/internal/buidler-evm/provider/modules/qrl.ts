@@ -1282,6 +1282,10 @@ export class QrlModule {
     serialized: Uint8Array
   ): Promise<string> {
     let transaction: any;
+    // What go-qrl says of bytes too few to have a type and anything after.
+    if (serialized.length <= 1) {
+      throw new InvalidInputError("typed transaction too short");
+    }
     try {
       transaction = this._config.transactionFromSerialized(serialized);
     } catch (error) {
@@ -1494,9 +1498,14 @@ export class QrlModule {
     }
 
     // As in go-qrl, a transaction that names no gas limit gets the gas it is
-    // estimated to need.
+    // estimated to need. By then it has a value, of nothing if it named
+    // none: so a sender that has nothing is told it cannot send it.
     const gas: bigint =
-      request.gas ?? (await this._estimateGas(withFees, PENDING_STATE));
+      request.gas ??
+      (await this._estimateGas(
+        { ...withFees, value: withFees.value ?? (global as any).BigInt(0) },
+        PENDING_STATE
+      ));
 
     if (
       request.chainId !== undefined &&

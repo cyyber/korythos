@@ -1124,6 +1124,15 @@ describe("QRL module", function () {
     );
     assert.instanceOf(unknownType, InvalidInputError);
     assert.equal(unknownType.message, "transaction type not supported");
+
+    // Bytes too few to be a type and anything after it.
+    for (const tooFew of ["0x", "0x02", "0xc0"]) {
+      const tooShort = await captureError(() =>
+        createModule().processRequest("qrl_sendRawTransaction", [tooFew])
+      );
+      assert.instanceOf(tooShort, InvalidInputError);
+      assert.equal(tooShort.message, "typed transaction too short");
+    }
   });
 
   it("refuses a transaction go-qrl does not take, in its words", async function () {

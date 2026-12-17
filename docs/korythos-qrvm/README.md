@@ -610,6 +610,9 @@ are pending.
   any case of its letters, which is not held to its checksum, a quantity or
   some bytes of no digits at all. `qrl_getBlockByNumber` and
   `qrl_getBlockByHash` want their second parameter, as on a go-qrl node.
+- Bytes that are no transaction or no block are refused as go-qrl refuses
+  them, but not always in the words of the decoder of Go
+  (`rlp: expected input list for types.DynamicFeeTx`).
 - The names of filters and of subscriptions count up from `0x1`. Those of a
   go-qrl node are 16 bytes it draws at random.
 - A go-qrl node signs the transaction it sends for one of its accounts, and

@@ -269,7 +269,8 @@ describe("Debug module", function () {
       await module.processRequest("debug_traceCall", [request, "0x5"]);
       assert.fail("a block that does not exist should be refused");
     } catch (error) {
-      assert.equal((error as Error).message, "header not found");
+      // In the words go-qrl has for a trace, which are not those of a call.
+      assert.equal((error as Error).message, "block #5 not found");
     }
     await assertRejects(
       () => module.processRequest("debug_unknown"),
