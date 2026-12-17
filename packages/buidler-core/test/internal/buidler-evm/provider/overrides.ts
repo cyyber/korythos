@@ -34,6 +34,9 @@ const CODE = {
   coinbase: answers("41"),
   random: answers("44"),
   baseFee: answers("48"),
+  gasPrice: answers("3a"),
+  // What the account that calls holds.
+  balanceOfCaller: answers("3331"),
   // Makes a contract and answers with its address.
   creates: answers("5f5f5ff0"),
   // Stores 0x2a in slot 1.
@@ -630,6 +633,68 @@ describe("Korythos QRVM provider, calls on other state and in another block", fu
     // Without other state.
     assert.equal(await call({ to: X }, null, { number: "0x64" }), "0x");
 
+    // What the gas costs comes of the base fee the call is told of: the
+    // tip over it, and no more than the fee cap. The answers are those of
+    // a go-qrl node.
+    const fees = { maxFeePerGas: "0x174876e8000", maxPriorityFeePerGas: "0x5" };
+    const priced = (request: Record<string, any>, baseFee: string = "0x64") =>
+      call(
+        { from: SENDER, to: X, ...request },
+        { [X]: { code: CODE.gasPrice } },
+        { baseFee }
+      );
+    assert.equal(await priced(fees), word(0x69));
+    assert.equal(await priced({ maxFeePerGas: fees.maxFeePerGas }), word(0x64));
+    assert.equal(await priced({}), word(0));
+    assert.equal(
+      await priced({ maxFeePerGas: "0x100", maxPriorityFeePerGas: "0x5" }),
+      word(0x69)
+    );
+    assert.equal(
+      await priced({ maxFeePerGas: "0x64", maxPriorityFeePerGas: "0x5" }),
+      word(0x64)
+    );
+    assert.equal(
+      await priced(
+        { maxFeePerGas: "0x64", maxPriorityFeePerGas: "0x5" },
+        "0x0"
+      ),
+      word(5)
+    );
+    assert.equal(await priced({}, "0x0"), word(0));
+    const tipAboveCap = (tip: number, cap: number) =>
+      "-32000 err: max priority fee per gas higher than max fee per gas: " +
+      `address ${toQrlChecksumAddress(
+        SENDER
+      )}, maxPriorityFeePerGas: ${tip}, maxFeePerGas: ${cap} (supplied gas 50000000)`;
+    assert.equal(
+      await messageOf(() => priced({ maxPriorityFeePerGas: "0x5" })),
+      tipAboveCap(5, 0)
+    );
+    assert.equal(
+      await messageOf(() =>
+        priced({ maxFeePerGas: "0x70", maxPriorityFeePerGas: "0x71" })
+      ),
+      tipAboveCap(113, 112)
+    );
+    // And so does what the sender has paid for its gas when the call runs.
+    const big = (value: any): bigint => (global as any).BigInt(value);
+    const held = big(await ask("qrl_getBalance", SENDER, "latest"));
+    const spent = async (request: Record<string, any>) =>
+      (
+        held -
+        big(
+          await call(
+            { from: SENDER, to: X, gas: "0x186a0", ...request },
+            { [X]: { code: CODE.balanceOfCaller } },
+            { baseFee: "0x64" }
+          )
+        )
+      ).toString();
+    assert.equal(await spent(fees), "10500000");
+    assert.equal(await spent({ maxFeePerGas: fees.maxFeePerGas }), "10000000");
+    assert.equal(await spent({}), "0");
+
     // A fee is held against the base fee the call is told of.
     const fee = (maxFeePerGas: string) =>
       call(
@@ -895,6 +960,22 @@ describe("Korythos QRVM provider, calls on other state and in another block", fu
       word(0),
       slotOf(0),
     ]);
+
+    // What the gas costs comes of the base fee the call is told of, as in
+    // a call that is not traced.
+    const priced = await trace(
+      {
+        from: SENDER,
+        to: X,
+        maxFeePerGas: "0x174876e8000",
+        maxPriorityFeePerGas: "0x5",
+      },
+      {
+        stateOverrides: { [X]: { code: CODE.gasPrice } },
+        blockOverrides: { baseFee: "0x64" },
+      }
+    );
+    assert.equal(priced.returnValue, word(0x69));
 
     // The block, with the other options of a trace, and names in capitals.
     const numbered = await trace(

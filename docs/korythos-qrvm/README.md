@@ -178,6 +178,8 @@ await network.provider.send("qrl_call", [
   (`account Q… has both 'state' and 'stateDiff'`).
 - Of the block: its `number`, its `time`, its `gasLimit`, its `coinbase`,
   its `random` value, which is what PREVRANDAO answers, and its `baseFee`.
+  What the gas of the call costs, which is what GASPRICE answers, comes of
+  the base fee that is named, as a fee is held against it.
 - To name them and not the block the call runs on, put `null` where the
   block goes.
 - Nothing of it is kept. What cannot be read is refused in the words of
@@ -559,10 +561,6 @@ are pending.
   (`invalid argument 1: must specify either BlockHash or BlockNumber`).
 - A go-qrl node does not trace a call on the pending block
   (`tracing on top of pending is not supported`). `korythosqrvm` does.
-- With a `baseFee` named for the block of a call, a go-qrl node still takes
-  what the gas costs, which is what GASPRICE answers, from the base fee the
-  block has on the chain. `korythosqrvm` takes it from the one that was
-  named.
 - A method that is given too many parameters or too few says what go-qrl
   says: `too many arguments, want at most 2`,
   `missing value for required argument 0`. A parameter that cannot be read
