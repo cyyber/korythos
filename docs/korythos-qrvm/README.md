@@ -147,6 +147,12 @@ kept. So a call:
 `qrl_estimateGas` and `debug_traceCall` run the same way; a traced call that
 is refused answers `tracing failed: …`.
 
+That is how the network answers, and so how `korythos node` answers a client
+that asks it. A script of a project that calls through `network.provider`
+and names no sender still calls from the `from` of the network's
+configuration, or from its first account, as it does when the network is a
+go-qrl node.
+
 A call can be told of other state and of another block than the chain has,
 as a go-qrl node takes it. `qrl_call` takes the state as its third parameter
 and the block as its fourth, `qrl_estimateGas` takes the state as its third,

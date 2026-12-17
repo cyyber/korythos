@@ -49,6 +49,52 @@ describe("Base providers wrapping", () => {
   });
 
   describe("Accounts wrapping", () => {
+    it("Should leave a call as it comes when it serves a node", async () => {
+      const receiver = qrlAddressFromSeed(QRL_SEEDS[1]);
+      const first = qrlAddressFromSeed(QRL_SEEDS[0]);
+      mockedProvider.setReturnValue("qrl_call", "0x");
+      mockedProvider.setReturnValue("qrl_estimateGas", "0x5208");
+      const sentTo = async (provider: any, method: string) => {
+        await provider.send(method, [{ to: receiver }, "latest"]);
+        return mockedProvider.getLatestParams(method);
+      };
+
+      // The provider of a project names the sender of a call that names
+      // none, and a node does not.
+      const ofAProject = wrapQrlProvider(mockedProvider, {});
+      const ofANode = wrapQrlProvider(mockedProvider, {}, true);
+      for (const method of ["qrl_call", "qrl_estimateGas"]) {
+        assert.deepEqual(await sentTo(ofAProject, method), [
+          { to: receiver, from: first },
+          "latest",
+        ]);
+        assert.deepEqual(await sentTo(ofANode, method), [
+          { to: receiver },
+          "latest",
+        ]);
+      }
+      assert.deepEqual(
+        await ofANode.send("qrl_call", [{ from: receiver, to: receiver }]),
+        "0x"
+      );
+      assert.deepEqual(mockedProvider.getLatestParams("qrl_call"), [
+        { from: receiver, to: receiver },
+      ]);
+
+      // Both name the sender of a transaction, and estimate its gas for
+      // that sender.
+      mockedProvider.setReturnValue("qrl_sendTransaction", "0x01");
+      await ofANode.send("qrl_sendTransaction", [{ to: receiver }]);
+      assert.equal(
+        mockedProvider.getLatestParams("qrl_sendTransaction")[0].from,
+        first
+      );
+      assert.equal(
+        mockedProvider.getLatestParams("qrl_estimateGas")[0].from,
+        first
+      );
+    });
+
     it("Should wrap with a list of QRL extended seeds as accounts", async () => {
       const provider = wrapQrlProvider(mockedProvider, {
         accounts: QRL_SEEDS,

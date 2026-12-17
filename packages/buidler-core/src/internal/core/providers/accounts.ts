@@ -149,6 +149,22 @@ export function createLocalAccountsProvider(
   });
 }
 
+/**
+ * Answers a call as it comes, where the provider of a project names a
+ * sender for one that names none: a node does not. A call or an estimation
+ * goes to the provider below the one that names the sender.
+ */
+export function createCallsAsTheyComeProvider(
+  provider: IQrlProvider,
+  belowSender: IQrlProvider
+) {
+  return wrapSend(provider, async (method: string, params: any[]) =>
+    method === "qrl_call" || method === "qrl_estimateGas"
+      ? belowSender.send(method, params)
+      : provider.send(method, params)
+  );
+}
+
 export function createSenderProvider(provider: IQrlProvider, from?: string) {
   let addresses = from === undefined ? undefined : [normalizeQrlAddress(from)];
 

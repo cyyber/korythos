@@ -33,10 +33,13 @@ function _createKorythosQrvmProvider(
 
   return lazyObject(() => {
     log("Creating korythosqrvm provider for JSON-RPC server");
+    // The last parameter: it serves a node, which answers a call as it
+    // comes and names no sender for one that names none.
     return createProvider(
       networkName,
       { loggingEnabled: true, ...networkConfig },
-      config.paths
+      config.paths,
+      true
     );
   });
 }
