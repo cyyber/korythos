@@ -195,7 +195,10 @@ that block, on the state it left. As with a go-qrl node, the block is named
 by its number, by a tag, by its hash, or as EIP-1898 has it, with
 `{ "blockHash": "0x…" }` or `{ "blockNumber": "0x…" }`. A number above the
 latest block is answered with `header not found`, and a hash of no block with
-`header for hash not found`.
+`header for hash not found`. `qrl_call`, `qrl_estimateGas`,
+`qrl_createAccessList` and `debug_traceCall` are answered for the latest
+block when they name none, or have `null` where the block goes, as a go-qrl
+node answers them.
 
 The tags are `latest`, `pending`, `earliest`, `safe` and `finalized`. As on a
 go-qrl chain that mines by itself (`gqrl --dev`), the latest block is the
@@ -554,10 +557,10 @@ are pending.
   started with `--cache.preimages`, and without that `debug_dumpBlock` and
   `debug_accountRange` name no account there. `korythosqrvm` names them all.
 - A go-qrl node wants the block named for `qrl_getBalance`, `qrl_getCode`,
-  `qrl_getStorageAt`, `qrl_getTransactionCount` and `debug_traceCall`, and
-  answers `missing value for required argument 1` without it. `korythosqrvm`
-  answers for the latest block then. Both want it for `qrl_getProof`, and
-  both refuse a `null` there
+  `qrl_getStorageAt` and `qrl_getTransactionCount`, and answers
+  `missing value for required argument 1` without it. `korythosqrvm` answers
+  for the latest block then. Both want it for `qrl_getProof`, and both
+  refuse a `null` where one of these reads the block
   (`invalid argument 1: must specify either BlockHash or BlockNumber`).
 - A go-qrl node does not trace a call on the pending block
   (`tracing on top of pending is not supported`). `korythosqrvm` does.

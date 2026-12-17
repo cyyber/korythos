@@ -748,12 +748,10 @@ export class DebugModule {
     if (params.length > 3) {
       throw new InvalidArgumentsError("too many arguments, want at most 3");
     }
-    // The call is read as that of a qrl_call. The block is not: a null
-    // there is refused, as go-qrl refuses it.
-    const [rest, block] = takeBlockParam(
-      [...callAndBlockOf(params.slice(0, 1)), ...params.slice(1, 2)],
-      1
-    );
+    // The call and the block are read as those of a qrl_call: a null where
+    // the block is names none, as in go-qrl, and the call is traced on the
+    // latest block.
+    const [rest, block] = takeBlockParam(callAndBlockOf(params.slice(0, 2)), 1);
     const [request, blockTag] = validateParams(
       rest,
       rpcCallRequest,

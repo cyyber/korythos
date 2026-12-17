@@ -847,7 +847,25 @@ describe("Korythos QRVM provider, calls on other state and in another block", fu
         .accessList.length,
       1
     );
-    assert.equal(await refused("debug_traceCall", { to: X }, null), noBlock(1));
+    // A trace that names no block is of the latest one, with what comes
+    // after the block or with nothing after it.
+    assert.equal((await ask("debug_traceCall", { to: X })).gas, 21000);
+    assert.equal((await ask("debug_traceCall", { to: X }, null)).gas, 21000);
+    assert.equal(
+      (await ask("debug_traceCall", { to: X }, null, null)).gas,
+      21000
+    );
+    assert.equal((await ask("debug_traceCall", null, null)).gas, 53000);
+    assert.equal(
+      (
+        await ask("debug_traceCall", { to: X }, null, {
+          stateOverrides: { [X]: { code: CODE.number } },
+          blockOverrides: { number: "0x64" },
+        })
+      ).returnValue,
+      word(0x64)
+    );
+    assert.equal(await refused("debug_traceCall", { to: X }, {}), noBlock(1));
     assert.equal(await refused("qrl_getBalance", X, null), noBlock(1));
     assert.equal(await refused("qrl_getCode", X, null), noBlock(1));
     assert.equal(await refused("qrl_getTransactionCount", X, null), noBlock(1));
