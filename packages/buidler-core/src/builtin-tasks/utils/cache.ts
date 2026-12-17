@@ -58,15 +58,38 @@ export async function areArtifactsCached(
     return false;
   }
 
-  const lastConfigTimestamp = await getLastUsedConfigTimestamp(paths.cache);
+  return isCompiledAfterSources(
+    maxSourceDate,
+    minArtifactDate,
+    await getLastUsedConfigTimestamp(paths.cache)
+  );
+}
+
+/**
+ * Whether what was compiled was written after the last change to a source.
+ *
+ * The date of a source comes as whole milliseconds, and the dates of what
+ * was written keep the fraction the clock of the system had. Held against
+ * each other as they are, a source that was changed in the same tick of
+ * that clock as the compilation was written in read as the older of the
+ * two whenever the fraction was under a half, and the cache was taken for
+ * fresh. So the dates of what was written are read to the millisecond too.
+ * Two dates that are then the same do not tell which came first, and that
+ * is no hit: compiling once more costs less than not compiling a change.
+ */
+export function isCompiledAfterSources(
+  maxSourceDate: number,
+  minArtifactDate: number,
+  lastConfigTimestamp?: number
+): boolean {
   if (
     lastConfigTimestamp !== undefined &&
-    lastConfigTimestamp > maxSourceDate
+    Math.round(lastConfigTimestamp) > maxSourceDate
   ) {
     return true;
   }
 
-  return maxSourceDate < minArtifactDate;
+  return maxSourceDate < Math.round(minArtifactDate);
 }
 
 async function getModificationDatesInDir(dir: string): Promise<number[]> {

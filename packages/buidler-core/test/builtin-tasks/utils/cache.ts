@@ -5,6 +5,7 @@ import path from "path";
 import {
   areArtifactsCached,
   cacheKorythosConfig,
+  isCompiledAfterSources,
 } from "../../../src/builtin-tasks/utils/cache";
 import {
   COMPILER_INPUT_FILENAME,
@@ -121,6 +122,74 @@ describe("Compile cache utils", function () {
     // A cache written before fingerprints existed misses once and rebuilds.
     await cacheKorythosConfig(paths, config);
     assert.isFalse(await areArtifactsCached([0], config, paths, fingerprint));
+  });
+});
+
+describe("Compile cache dates", function () {
+  useTmpDir("compile-cache-dates");
+
+  it("does not take a source changed in the tick the compilation was written in for an older one", function () {
+    // The date of a source is whole milliseconds. What was written in the
+    // same tick of the clock keeps the fraction of that tick, whatever it
+    // is: under a half, where the source is read down, or over it.
+    assert.isFalse(isCompiledAfterSources(1000, 1000.4, 1000.4));
+    assert.isFalse(isCompiledAfterSources(1000, 1000.4));
+    assert.isFalse(isCompiledAfterSources(1001, 1000.6, 1000.6));
+    assert.isFalse(isCompiledAfterSources(1001, 1000.6));
+
+    // A source that was changed after is no hit either.
+    assert.isFalse(isCompiledAfterSources(2000, 1000.4, 1000.4));
+
+    // What was compiled in a later millisecond is one.
+    assert.isTrue(isCompiledAfterSources(1000, 1001.4, 1001.4));
+    assert.isTrue(isCompiledAfterSources(1000, 1001.4));
+    assert.isTrue(isCompiledAfterSources(1000, 0, 5000.2));
+  });
+
+  it("reads the date of what it wrote as it reads that of a source", async function () {
+    const paths: ProjectPaths = {
+      root: this.tmpDir,
+      configFile: path.join(this.tmpDir, "korythos.config.js"),
+      cache: path.join(this.tmpDir, "cache"),
+      artifacts: path.join(this.tmpDir, "artifacts"),
+      sources: path.join(this.tmpDir, "contracts"),
+      tests: path.join(this.tmpDir, "test"),
+    };
+    await fsExtra.ensureDir(paths.artifacts);
+    await fsExtra.ensureDir(paths.cache);
+    await fsExtra.writeJson(path.join(paths.cache, COMPILER_INPUT_FILENAME), {
+      sources: {},
+    });
+    await fsExtra.writeJson(path.join(paths.cache, COMPILER_OUTPUT_FILENAME), {
+      contracts: {},
+    });
+    const config = createHyperionConfig("/tmp/hypc-a");
+    const fingerprint = createFingerprint("/tmp/hypc-a");
+    await cacheKorythosConfig(paths, config, fingerprint);
+
+    // A source with the date of the cached config, as a file changed in
+    // the same tick of the clock has, and the date a file system gives it.
+    const written = await fsExtra.stat(
+      path.join(paths.cache, "last-compiler-config.json")
+    );
+    assert.isFalse(
+      await areArtifactsCached(
+        [written.ctime.getTime()],
+        config,
+        paths,
+        fingerprint
+      )
+    );
+
+    // One that is older by a millisecond or more is compiled already.
+    assert.isTrue(
+      await areArtifactsCached(
+        [written.ctime.getTime() - 2],
+        config,
+        paths,
+        fingerprint
+      )
+    );
   });
 });
 
