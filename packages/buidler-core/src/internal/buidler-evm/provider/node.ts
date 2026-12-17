@@ -2,6 +2,7 @@ import EventEmitter from "events";
 import { keccak_512 } from "js-sha3";
 import { promisify } from "util";
 
+import { toQrlChecksumAddress } from "../../qrl/address";
 import { createQrlConsoleLogTraceListener } from "../stack-traces/consoleLogger";
 
 import { Block, Blockchain } from "./blockchain";
@@ -27,6 +28,7 @@ import {
   numberToRpcQuantity,
   RpcLogOutput,
 } from "./output";
+import { AccountOverride, BlockOverrides } from "./overrides";
 import { AccountProof, getAccountProof, readState, StateView } from "./proof";
 import { createStructLogCollector, StructLogConfig } from "./struct-logs";
 
@@ -92,6 +94,10 @@ export interface RunCallOptions {
   usePendingState?: boolean;
   /** An older block, to run the call in it, on the state it left. */
   block?: Block;
+  /** What the call is to find in accounts in place of what the state has. */
+  stateOverrides?: AccountOverride[];
+  /** What the call is told of its block in place of what the block has. */
+  blockOverrides?: BlockOverrides;
   traceListener?: any;
   /** The listener of a run that needs the state the run is made on. */
   traceListenerOf?: (stateManager: any) => any;
@@ -137,6 +143,8 @@ export interface EstimateGasOptions {
   usePendingState?: boolean;
   /** An older block, to estimate in it, on the state it left. */
   block?: Block;
+  /** What the runs are to find in accounts in place of what the state has. */
+  stateOverrides?: AccountOverride[];
 }
 
 export interface EstimateGasResult {
@@ -519,7 +527,7 @@ export class KorythosNode extends EventEmitter {
   public async traceCallFrames(
     transaction: any,
     sender: any,
-    options: { usePendingState?: boolean; block?: Block } = {}
+    options: RunCallOptions = {}
   ): Promise<QrlTraceFrame> {
     const createFrameCollector = this._runtime.vmQrl.createFrameCollector;
     if (createFrameCollector === undefined) {
@@ -584,7 +592,7 @@ export class KorythosNode extends EventEmitter {
     transaction: any,
     sender: any,
     config: QrlTraceConfig = {},
-    options: { usePendingState?: boolean; block?: Block } = {}
+    options: RunCallOptions = {}
   ): Promise<any> {
     const opcodeName = opcodeNameOf(this._runtime);
     let collector: ReturnType<typeof createStructLogCollector> | undefined;
@@ -1402,13 +1410,15 @@ export class KorythosNode extends EventEmitter {
           )
         : stateManager === this._stateManager
         ? this._vm
-        : options.block !== undefined
+        : options.block !== undefined || options.stateOverrides !== undefined
         ? this._createVm(stateManager)
         : this._pendingVm ?? this._createVm(stateManager);
-    const context =
+    const context = withBlockOverrides(
       options.block !== undefined
         ? await this._getBlockContext(options.block)
-        : await this._getCallContext(latestBlock, usePendingState);
+        : await this._getCallContext(latestBlock, usePendingState),
+      options.blockOverrides
+    );
 
     await stateManager.checkpoint();
     try {
@@ -1438,8 +1448,12 @@ export class KorythosNode extends EventEmitter {
    */
   public async getCallBaseFee(
     usePendingState: boolean,
-    block?: Block
+    block?: Block,
+    blockOverrides?: BlockOverrides
   ): Promise<bigint> {
+    if (blockOverrides?.baseFee !== undefined) {
+      return blockOverrides.baseFee;
+    }
     if (block !== undefined) {
       return block.header.baseFee;
     }
@@ -1453,8 +1467,60 @@ export class KorythosNode extends EventEmitter {
    * after it started from, which is kept for every block.
    *
    * What is run on it has to leave it as it was.
+   *
+   * With state overrides it is a copy of that state with them in it, which
+   * is the request's own to change.
    */
   private async _getStateManager(of: {
+    usePendingState?: boolean;
+    block?: Block;
+    stateOverrides?: AccountOverride[];
+  }): Promise<any> {
+    const state = await this._getStateManagerOfBlock(of);
+    return of.stateOverrides === undefined
+      ? state
+      : this._withStateOverrides(state, of.stateOverrides);
+  }
+
+  /**
+   * A copy of a state with what a request overrides in it, as go-qrl puts
+   * it there: the nonce, the code and the balance of an account, and its
+   * storage, which is either replaced or changed slot by slot.
+   */
+  private async _withStateOverrides(
+    state: any,
+    overrides: AccountOverride[]
+  ): Promise<any> {
+    const copy = state.shallowCopy();
+    for (const account of overrides) {
+      const address = account.address;
+      if (account.nonce !== undefined) {
+        await copy.setNonce(address, account.nonce);
+      }
+      if (account.code !== undefined) {
+        await copy.putCode(address, account.code);
+      }
+      if (account.balance !== undefined) {
+        await copy.setBalance(address, account.balance);
+      }
+      if (account.state !== undefined && account.stateDiff !== undefined) {
+        throw new InvalidInputError(
+          `account ${toQrlChecksumAddress(
+            address.toString()
+          )} has both 'state' and 'stateDiff'`
+        );
+      }
+      if (account.state !== undefined) {
+        await copy.clearStorage(address);
+      }
+      for (const [slot, value] of account.state ?? account.stateDiff ?? []) {
+        await copy.putStorage(address, slot, value);
+      }
+    }
+    return copy;
+  }
+
+  private async _getStateManagerOfBlock(of: {
     usePendingState?: boolean;
     block?: Block;
   }): Promise<any> {
@@ -2606,6 +2672,36 @@ function subscriptionMatchesBlock(
     }
   }
   return true;
+}
+
+/**
+ * The block a call runs in, with what the request overrides of it, as go-qrl
+ * overrides it: its number, its time, its gas limit, its coinbase, its
+ * random value and its base fee.
+ */
+function withBlockOverrides(context: any, overrides?: BlockOverrides): any {
+  if (overrides === undefined) {
+    return context;
+  }
+  return {
+    ...context,
+    ...(overrides.number === undefined
+      ? {}
+      : { blockNumber: overrides.number }),
+    ...(overrides.time === undefined ? {} : { timestamp: overrides.time }),
+    ...(overrides.gasLimit === undefined
+      ? {}
+      : { gasLimit: overrides.gasLimit }),
+    ...(overrides.coinbase === undefined
+      ? {}
+      : { coinbase: overrides.coinbase }),
+    ...(overrides.random === undefined
+      ? {}
+      : {
+          prevRandao: (global as any).BigInt(bufferToRpcData(overrides.random)),
+        }),
+    ...(overrides.baseFee === undefined ? {} : { baseFee: overrides.baseFee }),
+  };
 }
 
 function hasBlockOverrides(options: MineBlockOptions): boolean {

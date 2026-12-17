@@ -93,6 +93,10 @@ Notes:
   that first earns some.
 - `enableReturnData: true` adds `returnData` to each step: what the last
   call the contract made returned.
+- `stateOverrides` and `blockOverrides`, in the options of
+  `debug_traceCall`, trace the call on other state and in another block
+  than the chain has, as go-qrl does: see
+  [the local network](../korythos-qrvm/README.md).
 - `enableMemory` is supported (64-byte word chunks); `limit` stops
   collection as soon as it is reached.
 - The step at which a call fails has what go-qrl says of it. Its `gasCost`

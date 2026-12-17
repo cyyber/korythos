@@ -6,6 +6,7 @@ import {
   rpcHash,
   validateParams,
 } from "./input";
+import { AccountOverride, BlockOverrides } from "./overrides";
 
 // tslint:disable only-korythos-error strict-comparisons
 
@@ -17,6 +18,23 @@ export interface StateBlock {
   usePendingState: boolean;
   /** The block, where it is neither the pending nor the latest one. */
   block?: Block;
+  /** What a call is to find in accounts in place of what that state has. */
+  stateOverrides?: AccountOverride[];
+  /** What a call is told of its block in place of what the block has. */
+  blockOverrides?: BlockOverrides;
+}
+
+/** The state of a block with what a request overrides of it, if anything. */
+export function withOverrides(
+  state: StateBlock,
+  stateOverrides?: AccountOverride[],
+  blockOverrides?: BlockOverrides
+): StateBlock {
+  return {
+    ...state,
+    ...(stateOverrides === undefined ? {} : { stateOverrides }),
+    ...(blockOverrides === undefined ? {} : { blockOverrides }),
+  };
 }
 
 export const LATEST_STATE: StateBlock = { usePendingState: false };

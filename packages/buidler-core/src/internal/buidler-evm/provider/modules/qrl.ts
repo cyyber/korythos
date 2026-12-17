@@ -54,6 +54,14 @@ import {
   RpcTransactionReceiptOutput,
 } from "../output";
 import {
+  AccountOverride,
+  BlockOverrides,
+  callAndBlockOf,
+  overrideOf,
+  parseBlockOverrides,
+  parseStateOverrides,
+} from "../overrides";
+import {
   getCallGasLimit,
   getCallRefusalMessage,
   getRefusalMessage,
@@ -65,6 +73,7 @@ import {
   StateBlock,
   stateBlockOf,
   takeBlockParam,
+  withOverrides,
 } from "../state-block";
 
 import { ModulesLogger } from "./logger";
@@ -335,21 +344,44 @@ export class QrlModule {
 
   // qrl_call
 
-  private _callParams(params: any[]): [RpcCallRequest, BlockParam] {
-    const [rest, block] = takeBlockParam(params, 1);
+  // As go-qrl does, a call takes other state to run on and other fields of
+  // the block to run in: its state overrides and its block overrides.
+  private _callParams(
+    params: any[]
+  ): [RpcCallRequest, BlockParam, AccountOverride[]?, BlockOverrides?] {
+    const [rest, block] = takeBlockParam(callAndBlockOf(params), 1);
     const [request, tag] = validateParams(
       rest,
       rpcCallRequest,
       optionalBlockTag
     );
-    return [request, block ?? tag];
+    const stateOverrides = parseStateOverrides(
+      params[2],
+      { argument: 2 },
+      this._config.addressFromBytes
+    );
+    const blockOverrides = parseBlockOverrides(
+      params[3],
+      { argument: 3 },
+      this._config.addressFromBytes
+    );
+    if (params.length > 4) {
+      throw new InvalidArgumentsError("too many arguments, want at most 4");
+    }
+    return [request, block ?? tag, stateOverrides, blockOverrides];
   }
 
   private async _callAction(
     request: RpcCallRequest,
-    block: BlockParam
+    block: BlockParam,
+    stateOverrides?: AccountOverride[],
+    blockOverrides?: BlockOverrides
   ): Promise<string> {
-    const state = await this._stateOf(block);
+    const state = withOverrides(
+      await this._stateOf(block),
+      stateOverrides,
+      blockOverrides
+    );
 
     // As go-qrl does, a call is run as a transaction of which nothing is
     // kept: with the gas limit of a call, from the zero address if it names
@@ -521,22 +553,38 @@ export class QrlModule {
 
   // qrl_estimateGas
 
-  private _estimateGasParams(params: any[]): [RpcCallRequest, BlockParam] {
-    const [rest, block] = takeBlockParam(params, 1);
+  // As go-qrl does, an estimation takes other state to run on: its state
+  // overrides. It takes no other block.
+  private _estimateGasParams(
+    params: any[]
+  ): [RpcCallRequest, BlockParam, AccountOverride[]?] {
+    const [rest, block] = takeBlockParam(callAndBlockOf(params), 1);
     const [request, tag] = validateParams(
       rest,
       rpcCallRequest,
       optionalBlockTag
     );
-    return [request, block ?? tag];
+    const stateOverrides = parseStateOverrides(
+      params[2],
+      { argument: 2 },
+      this._config.addressFromBytes
+    );
+    if (params.length > 3) {
+      throw new InvalidArgumentsError("too many arguments, want at most 3");
+    }
+    return [request, block ?? tag, stateOverrides];
   }
 
   private async _estimateGasAction(
     request: RpcCallRequest,
-    block: BlockParam
+    block: BlockParam,
+    stateOverrides?: AccountOverride[]
   ): Promise<string> {
     return numberToRpcQuantity(
-      await this._estimateGas(request, await this._stateOf(block))
+      await this._estimateGas(
+        request,
+        withOverrides(await this._stateOf(block), stateOverrides)
+      )
     );
   }
 
@@ -1825,7 +1873,8 @@ export class QrlModule {
       balance: await this._balanceAt(sender, state),
       baseFee: await this._node.getCallBaseFee(
         state.usePendingState,
-        state.block
+        state.block,
+        state.blockOverrides
       ),
       intrinsicGas: this._config.intrinsicGas?.(transaction),
     });
@@ -1977,13 +2026,22 @@ export class QrlModule {
     return stateBlockOf(block, this._node);
   }
 
+  // What an account holds in a state, or what a request says it holds.
   private async _balanceAt(address: any, state: StateBlock): Promise<bigint> {
+    const overridden = overrideOf(address, state)?.balance;
+    if (overridden !== undefined) {
+      return overridden;
+    }
     return state.usePendingState
       ? this._node.getPendingAccountBalance(address)
       : this._node.getAccountBalance(address, state.block);
   }
 
   private async _nonceAt(address: any, state: StateBlock): Promise<bigint> {
+    const overridden = overrideOf(address, state)?.nonce;
+    if (overridden !== undefined) {
+      return overridden;
+    }
     return state.usePendingState
       ? this._node.getPendingAccountNonce(address)
       : this._node.getAccountNonce(address, state.block);

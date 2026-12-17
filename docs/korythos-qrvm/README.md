@@ -147,6 +147,38 @@ kept. So a call:
 `qrl_estimateGas` and `debug_traceCall` run the same way; a traced call that
 is refused answers `tracing failed: …`.
 
+A call can be told of other state and of another block than the chain has,
+as a go-qrl node takes it. `qrl_call` takes the state as its third parameter
+and the block as its fourth, `qrl_estimateGas` takes the state as its third,
+and `debug_traceCall` takes both in its options, as `stateOverrides` and
+`blockOverrides`:
+
+```js
+await network.provider.send("qrl_call", [
+  { to: token, data },
+  "latest",
+  {
+    [holder]: { balance: "0xde0b6b3a7640000" },
+    [token]: { stateDiff: { [slot]: value } },
+  },
+  { number: "0x64", time: "0x65" },
+]);
+```
+
+- Of an account, by its address: its `nonce`, its `code`, its `balance`, and
+  either `state`, which is all the storage it has, or `stateDiff`, which
+  changes the slots it names and leaves the others. A slot and its value
+  are 64 bytes each. Naming both is refused
+  (`account Q… has both 'state' and 'stateDiff'`).
+- Of the block: its `number`, its `time`, its `gasLimit`, its `coinbase`,
+  its `random` value, which is what PREVRANDAO answers, and its `baseFee`.
+- To name them and not the block the call runs on, put `null` where the
+  block goes.
+- Nothing of it is kept. What cannot be read is refused in the words of
+  go-qrl, e.g. `invalid argument 2: json: cannot unmarshal hex string
+  without 0x prefix into Go struct field OverrideAccount.code of type
+  hexutil.Bytes`.
+
 A request for state (`qrl_call`, `qrl_estimateGas`, `qrl_getBalance`,
 `qrl_getCode`, `qrl_getStorageAt`, `qrl_getTransactionCount`, `qrl_getProof`,
 `qrl_createAccessList`, `debug_traceCall`) is answered for any block the chain
@@ -517,6 +549,12 @@ are pending.
   `qrl_getStorageAt` and `qrl_getTransactionCount`, and answers
   `missing value for required argument 1` without it. `korythosqrvm` answers
   for the latest block then. Both want it for `qrl_getProof`.
+- A go-qrl node does not trace a call on the pending block
+  (`tracing on top of pending is not supported`). `korythosqrvm` does.
+- With a `baseFee` named for the block of a call, a go-qrl node still takes
+  what the gas costs, which is what GASPRICE answers, from the base fee the
+  block has on the chain. `korythosqrvm` takes it from the one that was
+  named.
 - A go-qrl node signs the transaction it sends for one of its accounts, and
   so does `korythosqrvm` for an account that is configured with its `seed`.
   An account without a seed still sends, which a go-qrl node has no way to

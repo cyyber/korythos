@@ -18,6 +18,15 @@ import {
 } from "../input";
 import { KorythosNode, QrlTraceConfig } from "../node";
 import { bufferToRpcData, getRpcRawReceipt } from "../output";
+import {
+  AccountOverride,
+  BlockOverrides,
+  callAndBlockOf,
+  objectParam,
+  overrideOf,
+  parseBlockOverrides,
+  parseStateOverrides,
+} from "../overrides";
 import { keccak512, StateView } from "../proof";
 import {
   getCallGasLimit,
@@ -30,6 +39,7 @@ import {
   StateBlock,
   stateBlockOf,
   takeBlockParam,
+  withOverrides,
 } from "../state-block";
 import {
   accountOf,
@@ -724,29 +734,76 @@ export class DebugModule {
       : roots.map((root) => bufferToRpcData(root));
   }
 
+  // As go-qrl does, a traced call takes other state to run on and other
+  // fields of the block to run in, with the options of its trace.
   private _traceCallParams(
     params: any[]
-  ): [RpcCallRequest, BlockParam, QrlTraceConfig] {
-    if (params.length < 1 || params.length > 3) {
-      throw new InvalidArgumentsError(
-        "debug_traceCall expects a call, optional block tag, and optional config"
-      );
+  ): [
+    RpcCallRequest,
+    BlockParam,
+    QrlTraceConfig,
+    AccountOverride[]?,
+    BlockOverrides?
+  ] {
+    if (params.length > 3) {
+      throw new InvalidArgumentsError("too many arguments, want at most 3");
     }
-    const [rest, block] = takeBlockParam(params.slice(0, 2), 1);
+    // The call is read as that of a qrl_call. The block is not: a null
+    // there is refused, as go-qrl refuses it.
+    const [rest, block] = takeBlockParam(
+      [...callAndBlockOf(params.slice(0, 1)), ...params.slice(1, 2)],
+      1
+    );
     const [request, blockTag] = validateParams(
       rest,
       rpcCallRequest,
       optionalBlockTag
     );
-    return [request, block ?? blockTag, parseTraceConfig(params[2])];
+    const traceConfig = parseTraceConfig(
+      params[2],
+      2,
+      "tracers.TraceCallConfig"
+    );
+    const config: Record<string, unknown> = params[2] ?? {};
+    const named = (name: string) =>
+      Object.keys(config)
+        .filter((key) => key.toLowerCase() === name.toLowerCase())
+        .map((key) => config[key])
+        .pop();
+    const where = (field: string) => ({
+      argument: 2,
+      struct: "TraceCallConfig",
+      path: [field],
+    });
+    return [
+      request,
+      block ?? blockTag,
+      traceConfig,
+      parseStateOverrides(
+        named("StateOverrides"),
+        where("StateOverrides"),
+        this._config.addressFromBytes
+      ),
+      parseBlockOverrides(
+        named("BlockOverrides"),
+        where("BlockOverrides"),
+        this._config.addressFromBytes
+      ),
+    ];
   }
 
   private async _traceCallAction(
     request: RpcCallRequest,
     block: BlockParam,
-    traceConfig: QrlTraceConfig
+    traceConfig: QrlTraceConfig,
+    stateOverrides?: AccountOverride[],
+    blockOverrides?: BlockOverrides
   ): Promise<any> {
-    const state = await stateBlockOf(block, this._node);
+    const state = withOverrides(
+      await stateBlockOf(block, this._node),
+      stateOverrides,
+      blockOverrides
+    );
     const { transaction, sender } = await this._createCall(request, state);
     try {
       return await this._node.debugTraceCall(
@@ -763,12 +820,15 @@ export class DebugModule {
       const refusal = getCallRefusalMessage(error, {
         transaction,
         sender,
-        balance: state.usePendingState
-          ? await this._node.getPendingAccountBalance(sender)
-          : await this._node.getAccountBalance(sender, state.block),
+        balance:
+          overrideOf(sender, state)?.balance ??
+          (state.usePendingState
+            ? await this._node.getPendingAccountBalance(sender)
+            : await this._node.getAccountBalance(sender, state.block)),
         baseFee: await this._node.getCallBaseFee(
           state.usePendingState,
-          state.block
+          state.block,
+          state.blockOverrides
         ),
         intrinsicGas: this._config.intrinsicGas?.(transaction),
       });
@@ -777,11 +837,7 @@ export class DebugModule {
   }
 
   private _traceTransactionParams(params: any[]): [Uint8Array, QrlTraceConfig] {
-    if (params.length < 1 || params.length > 2) {
-      throw new InvalidArgumentsError(
-        "debug_traceTransaction expects a hash and optional config"
-      );
-    }
+    takeParams(params, 1, 2);
     const [hash] = validateParams([params[0]], rpcHash);
     return [hash, parseTraceConfig(params[1])];
   }
@@ -805,9 +861,11 @@ export class DebugModule {
     const sender = this._config.addressFromBytes(
       request.from ?? new Uint8Array(QRL_ADDRESS_BYTES)
     );
-    const nonce = state.usePendingState
-      ? await this._node.getPendingAccountNonce(sender)
-      : await this._node.getAccountNonce(sender, state.block);
+    const nonce =
+      overrideOf(sender, state)?.nonce ??
+      (state.usePendingState
+        ? await this._node.getPendingAccountNonce(sender)
+        : await this._node.getAccountNonce(sender, state.block));
     const transaction = this._config.createTransaction({
       chainId: this._config.chainId,
       nonce,
@@ -942,15 +1000,18 @@ function goBytes(bytes: Uint8Array): string {
   return `[${Array.from(bytes).join(" ")}]`;
 }
 
-function parseTraceConfig(raw: unknown): QrlTraceConfig {
-  if (raw === undefined || raw === null) {
+// The options of a trace. As go-qrl does, it takes null for none, and names
+// the parameter and the type it reads them into when they are no object.
+function parseTraceConfig(
+  raw: unknown,
+  argument: number = 1,
+  type: string = "tracers.TraceConfig"
+): QrlTraceConfig {
+  const config: any = objectParam(raw, argument, type);
+  if (config === undefined) {
     return {};
   }
-  if (typeof raw !== "object" || Array.isArray(raw)) {
-    throw new InvalidArgumentsError("trace config must be an object");
-  }
 
-  const config: any = raw;
   if (config.tracer !== undefined) {
     throw new InvalidArgumentsError("custom tracers are not supported");
   }
