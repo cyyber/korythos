@@ -746,5 +746,26 @@ export async function tracerAnswers(
     [unknown, { tracer: "callTracer", tracerConfig: 5, timeout: "soon" }]
   );
 
+  // No call is traced on top of the block that is being made.
+  await answer("a call on the block that is being made", "debug_traceCall", [
+    { to: storer },
+    "pending",
+  ]);
+  await answer(
+    "a call on the block that is being made, named by its number",
+    "debug_traceCall",
+    [{ to: storer }, { blockNumber: "pending" }, { tracer: "callTracer" }]
+  );
+  await answer(
+    "a call on the block that is being made, with options that cannot be read",
+    "debug_traceCall",
+    [{ to: storer }, "pending", { limit: "5" }]
+  );
+  await answer(
+    "a call on the block that is being made, with a tracer that cannot be made",
+    "debug_traceCall",
+    [{ to: storer }, "pending", { tracer: "callTracer", tracerConfig: 5 }]
+  );
+
   return answers;
 }

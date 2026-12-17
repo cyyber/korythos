@@ -227,5 +227,9 @@
  "options of a block: options that cannot be read": {"error":{"code":-32000,"message":"json: cannot unmarshal string into Go struct field callTracerConfig.onlyTopCall of type bool"}},
  "options of a block: disableStack that is no boolean": {"error":{"code":-32602,"message":"invalid argument 1: json: cannot unmarshal string into Go struct field TraceConfig.Config.DisableStack of type bool"}},
  "a transaction that is not there": {"error":{"code":-32000,"message":"transaction not found"}},
- "a transaction that is not there, with a tracer": {"error":{"code":-32000,"message":"transaction not found"}}
+ "a transaction that is not there, with a tracer": {"error":{"code":-32000,"message":"transaction not found"}},
+ "a call on the block that is being made": {"error":{"code":-32000,"message":"tracing on top of pending is not supported"}},
+ "a call on the block that is being made, named by its number": {"error":{"code":-32000,"message":"tracing on top of pending is not supported"}},
+ "a call on the block that is being made, with options that cannot be read": {"error":{"code":-32602,"message":"invalid argument 2: json: cannot unmarshal string into Go struct field TraceCallConfig.TraceConfig.Config.Limit of type int"}},
+ "a call on the block that is being made, with a tracer that cannot be made": {"error":{"code":-32000,"message":"tracing on top of pending is not supported"}}
 }

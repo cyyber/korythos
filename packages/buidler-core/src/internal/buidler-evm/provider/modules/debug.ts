@@ -798,6 +798,12 @@ export class DebugModule {
     stateOverrides?: AccountOverride[],
     blockOverrides?: BlockOverrides
   ): Promise<any> {
+    // go-qrl traces no call on top of the block that is being made: what is
+    // in that block may still change. A call is traced as one to come with
+    // other state and another block, which its options take.
+    if (block === "pending") {
+      throw new InvalidInputError("tracing on top of pending is not supported");
+    }
     const state = withOverrides(
       await stateBlockOf(block, this._node),
       stateOverrides,

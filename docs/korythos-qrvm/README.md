@@ -197,7 +197,10 @@ by its number, by a tag, by its hash, or as EIP-1898 has it, with
 latest block is answered with `header not found`, and a hash of no block with
 `header for hash not found`. Each of them is answered for the latest block
 when it names none, or has `null` where the block goes, as a go-qrl node
-answers it.
+answers it. `debug_traceCall` does not trace on `pending`, the block that is
+being made, as a go-qrl node does not (`tracing on top of pending is not
+supported`): a call is traced as one to come with `stateOverrides` and
+`blockOverrides` instead.
 
 The tags are `latest`, `pending`, `earliest`, `safe` and `finalized`. As on a
 go-qrl chain that mines by itself (`gqrl --dev`), the latest block is the
@@ -564,8 +567,6 @@ are pending.
   go-qrl node knows the ones it has written to its database, if it was
   started with `--cache.preimages`, and without that `debug_dumpBlock` and
   `debug_accountRange` name no account there. `korythosqrvm` names them all.
-- A go-qrl node does not trace a call on the pending block
-  (`tracing on top of pending is not supported`). `korythosqrvm` does.
 - A method that is given too many parameters or too few says what go-qrl
   says: `too many arguments, want at most 2`,
   `missing value for required argument 0`. A parameter that cannot be read

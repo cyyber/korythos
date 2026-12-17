@@ -44,7 +44,7 @@ describe("Debug module", function () {
     ]);
   });
 
-  it("builds a pending call and delegates its trace to the node", async function () {
+  it("builds a call and delegates its trace to the node", async function () {
     const calls: any[] = [];
     const module = createModule(calls);
 
@@ -58,13 +58,13 @@ describe("Debug module", function () {
         value: "0x2",
         data: "0x1234",
       },
-      "pending",
+      "latest",
       { limit: 3 },
     ]);
 
     assert.deepEqual(result, { kind: "call-trace" });
     assert.equal(calls[0].method, "createTransaction");
-    assert.equal(calls[0].data.nonce, bigint(9));
+    assert.equal(calls[0].data.nonce, bigint(8));
     assert.equal(calls[0].data.gasLimit, bigint(100));
     assert.equal(calls[0].data.gasFeeCap, bigint(5));
     assert.equal(calls[0].data.gasTipCap, bigint(1));
@@ -78,7 +78,42 @@ describe("Debug module", function () {
       enableReturnData: false,
       limit: 3,
     });
-    assert.deepEqual(calls[1].options, { usePendingState: true });
+    assert.deepEqual(calls[1].options, { usePendingState: false });
+  });
+
+  it("traces no call on the block that is being made, as go-qrl", async function () {
+    const calls: any[] = [];
+    const module = createModule(calls);
+
+    for (const block of ["pending", { blockNumber: "pending" }]) {
+      try {
+        await module.processRequest("debug_traceCall", [
+          { from: FROM, to: TO },
+          block,
+          { stateOverrides: { [TO]: { balance: "0x1" } } },
+        ]);
+        assert.fail("a call on the pending block should be refused");
+      } catch (error) {
+        assert.instanceOf(error, InvalidInputError);
+        assert.equal(
+          (error as Error).message,
+          "tracing on top of pending is not supported"
+        );
+      }
+    }
+    assert.deepEqual(calls, []);
+
+    // What cannot be read is refused first, as when go-qrl reads a request.
+    try {
+      await module.processRequest("debug_traceCall", [
+        { from: FROM, to: TO },
+        "pending",
+        { limit: "3" },
+      ]);
+      assert.fail("an option that cannot be read should be refused");
+    } catch (error) {
+      assert.instanceOf(error, InvalidArgumentsError);
+    }
   });
 
   it("traces a call as go-qrl runs one", async function () {
