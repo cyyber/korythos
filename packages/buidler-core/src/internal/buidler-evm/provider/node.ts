@@ -761,6 +761,15 @@ export class KorythosNode extends EventEmitter {
     return (global as any).BigInt(this._hasBaseFee() ? 1 : 0);
   }
 
+  /**
+   * The least tip a transaction is taken with: the 1 planck of a go-qrl node
+   * in developer mode, which refuses a transaction that offers less, and 0
+   * on a chain without a base fee.
+   */
+  public async getMinimumTip(): Promise<bigint> {
+    return (global as any).BigInt(this._hasBaseFee() ? 1 : 0);
+  }
+
   public async newFilter(criteria: QRLLogFilter): Promise<bigint> {
     if (criteria.blockHash !== undefined) {
       throw new InvalidArgumentsError(

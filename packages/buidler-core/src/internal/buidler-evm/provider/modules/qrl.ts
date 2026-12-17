@@ -515,7 +515,7 @@ export class QrlModule {
     }
 
     throw new InvalidInputError(
-      `the access list did not settle in ${MAX_ACCESS_LIST_RUNS} runs`
+      `access list creation did not converge after ${MAX_ACCESS_LIST_RUNS} iterations`
     );
   }
 
@@ -1243,8 +1243,11 @@ export class QrlModule {
           : `Invalid raw QRL transaction: ${message}`
       );
     }
+    // As go-qrl does, who signed the transaction is found out last of what
+    // can be told of it without the state: it is what costs most to tell.
+    await this._refuseWhatGoQrlRefuses(transaction, false);
     const sender = await this._node.getRawTransactionSender(transaction);
-    await this._refuseWhatGoQrlRefuses(transaction, sender, false);
+    await this._refuseWhatItsSenderCannot(transaction, sender);
     return this._submitTransaction(
       this._node.runRawTransaction(transaction, sender)
     );
@@ -1274,7 +1277,8 @@ export class QrlModule {
     // what it sends is taken as it is.
     const transaction =
       this._config.signTransaction?.(filled, sender) ?? filled;
-    await this._refuseWhatGoQrlRefuses(transaction, sender, true);
+    await this._refuseWhatGoQrlRefuses(transaction, true);
+    await this._refuseWhatItsSenderCannot(transaction, sender);
     return this._submitTransaction(
       this._node.runTransaction(transaction, sender)
     );
@@ -1497,7 +1501,9 @@ export class QrlModule {
   /**
    * Refuses a transaction that a go-qrl node does not take, in its words and
    * in the order it checks: first what the node lets a transaction pay in
-   * fees, then what its transaction pool looks at.
+   * fees, then what its transaction pool can tell of the transaction alone.
+   * Who sent it, and what its sender cannot do, comes after: see
+   * _refuseWhatItsSenderCannot.
    *
    * What is left to the QRL runtime is refused when the transaction runs: a
    * nonce above the next one and a fee cap below the base fee. go-qrl takes
@@ -1506,15 +1512,27 @@ export class QrlModule {
    */
   private async _refuseWhatGoQrlRefuses(
     transaction: any,
-    sender: any,
     feesAreChecked: boolean
   ): Promise<void> {
     const gas: bigint = transaction.gasLimit;
     const feeCap: bigint = transaction.gasFeeCap;
-    const value: bigint = transaction.value;
-    const cost: bigint = gas * feeCap + value;
+    const tip: bigint = transaction.gasTipCap;
 
     this._refuseFeeAboveCap(transaction);
+
+    const size: number = transaction.serialize().length;
+    if (size > MAX_TRANSACTION_SIZE) {
+      throw new InvalidInputError(
+        `oversized data: transaction size ${size}, limit ${MAX_TRANSACTION_SIZE}`
+      );
+    }
+
+    const data: Uint8Array = transaction.data;
+    if (transaction.to === undefined && data.length > MAX_INIT_CODE_SIZE) {
+      throw new InvalidInputError(
+        `max initcode size exceeded: code size ${data.length}, limit ${MAX_INIT_CODE_SIZE}`
+      );
+    }
 
     // tslint:disable-next-line:strict-comparisons
     if (gas > (await this._node.getBlockGasLimit())) {
@@ -1522,7 +1540,7 @@ export class QrlModule {
     }
 
     // tslint:disable-next-line:strict-comparisons
-    if (!feesAreChecked && feeCap < transaction.gasTipCap) {
+    if (!feesAreChecked && feeCap < tip) {
       throw new InvalidInputError(
         "max priority fee per gas higher than max fee per gas"
       );
@@ -1535,6 +1553,28 @@ export class QrlModule {
         `intrinsic gas too low: gas ${gas}, minimum needed ${intrinsic}`
       );
     }
+
+    const leastTip = await this._node.getMinimumTip();
+    // tslint:disable-next-line:strict-comparisons
+    if (tip < leastTip) {
+      throw new InvalidInputError(
+        `transaction underpriced: gas tip cap ${tip}, minimum needed ${leastTip}`
+      );
+    }
+  }
+
+  /**
+   * Refuses a transaction for what go-qrl looks at once it knows who sent
+   * it: a nonce that was used, and a cost its sender does not hold.
+   */
+  private async _refuseWhatItsSenderCannot(
+    transaction: any,
+    sender: any
+  ): Promise<void> {
+    const gas: bigint = transaction.gasLimit;
+    const feeCap: bigint = transaction.gasFeeCap;
+    const value: bigint = transaction.value;
+    const cost: bigint = gas * feeCap + value;
 
     const nextNonce = await this._node.getPendingAccountNonce(sender);
     // tslint:disable-next-line:strict-comparisons
@@ -1982,9 +2022,14 @@ function isIntrinsicGasTooLow(error: any): boolean {
 const INVALID_OPCODE = 0xfe;
 // The most bytes of code a contract may have.
 const MAX_CODE_SIZE = 24576;
+// The most bytes of code a transaction may make a contract from.
+const MAX_INIT_CODE_SIZE = 2 * MAX_CODE_SIZE;
+// The most bytes a go-qrl node takes a transaction of.
+const MAX_TRANSACTION_SIZE = 4 * 32 * 1024;
 
 // How often a transaction is run for its access list before the list is
-// given up on: one whose list keeps changing would be run for ever.
+// given up on, as often as go-qrl runs it: one whose list keeps changing
+// would be run for ever.
 const MAX_ACCESS_LIST_RUNS = 64;
 
 // The most storage slots go-qrl proves in one qrl_getProof.

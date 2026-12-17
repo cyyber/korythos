@@ -111,6 +111,9 @@ which goes to the coinbase, so:
   tip, and `qrl_maxPriorityFeePerGas` answers the suggested tip. That tip is
   always 1 planck, which is what go-qrl's developer mode suggests on a new
   chain; a go-qrl node then follows the tips of recent transactions,
+- a transaction with a tip below 1 planck is refused (`transaction
+  underpriced: gas tip cap 0, minimum needed 1`), as go-qrl's developer mode
+  refuses it; a go-qrl node that is not in that mode wants 1 Shor,
 - a `qrl_sendTransaction` that leaves a fee out gets what go-qrl gives it: the
   suggested tip, and that tip over twice the base fee as the most it pays;
   one that leaves `gas` out gets the gas it is estimated to need,
@@ -462,7 +465,15 @@ are pending.
   `intrinsic gas too low: gas 1, minimum needed 21000`,
   `exceeds block gas limit`,
   `tx fee (4.00 quanta) exceeds the configured cap (1.00 quanta)`,
+  `oversized data: transaction size 138394, limit 131072`,
+  `max initcode size exceeded: code size 49153, limit 49152`,
+  `transaction underpriced: gas tip cap 0, minimum needed 1`,
   `invalid sender: invalid chain id for signer: have 5 want 1337`, and so on.
+  A transaction with more than one thing wrong is refused for the one go-qrl
+  looks at first: the fee it could pay, its size, the size of the code it
+  makes a contract from, its gas limit, its tip against its fee cap, the gas
+  it takes to start, its tip against the least the node takes, who signed
+  it, and then its nonce and what its sender holds.
 - A call or an estimation that fails without reverting says what go-qrl says:
   `out of gas`, `invalid opcode: INVALID`, `invalid jump destination`,
   `stack underflow` (go-qrl adds the sizes it compared), and so on. A method

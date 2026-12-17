@@ -3128,6 +3128,59 @@ describe("Korythos QRVM provider", function () {
       );
     }
 
+    // As a go-qrl node does, who signed a transaction is looked at after
+    // what can be told of it without knowing: one that is badly signed and
+    // has something else wrong is refused for the other thing.
+    const refusalOf = async (fields: Record<string, any>) => {
+      const transaction = new txQrl.DynamicFeeTransaction({
+        ...elsewhere,
+        ...fields,
+        signature: wallet.sign(
+          new txQrl.DynamicFeeTransaction({
+            ...elsewhere,
+            ...fields,
+          }).getMessageToSign()
+        ),
+        publicKey: wallet.getPK(),
+      });
+      const bytes: Uint8Array = transaction.serialize();
+      try {
+        await provider.send("qrl_sendRawTransaction", [
+          `0x${Buffer.from(bytes).toString("hex")}`,
+        ]);
+      } catch (error) {
+        return [(error as any).message, bytes.length];
+      }
+      assert.fail("the raw transaction should be rejected");
+    };
+    assert.equal(
+      (await refusalOf({ gasLimit: (global as any).BigInt(1) }))[0],
+      "intrinsic gas too low: gas 1, minimum needed 21000"
+    );
+    assert.equal(
+      (await refusalOf({ gasTipCap: (global as any).BigInt(0) }))[0],
+      "transaction underpriced: gas tip cap 0, minimum needed 1"
+    );
+    assert.equal(
+      (
+        await refusalOf({
+          to: undefined,
+          data: new Uint8Array(49153),
+          gasLimit: (global as any).BigInt(1),
+        })
+      )[0],
+      "max initcode size exceeded: code size 49153, limit 49152"
+    );
+    const [tooLarge, size] = await refusalOf({
+      data: new Uint8Array(131072),
+      gasLimit: (global as any).BigInt(1),
+    });
+    assert.isAbove(size, 131072);
+    assert.equal(
+      tooLarge,
+      `oversized data: transaction size ${size}, limit 131072`
+    );
+
     // The one that was mined cannot be sent again.
     try {
       await provider.send("qrl_sendRawTransaction", [raw]);

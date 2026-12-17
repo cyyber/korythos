@@ -1180,6 +1180,122 @@ describe("QRL module", function () {
       sent.message,
       "intrinsic gas too low: gas 9, minimum needed 10"
     );
+
+    // Too many bytes, and too many of the code a contract is made from.
+    const tooLarge = { serialize: () => new Uint8Array(131073) };
+    assert.equal(
+      await refusalOf(tooLarge),
+      "oversized data: transaction size 131073, limit 131072"
+    );
+    const tooMuchCode = { to: undefined, data: new Uint8Array(49153) };
+    assert.equal(
+      await refusalOf(tooMuchCode),
+      "max initcode size exceeded: code size 49153, limit 49152"
+    );
+    // As many as there may be are not refused for it, nor is that much
+    // data sent to an account.
+    assert.equal(
+      await refusalOf({
+        serialize: () => new Uint8Array(131072),
+        to: undefined,
+        data: new Uint8Array(49152),
+        gasLimit: bigint(9),
+      }),
+      "intrinsic gas too low: gas 9, minimum needed 10"
+    );
+    assert.equal(
+      await refusalOf({ data: new Uint8Array(49153), gasLimit: bigint(9) }),
+      "intrinsic gas too low: gas 9, minimum needed 10"
+    );
+
+    // A tip below the least the node takes.
+    assert.equal(
+      await refusalOf({ gasTipCap: bigint(0) }, { leastTip: bigint(1) }),
+      "transaction underpriced: gas tip cap 0, minimum needed 1"
+    );
+  });
+
+  it("refuses a transaction in the order go-qrl looks at it", async function () {
+    // Each transaction has two things wrong, and is refused for the one a
+    // go-qrl node looks at first. The fake chain is that of the test above.
+    const quanta = bigint("1000000000000000000");
+    const wrong: Array<[string, Record<string, any>, string]> = [
+      [
+        "fee",
+        { gasFeeCap: quanta, gasTipCap: bigint(1) },
+        "tx fee (… quanta) exceeds the configured cap (1.00 quanta)",
+      ],
+      [
+        "size",
+        { serialize: () => new Uint8Array(131073) },
+        "oversized data: transaction size 131073, limit 131072",
+      ],
+      [
+        "code",
+        { to: undefined, data: new Uint8Array(49153) },
+        "max initcode size exceeded: code size 49153, limit 49152",
+      ],
+      ["gas limit", { gasLimit: bigint(1001) }, "exceeds block gas limit"],
+      [
+        "tip above cap",
+        { gasFeeCap: bigint(1), gasTipCap: bigint(2) },
+        "max priority fee per gas higher than max fee per gas",
+      ],
+      [
+        "intrinsic gas",
+        { gasLimit: bigint(9) },
+        "intrinsic gas too low: gas 9, minimum needed 10",
+      ],
+      [
+        "tip",
+        { gasTipCap: bigint(0) },
+        "transaction underpriced: gas tip cap 0, minimum needed 1",
+      ],
+      ["sender", {}, "invalid sender: not signed by it"],
+      [
+        "nonce",
+        { nonce: bigint(2) },
+        "nonce too low: next nonce 3, tx nonce 2",
+      ],
+      [
+        "balance",
+        { value: bigint(11) },
+        "insufficient funds for gas * price + value: balance 20, tx cost 21, overshot 1",
+      ],
+    ];
+    const notSigned = new InvalidInputError("invalid sender: not signed by it");
+
+    for (let first = 0; first < wrong.length; first++) {
+      for (let second = first + 1; second < wrong.length; second++) {
+        const fields = { ...wrong[second][1], ...wrong[first][1] };
+        // Two things wrong of one field are one thing wrong.
+        const both = Object.keys(wrong[first][1]).every(
+          (name) => !(name in wrong[second][1])
+        );
+        if (!both) {
+          continue;
+        }
+        const names = [wrong[first][0], wrong[second][0]];
+        const error = await captureError(() =>
+          createModule({
+            intrinsicGas: bigint(10),
+            txFeeCap: 1,
+            leastTip: bigint(1),
+            rawTransaction: rawTransactionOf(fields),
+            rawSenderError: names.includes("sender") ? notSigned : undefined,
+          }).processRequest("qrl_sendRawTransaction", ["0x0102"])
+        );
+        assert.equal(
+          // The fee is that of all the gas, which is not always the same.
+          error.message.replace(
+            /\(\d+\.00 quanta\) exceeds/,
+            "(… quanta) exceeds"
+          ),
+          wrong[first][2],
+          names.join(" and ")
+        );
+      }
+    }
   });
 
   it("reports mined transaction failures and preserves their hash", async function () {
@@ -1545,6 +1661,9 @@ interface ModuleTestOptions {
   intrinsicGas?: bigint;
   baseFee?: bigint;
   suggestedTip?: bigint;
+  leastTip?: bigint;
+  /** Why the chain does not know who signed a raw transaction. */
+  rawSenderError?: Error;
   seenAddresses?: string[];
   createdTransactions?: Array<Record<string, any>>;
   calls?: any[];
@@ -1575,6 +1694,9 @@ interface ModuleTestOptions {
 function rawTransactionOf(fields: Record<string, any>): any {
   return {
     hash: () => bytes(4),
+    serialize: () => new Uint8Array(100),
+    to: qrlAddress(2),
+    data: new Uint8Array(0),
     nonce: bigint(3),
     gasLimit: bigint(10),
     gasFeeCap: bigint(1),
@@ -1621,6 +1743,7 @@ function createModule(options: ModuleTestOptions = {}): QrlModule {
       getGasPrice: async () => bigint(0),
       getBaseFee: async () => options.baseFee ?? bigint(0),
       getMaxPriorityFeePerGas: async () => options.suggestedTip ?? bigint(0),
+      getMinimumTip: async () => options.leastTip ?? bigint(0),
       getBlockGasLimit: async () => bigint(1000),
       getCode: async (_address: any, stateBlock?: any) => {
         options.stateBlocks?.push(stateBlock);
@@ -1737,7 +1860,12 @@ function createModule(options: ModuleTestOptions = {}): QrlModule {
           }
         );
       },
-      getRawTransactionSender: async () => qrlAddress(1),
+      getRawTransactionSender: async () => {
+        if (options.rawSenderError !== undefined) {
+          throw options.rawSenderError;
+        }
+        return qrlAddress(1);
+      },
       runRawTransaction: async (tx: any, sender: any) => {
         options.sentTransactions?.push({ tx, sender, raw: true });
         return (
