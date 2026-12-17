@@ -115,7 +115,8 @@ WebSocket clients can subscribe to push notifications with `qrl_subscribe`
 - `newHeads` — every mined block header,
 - `newPendingTransactions` — pending pool admissions as hashes, or full
   transaction objects when the optional second parameter is `true`,
-- `logs` — logs matching optional `address`/`topics` criteria.
+- `logs` — logs matching optional `address`/`topics` criteria, of the
+  blocks that are mined after the subscription is made.
 
 Subscriptions belong to the WebSocket connection that created them: other
 connections cannot observe or remove them, and closing the connection cleans

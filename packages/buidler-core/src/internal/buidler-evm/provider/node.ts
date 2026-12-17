@@ -10,14 +10,13 @@ import { InvalidArgumentsError, InvalidInputError } from "./errors";
 import {
   collectMatchingLogs,
   maxBigInt,
-  parseSubscriptionBound,
+  numberOfBlockTag,
   QRL_FILTER_DEADLINE_MS,
   QRLInstalledFilter,
   QRLLogFilter,
   QRLSubscription,
-  refuseUnsettledTags,
+  refuseInstalledRange,
   resolveInstalledFilterMinimum,
-  resolveInstalledFilterStart,
   resolveLogFilterBlock,
 } from "./filter";
 import {
@@ -846,19 +845,18 @@ export class KorythosNode extends EventEmitter {
   }
 
   public async newFilter(criteria: QRLLogFilter): Promise<bigint> {
-    if (criteria.blockHash !== undefined) {
-      throw new InvalidArgumentsError(
-        "QRL installed log filters do not support blockHash criteria"
-      );
-    }
-
-    refuseUnsettledTags(criteria);
+    // As in go-qrl, a filter of a block by its hash is installed too: it
+    // tells of the logs to come, and qrl_getFilterLogs of those of the
+    // block.
+    refuseInstalledRange(criteria);
     const latest = await this.getLatestBlockNumber();
+    const one: bigint = (global as any).BigInt(1);
     return this._registerFilter({
       type: "log",
       criteria,
       minimumBlock: resolveInstalledFilterMinimum(criteria.fromBlock),
-      nextBlock: resolveInstalledFilterStart(criteria.fromBlock, latest),
+      // It tells of the logs to come, and of none that are there already.
+      nextBlock: latest + one,
       deadline: this._filterDeadline(),
     });
   }
@@ -931,15 +929,15 @@ export class KorythosNode extends EventEmitter {
       return fresh;
     }
 
-    const toBlock = resolveLogFilterBlock(
-      filter.criteria.toBlock,
-      latest,
+    // The logs of the blocks that came since it was last asked, of those
+    // among them that the filter is from and to.
+    const minedTo = minBigInt(
+      numberOfBlockTag(filter.criteria.toBlock) ?? latest,
       latest
     );
-    const minedTo = minBigInt(toBlock.number, latest);
     const logs: RpcLogOutput[] = [];
     for (
-      let number = filter.nextBlock;
+      let number = maxBigInt(filter.nextBlock, filter.minimumBlock);
       // tslint:disable-next-line:strict-comparisons
       number <= minedTo;
       number += one
@@ -949,16 +947,7 @@ export class KorythosNode extends EventEmitter {
         logs.push(...formatMatchingLogs(block, filter.criteria));
       }
     }
-    // tslint:disable-next-line:strict-comparisons
-    if (filter.nextBlock <= minedTo) {
-      filter.nextBlock = minedTo + one;
-    }
-    // tslint:disable-next-line:strict-comparisons
-    if (toBlock.includesPending && filter.nextBlock <= latest + one) {
-      logs.push(
-        ...formatMatchingLogs(await this.getPendingBlock(), filter.criteria)
-      );
-    }
+    filter.nextBlock = latest + one;
     return logs;
   }
 
@@ -969,10 +958,10 @@ export class KorythosNode extends EventEmitter {
     if (filter === undefined) {
       return undefined;
     }
+    // As to go-qrl, a filter of blocks or of transactions is no filter to
+    // ask the logs of.
     if (filter.type !== "log") {
-      throw new InvalidArgumentsError(
-        "QRL getFilterLogs is only supported for log filters"
-      );
+      return undefined;
     }
     return this.getLogs(filter.criteria);
   }
@@ -986,34 +975,33 @@ export class KorythosNode extends EventEmitter {
       return formatMatchingLogs(block, filter);
     }
 
-    const latest = await this.getLatestBlockNumber();
-    const zero: bigint = (global as any).BigInt(0);
-    const one: bigint = (global as any).BigInt(1);
-    const fromBlock = resolveLogFilterBlock(filter.fromBlock, zero, latest);
-    const toBlock =
-      filter.toBlock === undefined && filter.fromBlock === "pending"
-        ? { number: latest + one, includesPending: true }
-        : resolveLogFilterBlock(filter.toBlock, latest, latest);
+    // As go-qrl has it: from the latest block to the latest block, unless
+    // the filter says otherwise. Blocks named by their numbers have to be in
+    // their order, and the block that is being made has no logs to ask for.
+    const first = numberOfBlockTag(filter.fromBlock);
+    const last = numberOfBlockTag(filter.toBlock);
     // tslint:disable-next-line:strict-comparisons
-    if (fromBlock.number > toBlock.number) {
-      return [];
+    if (first !== undefined && last !== undefined && first > last) {
+      throw new InvalidInputError("invalid block range params");
+    }
+    if (filter.fromBlock === "pending" || filter.toBlock === "pending") {
+      throw new InvalidInputError("pending logs are not supported");
     }
 
+    const latest = await this.getLatestBlockNumber();
+    const one: bigint = (global as any).BigInt(1);
+    const fromBlock = resolveLogFilterBlock(filter.fromBlock, latest);
+    const toBlock = minBigInt(
+      resolveLogFilterBlock(filter.toBlock, latest),
+      latest
+    );
     const logs: RpcLogOutput[] = [];
-    for (
-      let number = fromBlock.number;
-      // tslint:disable-next-line:strict-comparisons
-      number <= toBlock.number && number <= latest;
-      number += one
-    ) {
+    // tslint:disable-next-line:strict-comparisons
+    for (let number = fromBlock; number <= toBlock; number += one) {
       const block = await this.getBlockByNumber(number);
       if (block !== undefined) {
         logs.push(...formatMatchingLogs(block, filter));
       }
-    }
-    // tslint:disable-next-line:strict-comparisons
-    if (toBlock.includesPending && fromBlock.number <= latest + one) {
-      logs.push(...formatMatchingLogs(await this.getPendingBlock(), filter));
     }
     return logs;
   }
@@ -1032,34 +1020,14 @@ export class KorythosNode extends EventEmitter {
   }
 
   public newLogsSubscription(criteria: QRLLogFilter): bigint {
-    if (criteria.blockHash !== undefined) {
-      throw new InvalidArgumentsError(
-        "QRL log subscriptions do not support blockHash criteria"
-      );
-    }
-
-    refuseUnsettledTags(criteria);
-    const from = parseSubscriptionBound(criteria.fromBlock, "fromBlock");
-    const to = parseSubscriptionBound(criteria.toBlock, "toBlock");
-    if (from.kind === "latest" && to.kind === "number") {
-      throw new InvalidArgumentsError(
-        "QRL log subscription has an invalid block range"
-      );
-    }
-    if (from.kind === "number" && to.kind === "number") {
-      // tslint:disable-next-line:strict-comparisons
-      if (from.value > to.value) {
-        throw new InvalidArgumentsError(
-          "QRL log subscription fromBlock cannot be greater than toBlock"
-        );
-      }
-    }
-
+    // The blocks of a subscription are held to what those of an installed
+    // filter are, as in go-qrl, where the two are made by the same code.
+    refuseInstalledRange(criteria);
     return this._registerSubscription({
       type: "logs",
       criteria,
-      fromBound: from.kind === "number" ? from.value : undefined,
-      toBound: to.kind === "number" ? to.value : undefined,
+      fromBound: numberOfBlockTag(criteria.fromBlock),
+      toBound: numberOfBlockTag(criteria.toBlock),
     });
   }
 
@@ -2405,7 +2373,7 @@ export class KorythosNode extends EventEmitter {
       if (filter.type === "log") {
         // tslint:disable-next-line:strict-comparisons
         if (filter.nextBlock > latest + one) {
-          filter.nextBlock = maxBigInt(filter.minimumBlock, latest + one);
+          filter.nextBlock = latest + one;
         }
         continue;
       }

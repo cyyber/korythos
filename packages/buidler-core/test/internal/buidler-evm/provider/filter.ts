@@ -1,17 +1,21 @@
 import { assert } from "chai";
 import { keccak_256, keccak_512 } from "js-sha3";
 
-import { InvalidArgumentsError } from "../../../../src/internal/buidler-evm/provider/errors";
+import {
+  InvalidArgumentsError,
+  InvalidInputError,
+} from "../../../../src/internal/buidler-evm/provider/errors";
 import {
   bloomFilter,
   collectMatchingLogs,
   filterLogs,
   LATEST_BLOCK,
   matchesLogFilter,
+  numberOfBlockTag,
   parseLogFilter,
   QRL_FILTER_DEADLINE_MS,
+  refuseInstalledRange,
   resolveInstalledFilterMinimum,
-  resolveInstalledFilterStart,
   resolveLogFilterBlock,
   serializeLogCriteria,
   topicMatched,
@@ -199,16 +203,74 @@ describe("QRL filters", function () {
     );
   });
 
-  it("Resolves installed filter and pending block boundaries", function () {
-    const latest = bigint(5);
-    assert.deepEqual(resolveLogFilterBlock("pending", bigint(0), latest), {
-      number: bigint(6),
-      includesPending: true,
-    });
-    assert.equal(resolveInstalledFilterStart("latest", latest), bigint(6));
-    assert.equal(resolveInstalledFilterMinimum("latest"), bigint(0));
+  it("Resolves the blocks of a query and of an installed filter", function () {
+    const latest = bigint(40);
+    // A query that names no block means the latest, as in go-qrl.
+    for (const [value, number] of [
+      [undefined, 40],
+      ["latest", 40],
+      ["safe", 40],
+      ["finalized", 32],
+      ["earliest", 0],
+      [bigint(7), 7],
+      [bigint(99), 99],
+    ] as Array<[any, number]>) {
+      assert.equal(
+        String(resolveLogFilterBlock(value, latest)),
+        String(number)
+      );
+    }
+    assert.equal(String(resolveInstalledFilterMinimum("latest")), "0");
+    assert.equal(String(resolveInstalledFilterMinimum(undefined)), "0");
+    assert.equal(String(resolveInstalledFilterMinimum("earliest")), "0");
+    assert.equal(String(resolveInstalledFilterMinimum(bigint(6))), "6");
+    assert.equal(String(numberOfBlockTag("earliest")), "0");
+    assert.equal(String(numberOfBlockTag(bigint(6))), "6");
+    assert.isUndefined(numberOfBlockTag("latest"));
+    assert.isUndefined(numberOfBlockTag(undefined));
     assert.equal(QRL_FILTER_DEADLINE_MS, 300000);
     assert.isTrue(topicMatched([new Set([TOPIC])], [TOPIC]));
+  });
+
+  it("Installs a filter of the blocks go-qrl installs one of", function () {
+    // Of the logs to come; from a number on; from a number to another that
+    // is not before it. A filter of a block by its hash names no blocks.
+    for (const criteria of [
+      {},
+      { fromBlock: "latest", toBlock: "latest" },
+      { fromBlock: "earliest" },
+      { fromBlock: bigint(5) },
+      { fromBlock: bigint(5), toBlock: "latest" },
+      { fromBlock: bigint(5), toBlock: bigint(5) },
+      { fromBlock: "earliest", toBlock: bigint(9) },
+    ] as any[]) {
+      assert.doesNotThrow(() => refuseInstalledRange(criteria));
+    }
+    for (const criteria of [
+      { toBlock: bigint(5) },
+      { fromBlock: "latest", toBlock: "earliest" },
+      { fromBlock: bigint(5), toBlock: bigint(4) },
+      { fromBlock: "safe" },
+      { toBlock: "finalized" },
+      { fromBlock: bigint(5), toBlock: "safe" },
+    ] as any[]) {
+      assert.throws(
+        () => refuseInstalledRange(criteria),
+        InvalidInputError,
+        "invalid block range params"
+      );
+    }
+    for (const criteria of [
+      { fromBlock: "pending" },
+      { toBlock: "pending" },
+      { fromBlock: bigint(5), toBlock: "pending" },
+    ] as any[]) {
+      assert.throws(
+        () => refuseInstalledRange(criteria),
+        InvalidInputError,
+        "pending logs are not supported"
+      );
+    }
   });
 });
 

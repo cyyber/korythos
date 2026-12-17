@@ -209,6 +209,24 @@ block 0 until block 32 is mined, block 32 until block 64 is, and so on. A
 filter or a subscription cannot start or end at `safe` or `finalized`
 (`invalid block range params`); `qrl_getLogs` can.
 
+`qrl_getLogs` answers for the blocks a go-qrl node answers for: from the
+latest block to the latest block, unless the filter names others. So a
+filter that names no `fromBlock` has the logs of the latest block only, and
+`fromBlock: "earliest"` asks for those of every block. Blocks that are named
+by their numbers have to be in their order (`invalid block range params`),
+and the block that is being made has no logs to ask for (`pending logs are
+not supported`).
+
+A filter that is installed with `qrl_newFilter`, and a `logs` subscription,
+tell of the logs of the blocks that come after they are made, and of none
+that were there before. They can be of the logs to come, of those of the
+blocks from a number on, or of those from a number to another that is not
+before it: anything else is refused (`invalid block range params`), as on a
+go-qrl node. `qrl_getFilterLogs` answers what `qrl_getLogs` answers for the
+blocks of the filter. A filter of one block by its `blockHash` can be
+installed too: it tells of the logs to come, and `qrl_getFilterLogs` answers
+the logs of that block.
+
 As a go-qrl node does, `korythosqrvm` refuses a transaction that could pay
 more than 1 Quanta in fees: its gas limit times its `maxFeePerGas`. At the
 fee of a new chain that is a gas limit of five million. It answers
@@ -583,6 +601,8 @@ are pending.
   any case of its letters, which is not held to its checksum, a quantity or
   some bytes of no digits at all. `qrl_getBlockByNumber` and
   `qrl_getBlockByHash` want their second parameter, as on a go-qrl node.
+- The names of filters and of subscriptions count up from `0x1`. Those of a
+  go-qrl node are 16 bytes it draws at random.
 - A go-qrl node signs the transaction it sends for one of its accounts, and
   so does `korythosqrvm` for an account that is configured with its `seed`.
   An account without a seed still sends, which a go-qrl node has no way to

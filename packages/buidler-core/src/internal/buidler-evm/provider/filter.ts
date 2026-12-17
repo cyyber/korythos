@@ -2,7 +2,7 @@ import { keccak_512 } from "js-sha3";
 
 import { toQrlChecksumAddress } from "../../qrl/address";
 
-import { InvalidArgumentsError, InvalidInputError } from "./errors";
+import { InvalidInputError } from "./errors";
 import {
   LogAddress,
   LogTopics,
@@ -52,10 +52,6 @@ export type QRLSubscription =
       fromBound?: bigint;
       toBound?: bigint;
     };
-
-export type QRLSubscriptionBound =
-  | { kind: "latest" }
-  | { kind: "number"; value: bigint };
 
 export interface FilterCriteria {
   fromBlock: bigint;
@@ -111,103 +107,75 @@ export function serializeLogCriteria(
   };
 }
 
-export function parseSubscriptionBound(
-  value: OptionalBlockTag,
-  name: string
-): QRLSubscriptionBound {
-  if (value === undefined || value === "latest") {
-    return { kind: "latest" };
-  }
-  if (value === "earliest") {
-    return { kind: "number", value: BIGINT_ZERO };
-  }
-  if (value === "pending") {
-    throw new InvalidArgumentsError(
-      `qrl_subscribe logs ${name} cannot be 'pending'`
-    );
-  }
-  if (value === "safe" || value === "finalized") {
-    throw new InvalidInputError("invalid block range params");
-  }
-  return { kind: "number", value };
-}
-
 /**
- * As go-qrl does, refuses a filter that is installed, or a subscription,
- * from or to the safe or the finalized block: those are blocks to ask about,
- * as qrl_getLogs does, and not ones to wait for.
+ * Refuses the blocks of a filter that is to be installed as go-qrl refuses
+ * them. It takes a filter of the logs to come, one of the blocks from a
+ * number to another that is not before it, and one from a number on. A
+ * filter of a block by its hash names no blocks, and is one of the logs to
+ * come.
  */
-export function refuseUnsettledTags(criteria: {
+export function refuseInstalledRange(criteria: {
   fromBlock?: OptionalBlockTag;
   toBlock?: OptionalBlockTag;
 }): void {
-  for (const value of [criteria.fromBlock, criteria.toBlock]) {
-    if (value === "safe" || value === "finalized") {
-      throw new InvalidInputError("invalid block range params");
-    }
+  const from = criteria.fromBlock ?? "latest";
+  const to = criteria.toBlock ?? "latest";
+  if (from === "pending" || to === "pending") {
+    throw new InvalidInputError("pending logs are not supported");
   }
+  if (from === "latest" && to === "latest") {
+    return;
+  }
+  const first = numberOfBlockTag(from);
+  const last = numberOfBlockTag(to);
+  if (
+    first !== undefined &&
+    // tslint:disable-next-line:strict-comparisons
+    (to === "latest" || (last !== undefined && last >= first))
+  ) {
+    return;
+  }
+  throw new InvalidInputError("invalid block range params");
 }
 
-export interface ResolvedLogFilterBlock {
-  number: bigint;
-  includesPending: boolean;
+/**
+ * The number a filter names a block by, where it names it by one: `earliest`
+ * is block 0. The other tags name a block that moves.
+ */
+export function numberOfBlockTag(value: OptionalBlockTag): bigint | undefined {
+  return value === "earliest"
+    ? BIGINT_ZERO
+    : typeof value === "bigint"
+    ? value
+    : undefined;
 }
 
+/**
+ * The number of the block a query of logs names. One that names none means
+ * the latest, as in go-qrl, and so does `safe` on a chain that mines by
+ * itself. The block that is being made has no logs to ask for: a query that
+ * names it is refused before this.
+ */
 export function resolveLogFilterBlock(
-  value: OptionalBlockTag,
-  fallback: bigint,
-  latest: bigint
-): ResolvedLogFilterBlock {
-  if (value === undefined) {
-    return { number: fallback, includesPending: false };
-  }
-  if (value === "latest") {
-    return { number: latest, includesPending: false };
-  }
-  if (value === "pending") {
-    return { number: latest + BIGINT_ONE, includesPending: true };
-  }
-  if (value === "earliest") {
-    return { number: BIGINT_ZERO, includesPending: false };
-  }
-  if (value === "safe") {
-    return { number: latest, includesPending: false };
-  }
-  if (value === "finalized") {
-    return { number: finalizedBlockNumber(latest), includesPending: false };
-  }
-  return { number: value, includesPending: false };
-}
-
-export function resolveInstalledFilterStart(
   value: OptionalBlockTag,
   latest: bigint
 ): bigint {
-  if (value === undefined || value === "latest" || value === "pending") {
-    return latest + BIGINT_ONE;
-  }
   if (value === "earliest") {
     return BIGINT_ZERO;
   }
-  if (value === "safe" || value === "finalized") {
-    throw new InvalidInputError("invalid block range params");
+  if (value === "finalized") {
+    return finalizedBlockNumber(latest);
   }
-  return value;
+  return typeof value === "bigint" ? value : latest;
 }
 
+/**
+ * The first block an installed filter can tell a log of, as go-qrl has it:
+ * the one it starts from, if it names it by a number. It tells of the logs
+ * that come after it is installed, and of none that were there before.
+ */
 export function resolveInstalledFilterMinimum(value: OptionalBlockTag): bigint {
-  if (
-    value === undefined ||
-    value === "latest" ||
-    value === "pending" ||
-    value === "earliest"
-  ) {
-    return BIGINT_ZERO;
-  }
-  if (value === "safe" || value === "finalized") {
-    throw new InvalidInputError("invalid block range params");
-  }
-  return value;
+  return numberOfBlockTag(value) ?? BIGINT_ZERO;
 }
 
 export function maxBigInt(left: bigint, right: bigint): bigint {

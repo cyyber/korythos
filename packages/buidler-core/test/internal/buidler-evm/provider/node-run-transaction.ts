@@ -678,6 +678,10 @@ describe("Korythos QRL node transactions", function () {
       addresses: [logger.toString()],
       topics: [new Set([`0x${Buffer.from(topic).toString("hex")}`])],
     });
+    const fromTheFirst = await node.newFilter({
+      fromBlock: "earliest",
+      addresses: [logger.toString()],
+    });
 
     await node.runTransaction(estimationTx(100_000, logger), "sender");
     const first = await node.getFilterChanges(filterId);
@@ -689,9 +693,134 @@ describe("Korythos QRL node transactions", function () {
 
     await node.runTransaction(estimationTx(100_000, other), "sender");
     assert.deepEqual(await node.getFilterChanges(filterId), []);
-    const all = await node.getFilterLogs(filterId);
+    // As in go-qrl, the logs of a filter are those of the blocks it names:
+    // the latest one, if it names none.
+    assert.deepEqual(await node.getFilterLogs(filterId), []);
+    const all = await node.getFilterLogs(fromTheFirst);
     assert.lengthOf(all!, 1);
     assert.equal(all![0].address, logger.toString());
+    assert.equal(all![0].blockNumber, "0x1");
+  });
+
+  it("Tells of the logs to come, and of none that were there, as go-qrl does", async function () {
+    const logger = { toString: () => `Q${"31".repeat(64)}` };
+    const runtime = createRuntime(async (options) => ({
+      ...runTxResult(),
+      logs: [
+        {
+          address: options.tx.to,
+          topics: [],
+          data: new Uint8Array([42]),
+          removed: false,
+        },
+      ],
+    }));
+    const node = await KorythosNode.create(runtime, {
+      accounts: [{ address: "sender" }],
+    });
+    const send = () =>
+      node.runTransaction(estimationTx(100_000, logger), "sender");
+    const blocksOf = (logs: any[] | undefined) =>
+      logs!.map((log) => parseInt(log.blockNumber, 16));
+    const addresses = [logger.toString()];
+
+    await send();
+    await send();
+    // Installed once two blocks have a log each.
+    const fromTheFirst = await node.newFilter({
+      fromBlock: bigint(1),
+      addresses,
+    });
+    const upToTheThird = await node.newFilter({
+      fromBlock: bigint(1),
+      toBlock: bigint(3),
+      addresses,
+    });
+    const ofABlock = await node.newFilter({
+      blockHash: (await node.getBlockByNumber(bigint(2)))!.hash(),
+      addresses,
+    });
+    await send();
+    await send();
+
+    assert.deepEqual(blocksOf(await node.getFilterChanges(fromTheFirst)), [
+      3,
+      4,
+    ]);
+    assert.deepEqual(blocksOf(await node.getFilterChanges(fromTheFirst)), []);
+    assert.deepEqual(blocksOf(await node.getFilterLogs(fromTheFirst)), [
+      1,
+      2,
+      3,
+      4,
+    ]);
+    assert.deepEqual(blocksOf(await node.getFilterChanges(upToTheThird)), [3]);
+    assert.deepEqual(blocksOf(await node.getFilterLogs(upToTheThird)), [
+      1,
+      2,
+      3,
+    ]);
+    // A filter of a block by its hash tells of the logs to come as one that
+    // names no block does, and is asked for the logs of that block.
+    assert.deepEqual(blocksOf(await node.getFilterChanges(ofABlock)), [3, 4]);
+    assert.deepEqual(blocksOf(await node.getFilterLogs(ofABlock)), [2]);
+
+    // What is asked for at once, with no filter installed.
+    const asked = async (filter: any) =>
+      blocksOf(await node.getLogs({ addresses, ...filter }));
+    assert.deepEqual(await asked({}), [4]);
+    assert.deepEqual(await asked({ fromBlock: "latest" }), [4]);
+    assert.deepEqual(await asked({ fromBlock: "earliest" }), [1, 2, 3, 4]);
+    assert.deepEqual(await asked({ fromBlock: bigint(2) }), [2, 3, 4]);
+    assert.deepEqual(await asked({ toBlock: bigint(3) }), []);
+    assert.deepEqual(await asked({ toBlock: bigint(99) }), [4]);
+    assert.deepEqual(await asked({ fromBlock: bigint(99) }), []);
+    assert.deepEqual(await asked({ fromBlock: "safe" }), [4]);
+    assert.deepEqual(await asked({ fromBlock: "finalized" }), [1, 2, 3, 4]);
+    assert.deepEqual(
+      await asked({ fromBlock: bigint(2), toBlock: bigint(3) }),
+      [2, 3]
+    );
+    await assertRejects(
+      () => node.getLogs({ fromBlock: bigint(3), toBlock: bigint(2) }),
+      "invalid block range params"
+    );
+    for (const filter of [{ fromBlock: "pending" }, { toBlock: "pending" }]) {
+      await assertRejects(
+        () => node.getLogs(filter as any),
+        "pending logs are not supported"
+      );
+      await assertRejects(
+        () => node.newFilter(filter as any),
+        "pending logs are not supported"
+      );
+    }
+    await assertRejects(
+      () => node.newFilter({ toBlock: bigint(3) }),
+      "invalid block range params"
+    );
+
+    // A subscription is held to what an installed filter is.
+    assert.throws(
+      () => node.newLogsSubscription({ fromBlock: "pending" }),
+      "pending logs are not supported"
+    );
+    assert.throws(
+      () => node.newLogsSubscription({ toBlock: bigint(3) }),
+      "invalid block range params"
+    );
+    assert.throws(
+      () => node.newLogsSubscription({ fromBlock: "safe" }),
+      "invalid block range params"
+    );
+    for (const criteria of [
+      {},
+      { fromBlock: bigint(2) },
+      { fromBlock: bigint(2), toBlock: bigint(9) },
+      { blockHash: new Uint8Array(64).fill(1) },
+    ]) {
+      assert.equal(typeof node.newLogsSubscription(criteria), "bigint");
+    }
   });
 
   it("Polls new block hashes and resets the cursor after a revert", async function () {
@@ -765,16 +894,14 @@ describe("Korythos QRL node transactions", function () {
     }
   });
 
-  it("Uninstalls filters and rejects getFilterLogs for non-log filters", async function () {
+  it("Uninstalls filters and has no logs of a filter that is not of logs", async function () {
     const node = await KorythosNode.create(
       createRuntime(async () => runTxResult())
     );
     const blockFilter = await node.newBlockFilter();
 
-    await assertRejects(
-      () => node.getFilterLogs(blockFilter),
-      "QRL getFilterLogs is only supported for log filters"
-    );
+    // To go-qrl it is no filter to ask the logs of: `filter not found`.
+    assert.isUndefined(await node.getFilterLogs(blockFilter));
     assert.isTrue(node.uninstallFilter(blockFilter));
     assert.isFalse(node.uninstallFilter(blockFilter));
     assert.isUndefined(await node.getFilterChanges(blockFilter));
