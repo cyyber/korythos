@@ -1519,7 +1519,7 @@ describe("Korythos QRVM provider", function () {
 
     // A slot is named in the answer as it was asked for: one given whole as
     // it was given, any other as a number.
-    const named = async (...slots: string[]) =>
+    const named = async (...slots: Array<string | null>) =>
       (await prove(store, slots, "latest")).storageProof.map((slot: any) => [
         slot.key,
         slot.value,
@@ -1534,6 +1534,21 @@ describe("Korythos QRVM provider", function () {
       ["0x0", "0x7"],
     ]);
     assert.deepEqual((await prove(store, null, "latest")).storageProof, []);
+    // A null where a slot goes is a slot of no digits, as go-qrl reads it.
+    assert.deepEqual(await named(null, "0x1"), [
+      ["0x0", "0x7"],
+      ["0x1", "0x2a"],
+    ]);
+    for (const params of [
+      [store, null],
+      [store, null, "latest"],
+      [store, null, null],
+    ]) {
+      assert.equal(
+        parseInt(await provider.send("qrl_getStorageAt", params), 16),
+        7
+      );
+    }
 
     // Without a block, or with null for it, the proof is of the latest one.
     assert.deepEqual(await prove(store, ["0x0"]), {

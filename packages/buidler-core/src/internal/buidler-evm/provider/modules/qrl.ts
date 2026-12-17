@@ -998,7 +998,7 @@ export class QrlModule {
     const given = params[1] ?? [];
     if (
       !Array.isArray(given) ||
-      given.some((slot) => typeof slot !== "string")
+      given.some((slot) => slot !== null && typeof slot !== "string")
     ) {
       throw new InvalidArgumentsError(
         "invalid argument 1: storage keys must be a list of hex strings"
@@ -1009,7 +1009,8 @@ export class QrlModule {
         `too many storage keys requested (max ${MAX_PROOF_STORAGE_KEYS}, got ${given.length})`
       );
     }
-    const slots = given.map(parseStorageSlot);
+    // A null among the slots is a slot of no digits to go-qrl: slot 0.
+    const slots = given.map((slot) => parseStorageSlot(slot ?? ""));
     const [rest, hash] = takeOptionalBlockParam(params, 2);
     const block =
       hash ??
@@ -1096,8 +1097,9 @@ export class QrlModule {
     params: any[]
   ): [Uint8Array, Uint8Array, BlockParam] {
     const [rest, block] = takeOptionalBlockParam(params, 2);
+    // A null where the slot goes is a slot of no digits to go-qrl: slot 0.
     const [address, key, tag] = validateParams(
-      rest,
+      rest[1] === null ? [rest[0], "", ...rest.slice(2)] : rest,
       rpcAddress,
       rpcStorageKey,
       optionalBlockTag
