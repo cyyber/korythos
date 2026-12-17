@@ -233,10 +233,21 @@ describe("Korythos QRVM provider, the debug methods of go-qrl", function () {
       const none = await refusal(method);
       assert.equal(none.message, "missing value for required argument 0");
       assert.equal(none.code, -32602);
-      const many = await refusal(method, "0x1", "0x2");
+      const many = await refusal(
+        method,
+        method === "debug_getRawTransaction" ? MISSING : "0x1",
+        "0x2"
+      );
       assert.equal(many.message, "too many arguments, want at most 1");
       assert.equal(many.code, -32602);
     }
+    // As in go-qrl, what cannot be read comes before what is too many.
+    const unread = await refusal("debug_getRawTransaction", "0x1", "0x2");
+    assert.equal(
+      unread.message,
+      "invalid argument 0: json: cannot unmarshal hex string of odd length into Go value of type common.Hash512"
+    );
+    assert.equal(unread.code, -32602);
   });
 
   it("traces the transactions of a block, as go-qrl does", async () => {

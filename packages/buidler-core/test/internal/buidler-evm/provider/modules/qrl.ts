@@ -314,13 +314,37 @@ describe("QRL module", function () {
       await module.processRequest("qrl_getStorageAt", [ADDRESS, "0x01"]),
       "0x".concat("05".repeat(64))
     );
-    await assertRejects(
-      () =>
-        module.processRequest("qrl_getStorageAt", [
-          ADDRESS,
-          "0x".concat("03".repeat(65)),
-        ]),
-      InvalidArgumentsError
+    // As go-qrl reads a slot: hex digits, with 0x or without, an odd count
+    // of them too, and none for slot 0.
+    for (const slot of ["0x1", "1", "0X01", "", "0x", "0x0", null]) {
+      assert.equal(
+        await module.processRequest("qrl_getStorageAt", [ADDRESS, slot]),
+        "0x".concat("05".repeat(64))
+      );
+    }
+    // A slot that is none is refused once the block is found, as an error
+    // of the request and not of its parameters.
+    for (const [slot, words] of [
+      [
+        "0x".concat("03".repeat(65)),
+        "hex string too long, want at most 64 bytes",
+      ],
+      ["0xzz", "hex string invalid"],
+      ["nope", "hex string invalid"],
+    ]) {
+      const refusal = await captureError(() =>
+        module.processRequest("qrl_getStorageAt", [ADDRESS, slot])
+      );
+      assert.instanceOf(refusal, InvalidInputError);
+      assert.equal(refusal.message, `unable to decode storage key: ${words}`);
+    }
+    const unread = await captureError(() =>
+      module.processRequest("qrl_getStorageAt", [ADDRESS, 5])
+    );
+    assert.instanceOf(unread, InvalidArgumentsError);
+    assert.equal(
+      unread.message,
+      "invalid argument 1: json: cannot unmarshal number into Go value of type string"
     );
   });
 
@@ -355,6 +379,7 @@ describe("QRL module", function () {
     const module = createModule();
     const latest = await module.processRequest("qrl_getBlockByNumber", [
       "latest",
+      false,
     ]);
     const expanded = await module.processRequest("qrl_getBlockByHash", [
       BLOCK_HASH,
@@ -368,6 +393,7 @@ describe("QRL module", function () {
     assert.equal(expanded.transactions[0].hash, TRANSACTION_HASH);
     const pending = await module.processRequest("qrl_getBlockByNumber", [
       "pending",
+      false,
     ]);
     assert.equal(pending.number, "0x8");
     // As from go-qrl: the pending block has no hash and no miner yet.
@@ -388,7 +414,7 @@ describe("QRL module", function () {
       "0x1"
     );
     assert.isNull(
-      await module.processRequest("qrl_getBlockByHash", [UNKNOWN_HASH])
+      await module.processRequest("qrl_getBlockByHash", [UNKNOWN_HASH, false])
     );
   });
 
@@ -399,7 +425,7 @@ describe("QRL module", function () {
       transactions,
       withdrawals,
       ...header
-    } = await module.processRequest("qrl_getBlockByNumber", ["latest"]);
+    } = await module.processRequest("qrl_getBlockByNumber", ["latest", false]);
 
     assert.deepEqual(
       await module.processRequest("qrl_getHeaderByNumber", ["latest"]),

@@ -864,12 +864,12 @@ describe("Korythos QRVM provider", function () {
       ],
       [
         [1, "soon", []],
-        'invalid argument 1: "soon" is not a block number, "earliest", "latest" or "pending"',
+        "invalid argument 1: hex string without 0x prefix",
         -32602,
       ],
       [
         [1, "latest", 50],
-        "invalid argument 2: reward percentiles must be a list of numbers",
+        "invalid argument 2: json: cannot unmarshal number into Go value of type []float64",
         -32602,
       ],
       [[1, "latest", [], 1], "too many arguments, want at most 3", -32602],

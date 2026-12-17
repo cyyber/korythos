@@ -88,9 +88,22 @@ describe("QRL fee history", function () {
     assert.deepEqual(parseRewardPercentiles([]), []);
     assert.deepEqual(parseRewardPercentiles([0, 50.5, 100]), [0, 50.5, 100]);
 
-    for (const value of [50, "50", {}, ["50"], [null], undefined]) {
+    // As Go reads a list of numbers: a null among them leaves a 0.
+    assert.deepEqual(parseRewardPercentiles([null, 50]), [0, 50]);
+
+    for (const value of [50, "50", {}, ["50"], undefined]) {
       assert.throws(() => parseRewardPercentiles(value), InvalidArgumentsError);
     }
+    assert.throws(
+      () => parseRewardPercentiles(["50"]),
+      InvalidArgumentsError,
+      "invalid argument 2: json: cannot unmarshal string into Go value of type float64"
+    );
+    assert.throws(
+      () => parseRewardPercentiles(50),
+      InvalidArgumentsError,
+      "invalid argument 2: json: cannot unmarshal number into Go value of type []float64"
+    );
   });
 
   it("refuses the percentiles go-qrl refuses, in its words", function () {

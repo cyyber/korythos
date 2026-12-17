@@ -20,15 +20,19 @@ import {
   blockTag as rpcBlockTag,
   OptionalBlockTag,
   optionalBlockTag,
-  optionalBoolean,
+  readParam,
   RpcAccessList,
   rpcAddress,
+  rpcBlock,
+  rpcBoolean,
   rpcCallRequest,
   RpcCallRequest,
   rpcData,
+  rpcFilterId,
   rpcHash,
-  rpcQuantity,
-  rpcStorageKey,
+  rpcIndex,
+  rpcString,
+  rpcStrings,
   rpcSubscribeRequest,
   RpcSubscribeRequest,
   rpcTransactionRequest,
@@ -436,15 +440,15 @@ export class QrlModule {
 
   // As in go-qrl, the block may be named by its hash too.
   private _createAccessListParams(params: any[]): [RpcCallRequest, BlockParam] {
-    if (params.length > 2) {
-      throw new InvalidArgumentsError("too many arguments, want at most 2");
-    }
-    const [rest, block] = takeBlockParam(callAndBlockOf(params), 1);
+    const [rest, block] = takeBlockParam(callAndBlockOf(params.slice(0, 2)), 1);
     const [request, tag] = validateParams(
       rest,
       rpcCallRequest,
       optionalBlockTag
     );
+    if (params.length > 2) {
+      throw new InvalidArgumentsError("too many arguments, want at most 2");
+    }
     return [request, block ?? tag];
   }
 
@@ -598,24 +602,26 @@ export class QrlModule {
   // As go-qrl does, it wants all three: the number of blocks, the last of
   // them, and the percentiles, which may be null.
   private _feeHistoryParams(params: any[]): [bigint, BlockTag, number[]] {
+    // As go-qrl reads them: one by one, and then is one too many.
+    const missing = new InvalidArgumentsError(
+      `missing value for required argument ${params.length}`
+    );
+    if (params.length < 1) {
+      throw missing;
+    }
+    const count = parseFeeHistoryBlockCount(params[0]);
+    if (params.length < 2) {
+      throw missing;
+    }
+    const newest = readParam(rpcBlockTag, params[1], 1);
+    if (params.length < 3) {
+      throw missing;
+    }
+    const percentiles = parseRewardPercentiles(params[2]);
     if (params.length > 3) {
       throw new InvalidArgumentsError("too many arguments, want at most 3");
     }
-    if (params.length < 3) {
-      throw new InvalidArgumentsError(
-        `missing value for required argument ${params.length}`
-      );
-    }
-    const blockCount = parseFeeHistoryBlockCount(params[0]);
-    const newestBlock = rpcBlockTag.decode(params[1]);
-    if (newestBlock.isLeft()) {
-      throw new InvalidArgumentsError(
-        `invalid argument 1: ${JSON.stringify(
-          params[1]
-        )} is not a block number, "earliest", "latest" or "pending"`
-      );
-    }
-    return [blockCount, newestBlock.value, parseRewardPercentiles(params[2])];
+    return [count, newest, percentiles];
   }
 
   /**
@@ -775,7 +781,7 @@ export class QrlModule {
   private _getBlockByHashParams(
     params: any[]
   ): [Uint8Array, boolean | undefined] {
-    return validateParams(params, rpcHash, optionalBoolean);
+    return validateParams(params, rpcHash, rpcBoolean);
   }
 
   private async _getBlockByHashAction(
@@ -793,7 +799,7 @@ export class QrlModule {
   private _getBlockByNumberParams(
     params: any[]
   ): [BlockTag, boolean | undefined] {
-    return validateParams(params, rpcBlockTag, optionalBoolean);
+    return validateParams(params, rpcBlockTag, rpcBoolean);
   }
 
   private async _getBlockByNumberAction(
@@ -810,11 +816,8 @@ export class QrlModule {
 
   // As in go-qrl, the block is named by its number, a tag or its hash.
   private _getBlockReceiptsParams(params: any[]): [BlockTag | Uint8Array] {
-    const [rest, block] = takeBlockParam(params, 0);
-    if (block !== undefined && params.length === 1) {
-      return [block];
-    }
-    return validateParams(rest, rpcBlockTag);
+    const [block] = validateParams(params, rpcBlock);
+    return [block];
   }
 
   /**
@@ -923,7 +926,7 @@ export class QrlModule {
   // qrl_getFilterChanges
 
   private _getFilterChangesParams(params: any[]): [bigint] {
-    return validateParams(params, rpcQuantity);
+    return validateParams(params, rpcFilterId);
   }
 
   private async _getFilterChangesAction(
@@ -931,7 +934,7 @@ export class QrlModule {
   ): Promise<string[] | RpcLogOutput[]> {
     const changes = await this._node.getFilterChanges(filterId);
     if (changes === undefined) {
-      throw new InvalidInputError("QRL filter not found");
+      throw new InvalidInputError("filter not found");
     }
     return changes;
   }
@@ -939,7 +942,7 @@ export class QrlModule {
   // qrl_getFilterLogs
 
   private _getFilterLogsParams(params: any[]): [bigint] {
-    return validateParams(params, rpcQuantity);
+    return validateParams(params, rpcFilterId);
   }
 
   private async _getFilterLogsAction(
@@ -947,7 +950,7 @@ export class QrlModule {
   ): Promise<RpcLogOutput[]> {
     const logs = await this._node.getFilterLogs(filterId);
     if (logs === undefined) {
-      throw new InvalidInputError("QRL filter not found");
+      throw new InvalidInputError("filter not found");
     }
     return logs;
   }
@@ -955,10 +958,7 @@ export class QrlModule {
   // qrl_getLogs
 
   private _getLogsParams(params: any[]): [QRLLogFilter] {
-    if (params.length !== 1) {
-      throw new InvalidArgumentsError("qrl_getLogs expects one filter object");
-    }
-    return [parseLogFilter(params[0])];
+    return [parseLogFilter(oneFilterOf(params))];
   }
 
   private async _getLogsAction(filter: QRLLogFilter): Promise<RpcLogOutput[]> {
@@ -987,37 +987,23 @@ export class QrlModule {
   private _getProofParams(
     params: any[]
   ): [Uint8Array, StorageSlotParam[], BlockParam] {
+    // As go-qrl reads them: one by one, and then is one too many.
+    const address = readParam(rpcAddress, params[0], 0);
+    // A null among the slots is a slot of no digits to go-qrl: slot 0.
+    const given = readParam(rpcStrings, params[1], 1);
+    const [rest, hash] = takeOptionalBlockParam(params, 2);
+    const block =
+      hash ??
+      (rest[2] === undefined ? undefined : readParam(rpcBlockTag, rest[2], 2));
     if (params.length > 3) {
       throw new InvalidArgumentsError("too many arguments, want at most 3");
-    }
-    if (params.length < 2) {
-      throw new InvalidArgumentsError(
-        `missing value for required argument ${params.length}`
-      );
-    }
-    const [address] = validateParams([params[0]], rpcAddress);
-    const given = params[1] ?? [];
-    if (
-      !Array.isArray(given) ||
-      given.some((slot) => slot !== null && typeof slot !== "string")
-    ) {
-      throw new InvalidArgumentsError(
-        "invalid argument 1: storage keys must be a list of hex strings"
-      );
     }
     if (given.length > MAX_PROOF_STORAGE_KEYS) {
       throw new InvalidArgumentsError(
         `too many storage keys requested (max ${MAX_PROOF_STORAGE_KEYS}, got ${given.length})`
       );
     }
-    // A null among the slots is a slot of no digits to go-qrl: slot 0.
-    const slots = given.map((slot) => parseStorageSlot(slot ?? ""));
-    const [rest, hash] = takeOptionalBlockParam(params, 2);
-    const block =
-      hash ??
-      (rest[2] === undefined
-        ? undefined
-        : validateParams([rest[2]], rpcBlockTag)[0]);
+    const slots = given.map((slot) => parseStorageSlot(slot));
     return [address, slots, block];
   }
 
@@ -1094,15 +1080,13 @@ export class QrlModule {
 
   // qrl_getStorageAt
 
-  private _getStorageAtParams(
-    params: any[]
-  ): [Uint8Array, Uint8Array, BlockParam] {
+  private _getStorageAtParams(params: any[]): [Uint8Array, string, BlockParam] {
     const [rest, block] = takeOptionalBlockParam(params, 2);
-    // A null where the slot goes is a slot of no digits to go-qrl: slot 0.
+    // go-qrl reads the slot as a string, and a null as one of no digits.
     const [address, key, tag] = validateParams(
-      rest[1] === null ? [rest[0], "", ...rest.slice(2)] : rest,
+      rest,
       rpcAddress,
-      rpcStorageKey,
+      rpcString,
       optionalBlockTag
     );
     return [address, key, block ?? tag];
@@ -1110,10 +1094,20 @@ export class QrlModule {
 
   private async _getStorageAtAction(
     addressBytes: Uint8Array,
-    key: Uint8Array,
+    slot: string,
     block: BlockParam
   ): Promise<string> {
     const state = await this._stateOf(block);
+    // As go-qrl does, the slot is looked at once the block is found: hex
+    // digits, with or without 0x, up to 64 bytes of them.
+    let key: Uint8Array;
+    try {
+      key = parseStorageSlot(slot).key;
+    } catch (error) {
+      throw new InvalidInputError(
+        `unable to decode storage key: ${(error as Error).message}`
+      );
+    }
     const address = this._config.addressFromBytes(addressBytes);
     const value = state.usePendingState
       ? await this._node.getPendingStorageAt(address, key)
@@ -1126,7 +1120,7 @@ export class QrlModule {
   private _getTransactionByBlockHashAndIndexParams(
     params: any[]
   ): [Uint8Array, bigint] {
-    return validateParams(params, rpcHash, rpcQuantity);
+    return validateParams(params, rpcHash, rpcIndex);
   }
 
   private async _getTransactionByBlockHashAndIndexAction(
@@ -1144,7 +1138,7 @@ export class QrlModule {
   private _getTransactionByBlockNumberAndIndexParams(
     params: any[]
   ): [BlockTag, bigint] {
-    return validateParams(params, rpcBlockTag, rpcQuantity);
+    return validateParams(params, rpcBlockTag, rpcIndex);
   }
 
   private async _getTransactionByBlockNumberAndIndexAction(
@@ -1237,12 +1231,7 @@ export class QrlModule {
   // qrl_newFilter
 
   private _newFilterParams(params: any[]): [QRLLogFilter] {
-    if (params.length !== 1) {
-      throw new InvalidArgumentsError(
-        "qrl_newFilter expects one filter object"
-      );
-    }
-    return [parseLogFilter(params[0])];
+    return [parseLogFilter(oneFilterOf(params))];
   }
 
   private async _newFilterAction(filter: QRLLogFilter): Promise<string> {
@@ -1349,7 +1338,8 @@ export class QrlModule {
   // qrl_signTransaction
 
   private _signTransactionParams(params: any[]): [RpcCallRequest] {
-    if (params[0] === undefined || params[0] === null) {
+    // A null is a request of nothing to go-qrl, which then lacks its gas.
+    if (params[0] === undefined) {
       throw new InvalidArgumentsError("missing value for required argument 0");
     }
     return validateParams(params, rpcCallRequest);
@@ -1438,7 +1428,7 @@ export class QrlModule {
 
       case "logs":
         return numberToRpcQuantity(
-          this._node.newLogsSubscription(parseLogFilter(options ?? {}))
+          this._node.newLogsSubscription(parseLogFilter(options ?? {}, 1))
         );
     }
   }
@@ -1456,7 +1446,7 @@ export class QrlModule {
   // qrl_uninstallFilter
 
   private _uninstallFilterParams(params: any[]): [bigint] {
-    return validateParams(params, rpcQuantity);
+    return validateParams(params, rpcFilterId);
   }
 
   private async _uninstallFilterAction(filterId: bigint): Promise<boolean> {
@@ -1466,7 +1456,7 @@ export class QrlModule {
   // qrl_unsubscribe
 
   private _unsubscribeParams(params: any[]): [bigint] {
-    return validateParams(params, rpcQuantity);
+    return validateParams(params, rpcFilterId);
   }
 
   private async _unsubscribeAction(subscriptionId: bigint): Promise<boolean> {
@@ -2116,6 +2106,20 @@ interface StorageSlotParam {
  * without 0x, of up to 64 bytes. As go-qrl does, the answer names a slot
  * that was given whole as it was given, and any other as a number.
  */
+// The filter of a method that takes one and nothing else, as go-qrl counts
+// what a method is given.
+function oneFilterOf(params: any[]): unknown {
+  if (params.length === 0) {
+    throw new InvalidArgumentsError("missing value for required argument 0");
+  }
+  if (params.length > 1) {
+    // What cannot be read is refused before what is one too many.
+    parseLogFilter(params[0]);
+    throw new InvalidArgumentsError("too many arguments, want at most 1");
+  }
+  return params[0];
+}
+
 function parseStorageSlot(slot: string): StorageSlotParam {
   let digits = /^0[xX]/.test(slot) ? slot.slice(2) : slot;
   if (digits.length % 2 === 1) {

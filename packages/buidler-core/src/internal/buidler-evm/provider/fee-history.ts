@@ -1,4 +1,5 @@
 import { InvalidArgumentsError, InvalidInputError } from "./errors";
+import { readParam, rpcFloats } from "./input";
 
 // tslint:disable only-korythos-error strict-comparisons
 
@@ -33,9 +34,10 @@ export function parseFeeHistoryBlockCount(value: unknown): bigint {
     }
   }
 
+  // go-qrl says what it was given as the request had it.
   throw new InvalidArgumentsError(
     `invalid argument 0: invalid hex or decimal integer ${JSON.stringify(
-      typeof value === "string" ? value : String(value)
+      typeof value === "string" ? value : JSON.stringify(value)
     )}`
   );
 }
@@ -45,18 +47,7 @@ export function parseFeeHistoryBlockCount(value: unknown): bigint {
  * a list of numbers, and null for none.
  */
 export function parseRewardPercentiles(value: unknown): number[] {
-  if (value === null) {
-    return [];
-  }
-  if (
-    !Array.isArray(value) ||
-    value.some((item) => typeof item !== "number" || !Number.isFinite(item))
-  ) {
-    throw new InvalidArgumentsError(
-      "invalid argument 2: reward percentiles must be a list of numbers"
-    );
-  }
-  return value;
+  return readParam(rpcFloats, value, 2);
 }
 
 /**

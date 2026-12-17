@@ -1,11 +1,6 @@
 import { Block } from "./blockchain";
-import { InvalidArgumentsError, InvalidInputError } from "./errors";
-import {
-  BlockTag,
-  blockTag as rpcBlockTag,
-  rpcHash,
-  validateParams,
-} from "./input";
+import { InvalidInputError } from "./errors";
+import { BlockTag, readParam, rpcBlock } from "./input";
 import { AccountOverride, BlockOverrides } from "./overrides";
 
 // tslint:disable only-korythos-error strict-comparisons
@@ -43,60 +38,23 @@ export const PENDING_STATE: StateBlock = { usePendingState: true };
 /** How a request names the block it asks about: a number, a tag or a hash. */
 export type BlockParam = BlockTag | Uint8Array | undefined;
 
-const BLOCK_HASH_BYTES = 64;
-
-function isBlockHash(value: unknown): boolean {
-  return typeof value === "string" && value.length === 2 + 2 * BLOCK_HASH_BYTES;
-}
-
 /**
  * Takes the block out of the parameters of a method that go-qrl lets name it
  * by its hash too: as the hash itself, or as an object with `blockHash` or
- * with `blockNumber`, as EIP-1898 has it.
+ * with `blockNumber`, as EIP-1898 has it. It is read as go-qrl reads it, and
+ * what go-qrl refuses is refused in its words.
  *
  * Answers the parameters without it, for what reads the others, and the
- * block. A block named by a number or a tag in the plain way is left where
- * it is, and nothing is answered for it.
+ * block. Nothing is answered for a block that was left out.
  */
 export function takeBlockParam(
   params: any[],
   index: number
 ): [any[], BlockParam] {
-  const value = params[index];
-  let block: BlockParam;
-  if (value === null) {
-    // What go-qrl says of a null where it reads a block.
-    throw new InvalidArgumentsError(
-      `invalid argument ${index}: must specify either BlockHash or BlockNumber`
-    );
-  }
-  if (isBlockHash(value)) {
-    block = validateParams([value], rpcHash)[0];
-  } else if (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value)
-  ) {
-    const hasHash = value.blockHash !== undefined && value.blockHash !== null;
-    const hasNumber =
-      value.blockNumber !== undefined && value.blockNumber !== null;
-    if (hasHash && hasNumber) {
-      throw new InvalidArgumentsError(
-        `invalid argument ${index}: cannot specify both BlockHash and BlockNumber, choose one or the other`
-      );
-    }
-    if (!hasHash && !hasNumber) {
-      throw new InvalidArgumentsError(
-        `invalid argument ${index}: must specify either BlockHash or BlockNumber`
-      );
-    }
-    block = hasHash
-      ? validateParams([value.blockHash], rpcHash)[0]
-      : validateParams([value.blockNumber], rpcBlockTag)[0];
-  } else {
+  if (params[index] === undefined) {
     return [params, undefined];
   }
-
+  const block = readParam(rpcBlock, params[index], index);
   const rest = params.slice();
   rest[index] = undefined;
   return [rest, block];

@@ -1,19 +1,19 @@
 import { assert } from "chai";
-import * as t from "io-ts";
 
 import { InvalidArgumentsError } from "../../../../src/internal/buidler-evm/provider/errors";
 import {
   blockTag,
-  logTopics,
   optionalBlockTag,
-  optionalBoolean,
+  readParam,
   rpcAddress,
+  rpcBlock,
+  rpcBoolean,
   rpcCallRequest,
   rpcData,
+  rpcFilterRequest,
   rpcHash,
   rpcQuantity,
-  rpcStorageKey,
-  rpcTopic,
+  rpcString,
   rpcTransactionRequest,
   validateParams,
 } from "../../../../src/internal/buidler-evm/provider/input";
@@ -21,7 +21,6 @@ import {
 const QRL_ADDRESS = `Q${"1".repeat(128)}`;
 const RPC_HASH = `0x${"2".repeat(128)}`;
 const RPC_TOPIC = `0x${"3".repeat(128)}`;
-const RPC_STORAGE_KEY = `0x${"4".repeat(128)}`;
 const bigint = (value: string | number): bigint =>
   (global as any).BigInt(value);
 
@@ -67,7 +66,7 @@ describe("validateParams", function () {
         Uint8Array.from(Buffer.from(QRL_ADDRESS.slice(1), "hex")),
       ]);
 
-      assert.deepEqual(validateParams([RPC_HASH, true], rpcHash, t.boolean), [
+      assert.deepEqual(validateParams([RPC_HASH, true], rpcHash, rpcBoolean), [
         Uint8Array.from(Buffer.from(RPC_HASH.slice(2), "hex")),
         true,
       ]);
@@ -124,59 +123,207 @@ describe("validateParams", function () {
 
     it("Uses 64-byte hashes and 64-byte QRL topics", function () {
       const shortValue = `0x${"2".repeat(64)}`;
+      const topic = Uint8Array.from(Buffer.from(RPC_TOPIC.slice(2), "hex"));
 
-      assert.deepEqual(validateParams([RPC_TOPIC], rpcTopic), [
-        Uint8Array.from(Buffer.from(RPC_TOPIC.slice(2), "hex")),
-      ]);
-      assert.doesNotThrow(() => validateParams([[RPC_TOPIC]], logTopics));
       assert.deepEqual(validateParams([RPC_HASH], rpcHash), [
         Uint8Array.from(Buffer.from(RPC_HASH.slice(2), "hex")),
       ]);
       assert.throws(
-        () => validateParams([shortValue], rpcTopic),
-        InvalidArgumentsError
+        () => validateParams([shortValue], rpcHash),
+        InvalidArgumentsError,
+        "invalid argument 0: hex string has length 64, want 128 for common.Hash512"
+      );
+
+      // The topics of a filter: one, any of some, or any at all.
+      assert.deepEqual(
+        readParam(rpcFilterRequest, { topics: [RPC_TOPIC] }, 0).topics,
+        [topic]
+      );
+      assert.deepEqual(
+        readParam(rpcFilterRequest, { topics: [null, [RPC_TOPIC]] }, 0).topics,
+        [null, [topic]]
       );
       assert.throws(
-        () => validateParams([shortValue], rpcHash),
-        InvalidArgumentsError
+        () => readParam(rpcFilterRequest, { topics: [shortValue] }, 0),
+        InvalidArgumentsError,
+        "invalid argument 0: hex has invalid length 32 after decoding; expected 64 for topic"
       );
     });
 
-    it("Validates block lookup params and storage keys", function () {
-      assert.deepEqual(validateParams(["latest"], blockTag, optionalBoolean), [
-        "latest",
-        undefined,
-      ]);
+    it("Validates block lookup params", function () {
       assert.deepEqual(
-        validateParams(["0x2", true], blockTag, optionalBoolean),
-        [bigint(2), true]
+        validateParams(["latest", false], blockTag, rpcBoolean),
+        ["latest", false]
       );
-      assert.deepEqual(validateParams([RPC_STORAGE_KEY], rpcStorageKey), [
-        Uint8Array.from(Buffer.from(RPC_STORAGE_KEY.slice(2), "hex")),
+      assert.deepEqual(validateParams(["0x2", true], blockTag, rpcBoolean), [
+        bigint(2),
+        true,
       ]);
-
-      // Like go-qrl, a shorter key is padded on the left to 64 bytes. The 0x
-      // prefix is optional and the number of digits may be odd.
-      const slotOne = new Uint8Array(64);
-      slotOne[63] = 1;
-      for (const key of ["0x01", "0x1", "0X1", "1", `0x${"0".repeat(63)}1`]) {
-        assert.deepEqual(validateParams([key], rpcStorageKey), [slotOne]);
-      }
-      for (const key of ["0x", "", "0x0"]) {
-        assert.deepEqual(validateParams([key], rpcStorageKey), [
-          new Uint8Array(64),
-        ]);
-      }
-      assert.deepEqual(validateParams([`0x${"4".repeat(64)}`], rpcStorageKey), [
-        Uint8Array.from(Buffer.from("0".repeat(64) + "4".repeat(64), "hex")),
+      // As to go-qrl, a null is a bool that says no, and no bool is missing.
+      assert.deepEqual(validateParams(["0x2", null], blockTag, rpcBoolean), [
+        bigint(2),
+        false,
       ]);
+      assert.throws(
+        () => validateParams(["latest"], blockTag, rpcBoolean),
+        InvalidArgumentsError,
+        "missing value for required argument 1"
+      );
+    });
 
-      for (const key of [`0x${"4".repeat(130)}`, "0xzz", "0x 1", 1]) {
+    it("Refuses a parameter in the words of go-qrl", function () {
+      const refused = (type: any, value: unknown, words: string) =>
         assert.throws(
-          () => validateParams([key], rpcStorageKey),
-          InvalidArgumentsError
+          () => readParam(type, value, 3),
+          InvalidArgumentsError,
+          `invalid argument 3: ${words}`
         );
+      const unmarshal = "json: cannot unmarshal";
+
+      refused(
+        rpcAddress,
+        5,
+        `${unmarshal} non-string into Go value of type common.Address`
+      );
+      refused(
+        rpcAddress,
+        "0x12",
+        `${unmarshal} hex string without Q prefix into Go value of type common.Address`
+      );
+      refused(
+        rpcAddress,
+        "Q12",
+        "hex string has length 2, want 128 for common.Address"
+      );
+      refused(
+        rpcHash,
+        `0x${"zz".repeat(64)}`,
+        `${unmarshal} invalid hex string into Go value of type common.Hash512`
+      );
+      refused(
+        rpcData,
+        "0x1",
+        `${unmarshal} hex string of odd length into Go value of type hexutil.Bytes`
+      );
+      refused(
+        rpcQuantity,
+        "0x00",
+        `${unmarshal} hex number with leading zero digits into Go value of type hexutil.Uint64`
+      );
+      refused(
+        rpcQuantity,
+        `0x1${"0".repeat(16)}`,
+        `${unmarshal} hex number > 64 bits into Go value of type hexutil.Uint64`
+      );
+      refused(
+        rpcBoolean,
+        "true",
+        `${unmarshal} string into Go value of type bool`
+      );
+      refused(rpcString, 5, `${unmarshal} number into Go value of type string`);
+      refused(blockTag, "5", "hex string without 0x prefix");
+      refused(blockTag, "0x", 'hex string "0x"');
+      refused(blockTag, "0xffffffffffffffff", "block number larger than int64");
+      refused(
+        rpcBlock,
+        { blockNumber: "0x1", blockHash: RPC_HASH },
+        "cannot specify both BlockHash and BlockNumber, choose one or the other"
+      );
+      refused(rpcBlock, {}, "must specify either BlockHash or BlockNumber");
+
+      // A field of a request is named with the request it is of.
+      refused(
+        rpcCallRequest,
+        { to: 5 },
+        `${unmarshal} non-string into Go struct field TransactionArgs.to of type common.Address`
+      );
+      refused(
+        rpcCallRequest,
+        { accessList: [{ address: QRL_ADDRESS, storageKeys: [5] }] },
+        `${unmarshal} non-string into Go struct field TransactionArgs.accessList.storageKeys of type common.Hash512`
+      );
+      refused(
+        rpcCallRequest,
+        { accessList: [{ address: QRL_ADDRESS }] },
+        "missing required field 'storageKeys' for AccessTuple"
+      );
+      refused(
+        rpcCallRequest,
+        [],
+        `${unmarshal} array into Go value of type qrlapi.TransactionArgs`
+      );
+      refused(
+        rpcFilterRequest,
+        { blockHash: RPC_HASH, fromBlock: "0x1" },
+        "cannot specify both BlockHash and FromBlock/ToBlock, choose one or the other"
+      );
+      refused(
+        rpcFilterRequest,
+        { address: [QRL_ADDRESS, 5] },
+        "non-string address at index 1"
+      );
+      refused(
+        rpcFilterRequest,
+        { topics: [[], [], [], [], []] },
+        "exceed max topics"
+      );
+    });
+
+    it("Reads what go-qrl reads", function () {
+      // An address in any case of its letters, and a null as nothing.
+      assert.deepEqual(
+        readParam(rpcAddress, `Q${"aB".repeat(64)}`, 0),
+        new Uint8Array(64).fill(0xab)
+      );
+      assert.deepEqual(readParam(rpcData, "", 0), new Uint8Array(0));
+      assert.equal(String(readParam(rpcQuantity, "", 0)), "0");
+      assert.equal(readParam(rpcString, null, 0), "");
+      assert.deepEqual(readParam(rpcCallRequest, null, 0), {} as any);
+      assert.equal(String(readParam(blockTag, "0X10", 0)), "16");
+      for (const tag of [
+        "earliest",
+        "latest",
+        "pending",
+        "safe",
+        "finalized",
+      ]) {
+        assert.equal(String(readParam(blockTag, tag, 0)), tag);
       }
+      assert.deepEqual(
+        readParam(rpcBlock, { blockHash: RPC_HASH }, 0),
+        Uint8Array.from(Buffer.from(RPC_HASH.slice(2), "hex"))
+      );
+      assert.equal(String(readParam(rpcBlock, { blockNumber: "0x2" }, 0)), "2");
+      // The fields of a request are known by their names in any case.
+      assert.deepEqual(
+        readParam(rpcCallRequest, { GAS: "0x5208" }, 0).gas,
+        bigint(21000)
+      );
+    });
+
+    it("Reads the parameters in their order, as go-qrl does", function () {
+      // What cannot be read comes before what is too many, and that before
+      // what is missing.
+      assert.throws(
+        () => validateParams([5, "extra"], rpcHash),
+        InvalidArgumentsError,
+        "invalid argument 0: json: cannot unmarshal non-string into Go value of type common.Hash512"
+      );
+      assert.throws(
+        () => validateParams([RPC_HASH, "extra"], rpcHash),
+        InvalidArgumentsError,
+        "too many arguments, want at most 1"
+      );
+      assert.throws(
+        () => validateParams([5], rpcHash, rpcBoolean),
+        InvalidArgumentsError,
+        "invalid argument 0: json: cannot unmarshal non-string into Go value of type common.Hash512"
+      );
+      assert.throws(
+        () => validateParams([], rpcHash, rpcBoolean),
+        InvalidArgumentsError,
+        "missing value for required argument 0"
+      );
     });
 
     it("Decodes QRL transaction fee and gas fields", function () {
@@ -270,7 +417,8 @@ describe("validateParams", function () {
 
       // They are neither checked nor read: the request names no gas limit.
       assert.isUndefined(request.gas);
-      assert.equal(request.gasLimit, "0x5208");
+      assert.isUndefined(request.gasLimit);
+      assert.isUndefined(request.gasPrice);
     });
   });
 });

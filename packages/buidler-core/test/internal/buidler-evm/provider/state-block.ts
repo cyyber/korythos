@@ -117,11 +117,24 @@ describe("QRL state block", function () {
       ];
     };
 
-    // By a number or a tag in the plain way: left for what reads the rest.
-    for (const plain of ["0x5", "latest", undefined, 5, "0x1234"]) {
-      assert.deepEqual(taken(["a", plain], 1), [["a", plain], undefined]);
-    }
+    // By a number or a tag in the plain way.
+    assert.deepEqual(taken(["a", "0x5"], 1), [["a", undefined], "#5"]);
+    assert.deepEqual(taken(["a", "0x1234"], 1), [["a", undefined], "#4660"]);
+    assert.deepEqual(taken(["a", "latest"], 1), [["a", undefined], "latest"]);
+    // One that was left out is none.
+    assert.deepEqual(taken(["a", undefined], 1), [["a", undefined], undefined]);
     assert.deepEqual(taken(["a"], 1), [["a"], undefined]);
+    // What is neither is refused as go-qrl refuses it.
+    assert.throws(
+      () => takeBlockParam(["a", 5], 1),
+      InvalidArgumentsError,
+      "invalid argument 1: json: cannot unmarshal number into Go value of type string"
+    );
+    assert.throws(
+      () => takeBlockParam(["a", "5"], 1),
+      InvalidArgumentsError,
+      "invalid argument 1: hex string without 0x prefix"
+    );
     // A null is no block, to go-qrl.
     assert.throws(
       () => takeBlockParam(["a", null], 1),
@@ -180,7 +193,14 @@ describe("QRL state block", function () {
     const HASH = `0x${"0a".repeat(64)}`;
     const taken = (params: any[], index: number) => {
       const [rest, block] = takeOptionalBlockParam(params, index);
-      return [rest, block instanceof Uint8Array ? hex(block) : block];
+      return [
+        rest,
+        block instanceof Uint8Array
+          ? hex(block)
+          : typeof block === "bigint"
+          ? `#${(block as bigint).toString()}`
+          : block,
+      ];
     };
 
     assert.deepEqual(taken(["a", null], 1), [["a", undefined], undefined]);
@@ -190,12 +210,12 @@ describe("QRL state block", function () {
     ]);
     // A null that is not where the block goes is left where it is.
     assert.deepEqual(taken(["a", null, "latest"], 2), [
-      ["a", null, "latest"],
-      undefined,
+      ["a", null, undefined],
+      "latest",
     ]);
     // What is no null is taken as of any other method.
     assert.deepEqual(taken(["a"], 1), [["a"], undefined]);
-    assert.deepEqual(taken(["a", "0x5"], 1), [["a", "0x5"], undefined]);
+    assert.deepEqual(taken(["a", "0x5"], 1), [["a", undefined], "#5"]);
     assert.deepEqual(taken(["a", HASH], 1), [["a", undefined], HASH]);
     assert.deepEqual(taken(["a", { blockHash: HASH }], 1), [
       ["a", undefined],

@@ -570,9 +570,19 @@ are pending.
 - A method that is given too many parameters or too few says what go-qrl
   says: `too many arguments, want at most 2`,
   `missing value for required argument 0`. A parameter that cannot be read
-  is refused with the code of go-qrl, `-32602`, and where this page does not
-  say otherwise in other words: `Errors encountered in param 0: …` where a
-  go-qrl node says `invalid argument 0: …`.
+  is refused in the words of go-qrl too, with its code `-32602`:
+  `invalid argument 0: json: cannot unmarshal non-string into Go value of
+  type common.Address`, `invalid argument 1: hex string without 0x prefix`,
+  `invalid argument 0: json: cannot unmarshal hex number with leading zero
+  digits into Go struct field TransactionArgs.gas of type hexutil.Uint64`.
+  The parameters are read as go-qrl reads them. They are read in their
+  order, so the first that cannot be read is the one that is refused, and
+  that before one that is too many. A `null` is what Go makes of one: no
+  block where the block may be left out, `false`, a request of nothing. And
+  what go-qrl reads without asking more of it is read here: an address in
+  any case of its letters, which is not held to its checksum, a quantity or
+  some bytes of no digits at all. `qrl_getBlockByNumber` and
+  `qrl_getBlockByHash` want their second parameter, as on a go-qrl node.
 - A go-qrl node signs the transaction it sends for one of its accounts, and
   so does `korythosqrvm` for an account that is configured with its `seed`.
   An account without a seed still sends, which a go-qrl node has no way to

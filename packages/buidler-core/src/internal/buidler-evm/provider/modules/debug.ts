@@ -8,6 +8,7 @@ import {
   BlockTag,
   blockTag as rpcBlockTag,
   optionalBlockTag,
+  readParam,
   rpcAddress,
   rpcCallRequest,
   RpcCallRequest,
@@ -93,7 +94,7 @@ export class DebugModule {
 
       case "debug_dumpBlock":
         return this._dumpBlockAction(
-          blockNumberParam(takeParams(params, 1, 1), 0)
+          atMost(params, 1, blockNumberParam(params, 0))
         );
 
       case "debug_getAccessibleState":
@@ -112,23 +113,25 @@ export class DebugModule {
         );
 
       case "debug_getRawBlock":
-        return this._getRawBlockAction(blockParamOf(takeParams(params, 1, 1)));
+        return this._getRawBlockAction(atMost(params, 1, blockParamOf(params)));
 
       case "debug_getRawHeader":
-        return this._getRawHeaderAction(blockParamOf(takeParams(params, 1, 1)));
+        return this._getRawHeaderAction(
+          atMost(params, 1, blockParamOf(params))
+        );
 
       case "debug_getRawReceipts":
         return this._getRawReceiptsAction(
-          blockParamOf(takeParams(params, 1, 1))
+          atMost(params, 1, blockParamOf(params))
         );
 
       case "debug_getRawTransaction":
         return this._getRawTransactionAction(
-          ...validateParams(takeParams(params, 1, 1), rpcHash)
+          ...validateParams(params, rpcHash)
         );
 
       case "debug_getBadBlocks":
-        takeParams(params, 0, 0);
+        validateParams(params);
         // The local network makes its blocks itself: none of them is bad.
         return [];
 
@@ -138,9 +141,7 @@ export class DebugModule {
         );
 
       case "debug_preimage":
-        return this._preimageAction(
-          ...validateParams(takeParams(params, 1, 1), rpcHash)
-        );
+        return this._preimageAction(...validateParams(params, rpcHash));
 
       case "debug_setHead":
         return this._setHeadAction(...this._setHeadParams(params));
@@ -299,18 +300,15 @@ export class DebugModule {
   private _accountRangeParams(
     params: any[]
   ): [BlockParam, Uint8Array, number, boolean, boolean] {
-    takeParams(params, 6, 6);
-    const [start] = validateParams([params[1]], rpcData);
+    const block = blockParamOf(params);
+    const start = readParam(rpcData, params[1], 1);
+    const most = intParam(params, 2, "int");
+    const skipCode = boolParam(params, 3);
+    const skipStorage = boolParam(params, 4);
     // The last one asks for the accounts whose address is not known too.
     // The local network knows the address of every account it has.
     boolParam(params, 5);
-    return [
-      blockParamOf(params),
-      start,
-      intParam(params, 2, "int"),
-      boolParam(params, 3),
-      boolParam(params, 4),
-    ];
+    return atMost(params, 6, [block, start, most, skipCode, skipStorage]);
   }
 
   // Some accounts of the state a block left, from the one `start` is the
@@ -358,16 +356,17 @@ export class DebugModule {
   private _storageRangeAtParams(
     params: any[]
   ): [BlockParam, number, Uint8Array, Uint8Array, number] {
-    takeParams(params, 5, 5);
-    const [address] = validateParams([params[2]], rpcAddress);
-    const [start] = validateParams([params[3]], rpcData);
-    return [
-      blockParamOf(params),
-      intParam(params, 1, "int"),
+    const block = blockParamOf(params);
+    const index = intParam(params, 1, "int");
+    const address = readParam(rpcAddress, params[2], 2);
+    const start = readParam(rpcData, params[3], 3);
+    return atMost(params, 5, [
+      block,
+      index,
       address,
       start,
       intParam(params, 4, "int"),
-    ];
+    ]);
   }
 
   // Some of the storage of an account as a transaction of a block found
@@ -416,13 +415,12 @@ export class DebugModule {
   private _getModifiedAccountsByNumberParams(
     params: any[]
   ): [number, number | undefined] {
-    takeParams(params, 1, 2);
-    return [
+    return atMost(params, 2, [
       intParam(params, 0, "uint64"),
       params[1] === undefined || params[1] === null
         ? undefined
         : intParam(params, 1, "uint64"),
-    ];
+    ]);
   }
 
   private async _getModifiedAccountsByNumberAction(
@@ -448,14 +446,13 @@ export class DebugModule {
   private _getModifiedAccountsByHashParams(
     params: any[]
   ): [Uint8Array, Uint8Array | undefined] {
-    takeParams(params, 1, 2);
-    const [start] = validateParams([params[0]], rpcHash);
-    return [
+    const start = readParam(rpcHash, params[0], 0);
+    return atMost(params, 2, [
       start,
       params[1] === undefined || params[1] === null
         ? undefined
-        : validateParams([params[1]], rpcHash)[0],
-    ];
+        : readParam(rpcHash, params[1], 1),
+    ]);
   }
 
   private async _getModifiedAccountsByHashAction(
@@ -536,13 +533,7 @@ export class DebugModule {
   // debug_setHead
 
   private _setHeadParams(params: any[]): [bigint] {
-    takeParams(params, 1, 1);
     // As go-qrl has it: the number of the block, in hex.
-    if (typeof params[0] !== "string") {
-      throw new InvalidArgumentsError(
-        "invalid argument 0: json: cannot unmarshal non-string into Go value of type hexutil.Uint64"
-      );
-    }
     return validateParams(params, rpcQuantity);
   }
 
@@ -556,8 +547,10 @@ export class DebugModule {
   // debug_getAccessibleState
 
   private _getAccessibleStateParams(params: any[]): [BlockTag, BlockTag] {
-    takeParams(params, 2, 2);
-    return [blockNumberParam(params, 0), blockNumberParam(params, 1)];
+    return atMost(params, 2, [
+      blockNumberParam(params, 0),
+      blockNumberParam(params, 1),
+    ]);
   }
 
   // The first block from one to another, the other not among them, that
@@ -614,8 +607,10 @@ export class DebugModule {
   private _traceBlockByNumberParams(
     params: any[]
   ): [BlockParam, QrlTraceConfig] {
-    takeParams(params, 1, 2);
-    return [blockNumberParam(params, 0), parseTraceConfig(params[1])];
+    return atMost(params, 2, [
+      blockNumberParam(params, 0),
+      parseTraceConfig(params[1]),
+    ]);
   }
 
   private async _traceBlockByNumberAction(
@@ -632,9 +627,8 @@ export class DebugModule {
   }
 
   private _hashAndConfigParams(params: any[]): [Uint8Array, QrlTraceConfig] {
-    takeParams(params, 1, 2);
-    const [hash] = validateParams([params[0]], rpcHash);
-    return [hash, parseTraceConfig(params[1])];
+    const hash = readParam(rpcHash, params[0], 0);
+    return atMost(params, 2, [hash, parseTraceConfig(params[1])]);
   }
 
   private async _traceBlockByHashAction(
@@ -649,9 +643,8 @@ export class DebugModule {
   }
 
   private _traceBlockParams(params: any[]): [Uint8Array, QrlTraceConfig] {
-    takeParams(params, 1, 2);
-    const [bytes] = validateParams([params[0]], rpcData);
-    return [bytes, parseTraceConfig(params[1])];
+    const bytes = readParam(rpcData, params[0], 0);
+    return atMost(params, 2, [bytes, parseTraceConfig(params[1])]);
   }
 
   // A block that is given as its bytes. As go-qrl does, it takes one the
@@ -746,9 +739,6 @@ export class DebugModule {
     AccountOverride[]?,
     BlockOverrides?
   ] {
-    if (params.length > 3) {
-      throw new InvalidArgumentsError("too many arguments, want at most 3");
-    }
     // The call and the block are read as those of a qrl_call: a null where
     // the block is names none, as in go-qrl, and the call is traced on the
     // latest block.
@@ -774,7 +764,7 @@ export class DebugModule {
       struct: "TraceCallConfig",
       path: [field],
     });
-    return [
+    return atMost(params, 3, [
       request,
       block ?? blockTag,
       traceConfig,
@@ -788,7 +778,7 @@ export class DebugModule {
         where("BlockOverrides"),
         this._config.addressFromBytes
       ),
-    ];
+    ]);
   }
 
   private async _traceCallAction(
@@ -842,9 +832,8 @@ export class DebugModule {
   }
 
   private _traceTransactionParams(params: any[]): [Uint8Array, QrlTraceConfig] {
-    takeParams(params, 1, 2);
-    const [hash] = validateParams([params[0]], rpcHash);
-    return [hash, parseTraceConfig(params[1])];
+    const hash = readParam(rpcHash, params[0], 0);
+    return atMost(params, 2, [hash, parseTraceConfig(params[1])]);
   }
 
   private async _traceTransactionAction(
@@ -895,21 +884,22 @@ export class DebugModule {
 }
 
 /**
- * The parameters of a method, as go-qrl takes them: it names the first one
- * that is missing, and says how many it takes when it is given more.
+ * What was read of the parameters of a method that takes no more than so
+ * many. As go-qrl does, what cannot be read of them is refused first, and
+ * then one that is too many.
  */
-function takeParams(params: any[], required: number, most: number): any[] {
+function atMost<T>(params: any[], most: number, read: T): T {
   if (params.length > most) {
     throw new InvalidArgumentsError(`too many arguments, want at most ${most}`);
   }
-  for (let index = 0; index < required; index++) {
-    if (params[index] === undefined || params[index] === null) {
-      throw new InvalidArgumentsError(
-        `missing value for required argument ${index}`
-      );
-    }
-  }
-  return params;
+  return read;
+}
+
+// What go-qrl says of a parameter a method wants and was not given.
+function missing(index: number): InvalidArgumentsError {
+  return new InvalidArgumentsError(
+    `missing value for required argument ${index}`
+  );
 }
 
 /**
@@ -917,8 +907,10 @@ function takeParams(params: any[], required: number, most: number): any[] {
  * EIP-1898 has it.
  */
 function blockParamOf(params: any[], index: number = 0): BlockParam {
-  const [rest, block] = takeBlockParam(params, index);
-  return block ?? validateParams([rest[index]], rpcBlockTag)[0];
+  if (params[index] === undefined) {
+    throw missing(index);
+  }
+  return takeBlockParam(params, index)[1];
 }
 
 /**
@@ -926,28 +918,7 @@ function blockParamOf(params: any[], index: number = 0): BlockParam {
  * nothing else: a hash is a number too large to be one of a block.
  */
 function blockNumberParam(params: any[], index: number): BlockTag {
-  const given = params[index];
-  // As go-qrl reads a number in hex, and in its order: first its digits,
-  // then how large it is.
-  if (typeof given === "string" && /^0x[0-9a-fA-F]+$/.test(given)) {
-    const refuse = (reason: string) =>
-      new InvalidArgumentsError(`invalid argument ${index}: ${reason}`);
-    if (given.length > 3 && given[2] === "0") {
-      throw refuse("hex number with leading zero digits");
-    }
-    const two: bigint = (global as any).BigInt(2);
-    const value: bigint = (global as any).BigInt(given);
-    // tslint:disable-next-line:strict-comparisons
-    if (value >= two ** (global as any).BigInt(64)) {
-      throw refuse("hex number > 64 bits");
-    }
-    // tslint:disable-next-line:strict-comparisons
-    if (value >= two ** (global as any).BigInt(63)) {
-      throw refuse("block number larger than int64");
-    }
-  }
-  const [block] = validateParams([given], rpcBlockTag);
-  return block;
+  return readParam(rpcBlockTag, params[index], index);
 }
 
 // What Go calls a JSON value it cannot read as the type it wants.
@@ -974,6 +945,13 @@ function intParam(
   type: "int" | "uint64"
 ): number {
   const value = params[index];
+  if (value === undefined) {
+    throw missing(index);
+  }
+  // A null leaves a number of Go as it is, which is 0.
+  if (value === null) {
+    return 0;
+  }
   if (
     typeof value !== "number" ||
     !Number.isSafeInteger(value) ||
@@ -990,11 +968,19 @@ function intParam(
 
 function boolParam(params: any[], index: number): boolean {
   const value = params[index];
+  if (value === undefined) {
+    throw missing(index);
+  }
+  // A null leaves a bool of Go as it is, which is false.
+  if (value === null) {
+    return false;
+  }
   if (typeof value !== "boolean") {
+    // Go says which number it was only where it reads a number.
     throw new InvalidArgumentsError(
-      `invalid argument ${index}: json: cannot unmarshal ${goJsonKind(
-        value
-      )} into Go value of type bool`
+      `invalid argument ${index}: json: cannot unmarshal ${
+        typeof value === "number" ? "number" : goJsonKind(value)
+      } into Go value of type bool`
     );
   }
   return value;
