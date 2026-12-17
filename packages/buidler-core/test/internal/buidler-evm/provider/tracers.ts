@@ -118,13 +118,13 @@ describe("Korythos QRVM provider, the tracers of go-qrl", function () {
       ).code,
       InvalidInputError.CODE
     );
-    assert.notInclude(
+    assert.equal(
       (
         await refusal("debug_traceTransaction", `0x${"ab".repeat(64)}`, {
           tracer: "nopeTracer",
         })
       ).message,
-      "nopeTracer"
+      "transaction not found"
     );
     await ask("qrl_mine");
     assert.deepEqual(

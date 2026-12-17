@@ -225,5 +225,7 @@
  "options of a call: options that cannot be read": {"error":{"code":-32000,"message":"json: cannot unmarshal array into Go struct field callTracerConfig.withLog of type bool"}},
  "options of a call that is refused: options that cannot be read": {"error":{"code":-32000,"message":"json: cannot unmarshal number into Go value of type native.callTracerConfig"}},
  "options of a block: options that cannot be read": {"error":{"code":-32000,"message":"json: cannot unmarshal string into Go struct field callTracerConfig.onlyTopCall of type bool"}},
- "options of a block: disableStack that is no boolean": {"error":{"code":-32602,"message":"invalid argument 1: json: cannot unmarshal string into Go struct field TraceConfig.Config.DisableStack of type bool"}}
+ "options of a block: disableStack that is no boolean": {"error":{"code":-32602,"message":"invalid argument 1: json: cannot unmarshal string into Go struct field TraceConfig.Config.DisableStack of type bool"}},
+ "a transaction that is not there": {"error":{"code":-32000,"message":"transaction not found"}},
+ "a transaction that is not there, with a tracer": {"error":{"code":-32000,"message":"transaction not found"}}
 }

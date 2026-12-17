@@ -439,7 +439,9 @@ export class KorythosNode extends EventEmitter {
   ): Promise<QrlTransactionReplayResult> {
     const receipt = await this.getTransactionReceipt(hash);
     if (receipt?.blockHash === undefined) {
-      throw new InvalidInputError("QRL transaction not found or not mined");
+      // As go-qrl says it of a transaction that is in no block, whether it
+      // is waiting to be mined or was never sent.
+      throw new InvalidInputError("transaction not found");
     }
 
     const block = await this.getBlockByHash(receipt.blockHash);

@@ -909,7 +909,7 @@ describe("Korythos QRL node transactions", function () {
 
     await assertRejects(
       () => node.replayTransaction(transaction.hash(), {}),
-      "QRL transaction not found or not mined"
+      "transaction not found"
     );
   });
 

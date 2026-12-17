@@ -734,5 +734,17 @@ export async function tracerAnswers(
     [main.blockNumber, { disableStack: "yes" }]
   );
 
+  // A transaction that is in no block has nothing to trace, whatever the
+  // trace was to be made with.
+  const unknown = `0x${"ab".repeat(64)}`;
+  await answer("a transaction that is not there", "debug_traceTransaction", [
+    unknown,
+  ]);
+  await answer(
+    "a transaction that is not there, with a tracer",
+    "debug_traceTransaction",
+    [unknown, { tracer: "callTracer", tracerConfig: 5, timeout: "soon" }]
+  );
+
   return answers;
 }
