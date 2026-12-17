@@ -165,7 +165,17 @@ export function createCallsAsTheyComeProvider(
   );
 }
 
-export function createSenderProvider(provider: IQrlProvider, from?: string) {
+/**
+ * Names the sender of a request that names none. It also holds the sender
+ * and the receiver to being addresses, with their checksum, before the
+ * request goes on: unless it is told to leave that to the node, as one that
+ * serves a node is, where the node says what it says of them.
+ */
+export function createSenderProvider(
+  provider: IQrlProvider,
+  from?: string,
+  checksAddresses: boolean = true
+) {
   let addresses = from === undefined ? undefined : [normalizeQrlAddress(from)];
 
   return wrapSend(provider, async (method: string, params: any[]) => {
@@ -192,7 +202,7 @@ export function createSenderProvider(provider: IQrlProvider, from?: string) {
         }
       }
 
-      if (tx !== undefined) {
+      if (tx !== undefined && checksAddresses) {
         validateTransactionAddress(tx.from);
         validateTransactionAddress(tx.to);
       }

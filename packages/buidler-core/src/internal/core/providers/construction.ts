@@ -71,6 +71,7 @@ export function wrapQrlProvider(
     createAutomaticGasProvider,
     createFixedGasPriceProvider,
     createFixedGasProvider,
+    DEFAULT_GAS_MULTIPLIER,
   } = require("./gas-providers");
 
   const { createChainIdValidationProvider } = require("./chainId");
@@ -86,16 +87,28 @@ export function wrapQrlProvider(
   }
 
   const belowSender = provider;
-  provider = createSenderProvider(provider, netConfig.from);
+  // A node says of a sender or a receiver that is no address what it says:
+  // a provider that serves one leaves them to it.
+  provider = createSenderProvider(provider, netConfig.from, !servesANode);
 
+  // A node gives a transaction that names no gas the gas it is estimated to
+  // need, and one that names no fee the fee it suggests, once it has seen
+  // who sends it: as a go-qrl node does. So a provider that serves a node
+  // leaves them to it, where the network is configured for nothing else,
+  // and the node refuses what it refuses in the order it does.
+  const multiplier = netConfig.gasMultiplier ?? DEFAULT_GAS_MULTIPLIER;
   if (netConfig.gas === undefined || netConfig.gas === "auto") {
-    provider = createAutomaticGasProvider(provider, netConfig.gasMultiplier);
+    if (!servesANode || multiplier !== DEFAULT_GAS_MULTIPLIER) {
+      provider = createAutomaticGasProvider(provider, netConfig.gasMultiplier);
+    }
   } else {
     provider = createFixedGasProvider(provider, netConfig.gas);
   }
 
   if (netConfig.gasPrice === undefined || netConfig.gasPrice === "auto") {
-    provider = createAutomaticGasPriceProvider(provider);
+    if (!servesANode) {
+      provider = createAutomaticGasPriceProvider(provider);
+    }
   } else {
     provider = createFixedGasPriceProvider(provider, netConfig.gasPrice);
   }

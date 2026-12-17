@@ -245,6 +245,66 @@ describe("createAutomaticGasPriceProvider", () => {
   });
 });
 
+describe("What is no request of a transaction", () => {
+  it("Should be left as it is, for the node to refuse", async () => {
+    const mockedProvider = new MockedProvider();
+    mockedProvider.setReturnValue("qrl_estimateGas", "0x5208");
+    mockedProvider.setReturnValue("qrl_maxPriorityFeePerGas", "0x1");
+    mockedProvider.setReturnValue("qrl_gasPrice", "0x9");
+
+    for (const provider of [
+      createAutomaticGasProvider(mockedProvider),
+      createAutomaticGasPriceProvider(mockedProvider),
+      createFixedGasProvider(mockedProvider, 21000),
+      createFixedGasPriceProvider(mockedProvider, 7),
+    ]) {
+      for (const params of [
+        ["nope"],
+        [5],
+        [null],
+        [[]],
+        [],
+        [{ to: QRL_TEST_ADDRESS }, "extra"],
+      ]) {
+        await provider.send("qrl_sendTransaction", params);
+        assert.deepEqual(
+          mockedProvider.getLatestParams("qrl_sendTransaction"),
+          JSON.parse(JSON.stringify(params))
+        );
+      }
+    }
+    assert.equal(mockedProvider.getNumberOfCalls("qrl_estimateGas"), 0);
+  });
+
+  it("Should estimate the gas of the request, and of nothing else", async () => {
+    const mockedProvider = new MockedProvider();
+    mockedProvider.setReturnValue("qrl_estimateGas", "0x5208");
+    const provider = createAutomaticGasProvider(mockedProvider);
+
+    await provider.send("qrl_sendTransaction", [{ to: QRL_TEST_ADDRESS }]);
+    assert.deepEqual(mockedProvider.getLatestParams("qrl_estimateGas"), [
+      { to: QRL_TEST_ADDRESS, gas: "0x5208" },
+    ]);
+  });
+
+  it("Should leave a tip that is no number for the node to refuse", async () => {
+    const mockedProvider = new MockedProvider();
+    mockedProvider.setReturnValue("qrl_getBlockByNumber", {
+      baseFeePerGas: "0x7",
+    });
+    const provider = createAutomaticGasPriceProvider(mockedProvider);
+
+    for (const tip of [{}, "nope", [], true]) {
+      await provider.send("qrl_sendTransaction", [
+        { to: QRL_TEST_ADDRESS, maxPriorityFeePerGas: tip },
+      ]);
+      assert.deepEqual(mockedProvider.getLatestParams("qrl_sendTransaction"), [
+        { to: QRL_TEST_ADDRESS, maxPriorityFeePerGas: tip },
+      ]);
+    }
+  });
+});
+
 describe("createFixedGasProvider", () => {
   const FIXED_GAS_LIMIT = 1233;
   let mockedProvider: MockedProvider;

@@ -17,7 +17,7 @@ export function createFixedGasProvider(
 
   return wrapSend(provider, async (method, params) => {
     if (method === "qrl_sendTransaction") {
-      const tx = params[0];
+      const tx = requestOf(params);
       if (tx !== undefined && tx.gas === undefined) {
         tx.gas = rpcGasLimit;
       }
@@ -35,7 +35,7 @@ export function createFixedGasPriceProvider(
 
   return wrapSend(provider, async (method, params) => {
     if (method === "qrl_sendTransaction") {
-      const tx = params[0];
+      const tx = requestOf(params);
       if (tx !== undefined && tx.maxFeePerGas === undefined) {
         tx.maxFeePerGas = rpcMaxFeePerGas;
       }
@@ -59,11 +59,12 @@ export function createAutomaticGasProvider(
 
   return wrapSend(provider, async (method, params) => {
     if (method === "qrl_sendTransaction") {
-      const tx = params[0];
+      const tx = requestOf(params);
       if (tx !== undefined && tx.gas === undefined) {
+        // The gas of the request, and of nothing that came with it.
         tx.gas = await getMultipliedGasEstimation(
           provider,
-          params,
+          [tx],
           gasMultiplier
         );
       }
@@ -82,10 +83,21 @@ export function createAutomaticGasProvider(
 export function createAutomaticGasPriceProvider(provider: IQrlProvider) {
   const toBigInt = (value: string | number): bigint =>
     (global as any).BigInt(value);
+  // The tip of a request, if it names one that can be read. One that cannot
+  // is left for the node to refuse.
+  const tipOf = (value: unknown): bigint | undefined => {
+    try {
+      return typeof value === "string" || typeof value === "number"
+        ? toBigInt(value)
+        : undefined;
+    } catch (error) {
+      return undefined;
+    }
+  };
 
   return wrapSend(provider, async (method, params) => {
     if (method === "qrl_sendTransaction") {
-      const tx = params[0];
+      const tx = requestOf(params);
       if (tx !== undefined && tx.maxPriorityFeePerGas === undefined) {
         tx.maxPriorityFeePerGas = await provider.send(
           "qrl_maxPriorityFeePerGas"
@@ -97,14 +109,13 @@ export function createAutomaticGasPriceProvider(provider: IQrlProvider) {
           false,
         ]);
         const baseFeePerGas: string | undefined = latestBlock?.baseFeePerGas;
+        const tip = tipOf(tx.maxPriorityFeePerGas);
         if (baseFeePerGas === undefined) {
           // Not a go-qrl chain: its blocks have no base fee, so the price the
           // node quotes is all there is to go by.
           tx.maxFeePerGas = await provider.send("qrl_gasPrice");
-        } else {
-          const maxFeePerGas =
-            toBigInt(tx.maxPriorityFeePerGas) +
-            toBigInt(2) * toBigInt(baseFeePerGas);
+        } else if (tip !== undefined) {
+          const maxFeePerGas = tip + toBigInt(2) * toBigInt(baseFeePerGas);
           tx.maxFeePerGas = rpcQuantityFrom(maxFeePerGas);
         }
       }
@@ -112,6 +123,21 @@ export function createAutomaticGasPriceProvider(provider: IQrlProvider) {
 
     return provider.send(method, params);
   });
+}
+
+/**
+ * The request of a transaction that is to be sent, if that is what the
+ * parameters are: one request, and nothing else. What is not is left as it
+ * is, for the node to refuse in its own words.
+ */
+function requestOf(params: any[]): any {
+  const request = params[0];
+  return params.length === 1 &&
+    typeof request === "object" &&
+    request !== null &&
+    !Array.isArray(request)
+    ? request
+    : undefined;
 }
 
 function createMultipliedGasEstimationGetter() {

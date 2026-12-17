@@ -153,6 +153,15 @@ and names no sender still calls from the `from` of the network's
 configuration, or from its first account, as it does when the network is a
 go-qrl node.
 
+`korythos node` leaves a transaction it is sent to the network too, which
+gives it the gas it is estimated to need and the fee the node suggests, as a
+go-qrl node does, and refuses what it cannot read of it in the words of
+go-qrl. A `gas`, a `gasMultiplier` or a `gasPrice` in the configuration of
+the network is still given to a transaction that names none. One thing is
+not as on a go-qrl node: a transaction that names no sender is sent from the
+`from` of the network's configuration, or from its first account, where a
+go-qrl node refuses it (`unknown account`).
+
 A call can be told of other state and of another block than the chain has,
 as a go-qrl node takes it. `qrl_call` takes the state as its third parameter
 and the block as its fourth, `qrl_estimateGas` takes the state as its third,

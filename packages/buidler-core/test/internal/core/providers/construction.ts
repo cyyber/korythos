@@ -81,18 +81,110 @@ describe("Base providers wrapping", () => {
         { from: receiver, to: receiver },
       ]);
 
-      // Both name the sender of a transaction, and estimate its gas for
-      // that sender.
+      // Both name the sender of a transaction. A project gives it its gas
+      // and its fee before it sends it, for that sender.
       mockedProvider.setReturnValue("qrl_sendTransaction", "0x01");
-      await ofANode.send("qrl_sendTransaction", [{ to: receiver }]);
-      assert.equal(
-        mockedProvider.getLatestParams("qrl_sendTransaction")[0].from,
-        first
-      );
+      await ofAProject.send("qrl_sendTransaction", [{ to: receiver }]);
+      assert.deepEqual(mockedProvider.getLatestParams("qrl_sendTransaction"), [
+        {
+          to: receiver,
+          from: first,
+          gas: "0x5208",
+          maxPriorityFeePerGas: "0x1",
+          // The tip over twice the base fee of the latest block.
+          maxFeePerGas: "0xc9",
+        },
+      ]);
       assert.equal(
         mockedProvider.getLatestParams("qrl_estimateGas")[0].from,
         first
       );
+
+      // A node gives a transaction its gas and its fee itself, as a go-qrl
+      // node does: what serves one asks for no estimate and no fee, and the
+      // node refuses what it refuses of the request in its own order.
+      const estimates = mockedProvider.getNumberOfCalls("qrl_estimateGas");
+      await ofANode.send("qrl_sendTransaction", [{ to: receiver }]);
+      assert.deepEqual(mockedProvider.getLatestParams("qrl_sendTransaction"), [
+        { to: receiver, from: first },
+      ]);
+      assert.equal(
+        mockedProvider.getNumberOfCalls("qrl_estimateGas"),
+        estimates
+      );
+
+      // Unless the network is configured for something else than what the
+      // node would give.
+      const multiplied = wrapQrlProvider(
+        mockedProvider,
+        { gasMultiplier: 2, gasPrice: 7 },
+        true
+      );
+      await multiplied.send("qrl_sendTransaction", [{ to: receiver }]);
+      const [sent] = mockedProvider.getLatestParams("qrl_sendTransaction");
+      assert.equal(sent.gas, "0xa410");
+      assert.equal(sent.maxFeePerGas, "0x7");
+    });
+
+    it("Should leave what is no request for a node to refuse", async () => {
+      const receiver = qrlAddressFromSeed(QRL_SEEDS[1]);
+      mockedProvider.setReturnValue("qrl_sendTransaction", "0x01");
+      mockedProvider.setReturnValue("qrl_estimateGas", "0x5208");
+
+      for (const provider of [
+        wrapQrlProvider(mockedProvider, {}),
+        wrapQrlProvider(mockedProvider, { gas: 21000, gasPrice: 7 }),
+        wrapQrlProvider(mockedProvider, {}, true),
+        wrapQrlProvider(mockedProvider, { gas: 21000, gasPrice: 7 }, true),
+      ]) {
+        for (const params of [
+          ["nope"],
+          [5],
+          [null],
+          [true],
+          [[]],
+          [],
+          [{ to: receiver, from: receiver, gas: "0x1" }, "extra"],
+        ]) {
+          await provider.send("qrl_sendTransaction", params);
+          assert.deepEqual(
+            mockedProvider.getLatestParams("qrl_sendTransaction"),
+            params
+          );
+        }
+      }
+
+      // What serves a node leaves a sender and a receiver that are no
+      // addresses to it too, and a tip that is no number.
+      const ofANode = wrapQrlProvider(
+        mockedProvider,
+        { gasPrice: "auto" },
+        true
+      );
+      for (const request of [
+        { from: 5 },
+        { from: "nope", to: receiver },
+        { from: receiver, to: "0x12" },
+        { from: receiver, to: receiver.toLowerCase().replace(/^q/, "Q") },
+      ]) {
+        await ofANode.send("qrl_sendTransaction", [{ ...request }]);
+        assert.deepEqual(
+          mockedProvider.getLatestParams("qrl_sendTransaction"),
+          [request]
+        );
+      }
+      const ofAProject = wrapQrlProvider(mockedProvider, {});
+      await ofAProject.send("qrl_sendTransaction", [
+        { from: receiver, to: receiver, maxPriorityFeePerGas: {} },
+      ]);
+      assert.deepEqual(mockedProvider.getLatestParams("qrl_sendTransaction"), [
+        {
+          from: receiver,
+          to: receiver,
+          maxPriorityFeePerGas: {},
+          gas: "0x5208",
+        },
+      ]);
     });
 
     it("Should wrap with a list of QRL extended seeds as accounts", async () => {

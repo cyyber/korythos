@@ -402,6 +402,17 @@ describe("Account provider", () => {
     );
   });
 
+  it("Should leave the addresses to the node when told to", async () => {
+    wrapper = createSenderProvider(provider, qrlAddresses[0], false);
+    tx.to = "0x0001";
+
+    await wrapper.send("qrl_sendTransaction", [tx]);
+    const [sent] = mock.getLatestParams("qrl_sendTransaction");
+    assert.equal(sent.to, "0x0001");
+    // It still names the sender of a request that names none.
+    assert.equal(sent.from, qrlAddresses[0]);
+  });
+
   it("Should use the first account if from is missing", async () => {
     wrapper = createSenderProvider(provider);
 
