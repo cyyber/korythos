@@ -17,7 +17,7 @@ const QRLJS_MONOREPO_PATH =
   path.join(PACKAGE_ROOT, "..", "..", "..", "..", "qrljs-monorepo");
 
 /**
- * What a go-qrl node (b3ab086) answered when it was asked for the steps of
+ * What a go-qrl node (ff4f505) answered when it was asked for the steps of
  * the same transactions, without the addresses of its chain: each value
  * that is too long to be a count is named by the order it is first seen in.
  *
@@ -84,12 +84,11 @@ function plain(trace: any) {
       if (log.storage !== undefined) {
         step.storage = {};
         for (const slot of Object.keys(log.storage)) {
-          // A slot is written as its 128 digits, and its value as the hex
-          // of the text of its hex.
-          const text = Buffer.from(log.storage[slot], "hex").toString("ascii");
+          // A slot and its value are each written as their 128 digits.
+          const value: string = log.storage[slot];
           assert.match(slot, /^[0-9a-f]{128}$/);
-          assert.match(text, /^0x[0-9a-f]{128}$/);
-          step.storage[strip(slot)] = strip(text);
+          assert.match(value, /^[0-9a-f]{128}$/);
+          step.storage[strip(slot)] = strip(value);
         }
       }
       if (log.refund !== undefined) {
@@ -242,7 +241,7 @@ describe("Korythos QRVM provider, the steps of a run as go-qrl logs them", funct
     // What a step has stored and loaded is written as go-qrl writes it.
     const stored = trace.structLogs.find((log: any) => log.op === "SSTORE");
     assert.deepEqual(stored.storage, {
-      [`${"0".repeat(127)}1`]: `3078${"30".repeat(126)}3261`,
+      [`${"0".repeat(127)}1`]: `${"0".repeat(126)}2a`,
     });
 
     // The same steps, with the memory and with what the last call

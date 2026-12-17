@@ -308,10 +308,7 @@ describe("QRL RPC output", function () {
         () => "SSTORE"
       );
 
-    // The value of a slot is written as go-qrl writes it: the hex of the
-    // text "0x" and its 128 digits.
-    const written = `3078${"30".repeat(126)}3261`;
-    assert.lengthOf(written, 260);
+    // The value of a slot is written as go-qrl writes it: as its 128 digits.
     assert.deepEqual(run(false).structLogs, [
       {
         pc: 4,
@@ -320,7 +317,7 @@ describe("QRL RPC output", function () {
         gasCost: 100,
         depth: 2,
         returnData: "0xcd",
-        storage: { [slot]: written },
+        storage: { [slot]: value },
         refund: 4800,
       },
     ]);

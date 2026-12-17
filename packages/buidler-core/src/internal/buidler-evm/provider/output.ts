@@ -560,8 +560,9 @@ export function getRpcDebugTrace(
       }
       if (step.storage !== undefined) {
         output.storage = {};
+        // As from go-qrl: the slot and its value, each as its 128 digits.
         for (const [slot, value] of step.storage) {
-          output.storage[slot] = getRpcTraceStorageValue(value);
+          output.storage[slot] = value;
         }
       }
       if (step.refund !== 0) {
@@ -572,9 +573,6 @@ export function getRpcDebugTrace(
   };
 }
 
-// go-qrl writes the value of a slot as the hex of the text of its hex: of
-// "0x" and its 128 digits, which makes 260 digits. The slot it writes as
-// its 128 digits.
 // go-qrl's words for a byte that is no instruction, which the runtime names
 // in a way of its own.
 function getRpcTraceOpcodeName(
@@ -585,10 +583,6 @@ function getRpcTraceOpcodeName(
   return name.startsWith("UNKNOWN")
     ? `opcode 0x${opcode.toString(16)} not defined`
     : name;
-}
-
-function getRpcTraceStorageValue(value: string): string {
-  return Buffer.from(`0x${value}`, "ascii").toString("hex");
 }
 
 function getRpcTraceMemory(memory: Uint8Array): string[] {

@@ -86,9 +86,8 @@ Notes:
   the making takes, nor does the RETURN that ends the making have what it
   costs to keep the code.
 - `storage` is on each SLOAD and SSTORE step, as go-qrl has it: the slots
-  the contract has loaded and stored so far in the transaction. A slot is
-  written as its 128 hex digits, and its value as go-qrl writes it: the hex
-  of the text of its hex ("0x" and 128 digits), which makes 260 digits.
+  the contract has loaded and stored so far in the transaction. A slot and
+  its value are each written as their 128 hex digits, without `0x`.
   `disableStorage: true` leaves it out.
 - `refund` is the gas that is to be given back, on each step from the store
   that first earns some.
