@@ -25,7 +25,7 @@ describe("Debug module", function () {
 
     const result = await module.processRequest("debug_traceTransaction", [
       TRANSACTION_HASH,
-      { disableStack: true, enableMemory: true, limit: "0x2" },
+      { disableStack: true, enableMemory: true, limit: 2 },
     ]);
 
     assert.deepEqual(result, { kind: "transaction-trace" });
@@ -116,35 +116,99 @@ describe("Debug module", function () {
     }
   });
 
-  it("rejects unsupported trace options and state tags", async function () {
+  it("reads the options of a trace as go-qrl does, and refuses what it refuses", async function () {
     const calls: any[] = [];
     const module = createModule(calls);
     const request = { from: FROM, to: TO };
 
+    // An option that cannot be read is refused in the words of go-qrl, which
+    // name the field of Go it was for: the first, where there are several.
+    const refused: Array<[any, string]> = [
+      [
+        { enableReturnData: "yes" },
+        "string into @.Config.EnableReturnData of type bool",
+      ],
+      [{ disableStack: 1 }, "number into @.Config.DisableStack of type bool"],
+      [
+        { DISABLESTORAGE: [] },
+        "array into @.Config.DisableStorage of type bool",
+      ],
+      [{ enableMemory: {} }, "object into @.Config.EnableMemory of type bool"],
+      [{ debug: "yes" }, "string into @.Config.Debug of type bool"],
+      [{ limit: "0x2" }, "string into @.Config.Limit of type int"],
+      [{ limit: 1.5 }, "number 1.5 into @.Config.Limit of type int"],
+      [{ limit: 1e30 }, "number 1e+30 into @.Config.Limit of type int"],
+      [{ limit: true }, "bool into @.Config.Limit of type int"],
+      [{ reexec: -1 }, "number -1 into @.Reexec of type uint64"],
+      [{ reexec: "5" }, "string into @.Reexec of type uint64"],
+      [{ tracer: 5 }, "number into @.Tracer of type string"],
+      [{ timeout: 5 }, "number into @.Timeout of type string"],
+      [
+        { limit: "5", disableStack: "yes" },
+        "string into @.Config.Limit of type int",
+      ],
+      [
+        { disableStack: "yes", limit: "5" },
+        "string into @.Config.DisableStack of type bool",
+      ],
+    ];
+    for (const [options, words] of refused) {
+      for (const [params, argument, struct] of [
+        [[request, "latest", options], 2, "TraceCallConfig.TraceConfig"],
+        [[TRANSACTION_HASH, options], 1, "TraceConfig"],
+      ] as Array<[any[], number, string]>) {
+        try {
+          await module.processRequest(
+            argument === 2 ? "debug_traceCall" : "debug_traceTransaction",
+            params
+          );
+          assert.fail(`${JSON.stringify(options)} was taken`);
+        } catch (error) {
+          assert.instanceOf(error, InvalidArgumentsError);
+          assert.equal(
+            (error as Error).message,
+            `invalid argument ${argument}: json: cannot unmarshal ${words.replace(
+              "@",
+              `Go struct field ${struct}`
+            )}`
+          );
+        }
+      }
+    }
+
+    // An option may be named in any case, null is none, and a limit below 0
+    // is one. What go-qrl reads and the local network has no use for is
+    // read and left.
+    calls.length = 0;
+    await module.processRequest("debug_traceTransaction", [
+      TRANSACTION_HASH,
+      {
+        ENABLEMEMORY: true,
+        timeout: "soon",
+        limit: -1,
+        disableStack: null,
+        tracer: null,
+        tracerConfig: 5,
+        reexec: 5,
+        debug: true,
+        nope: 1,
+      },
+    ]);
+    assert.deepEqual(calls[0].config, {
+      disableStack: false,
+      enableMemory: true,
+      disableStorage: false,
+      enableReturnData: false,
+      limit: -1,
+    });
+    calls.length = 0;
+    // A trace is made of the steps of a run only: a tracer is refused.
     await assertRejects(
       () =>
         module.processRequest("debug_traceCall", [
           request,
           "latest",
           { tracer: "callTracer" },
-        ]),
-      InvalidArgumentsError
-    );
-    await assertRejects(
-      () =>
-        module.processRequest("debug_traceCall", [
-          request,
-          "latest",
-          { enableReturnData: "yes" },
-        ]),
-      InvalidArgumentsError
-    );
-    await assertRejects(
-      () =>
-        module.processRequest("debug_traceCall", [
-          request,
-          "latest",
-          { disableStack: "yes" },
         ]),
       InvalidArgumentsError
     );
@@ -166,14 +230,6 @@ describe("Debug module", function () {
     } catch (error) {
       assert.equal((error as Error).message, "header not found");
     }
-    await assertRejects(
-      () =>
-        module.processRequest("debug_traceTransaction", [
-          TRANSACTION_HASH,
-          { limit: -1 },
-        ]),
-      InvalidArgumentsError
-    );
     await assertRejects(
       () => module.processRequest("debug_unknown"),
       MethodNotFoundError

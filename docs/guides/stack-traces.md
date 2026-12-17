@@ -98,7 +98,12 @@ Notes:
   than the chain has, as go-qrl does: see
   [the local network](../korythos-qrvm/README.md).
 - `enableMemory` is supported (64-byte word chunks); `limit` stops
-  collection as soon as it is reached.
+  collection as soon as it is reached. It is a number: 0 is no limit, and
+  below 0 no step is kept, as on go-qrl.
+- The options are read as go-qrl reads them: the name of one is taken in
+  any case, `null` is none, and one that cannot be read is refused in the
+  words of go-qrl, such as `invalid argument 1: json: cannot unmarshal
+  string into Go struct field TraceConfig.Config.Limit of type int`.
 - The step at which a call fails has what go-qrl says of it. Its `gasCost`
   is what the instruction would have cost, and it has an `error` field if
   the instruction failed before it ran: `out of gas`,

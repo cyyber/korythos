@@ -22,6 +22,7 @@ import {
   AccountOverride,
   BlockOverrides,
   callAndBlockOf,
+  jsonKind,
   objectParam,
   overrideOf,
   parseBlockOverrides,
@@ -998,67 +999,102 @@ function goBytes(bytes: Uint8Array): string {
   return `[${Array.from(bytes).join(" ")}]`;
 }
 
-// The options of a trace. As go-qrl does, it takes null for none, and names
-// the parameter and the type it reads them into when they are no object.
+// The options go-qrl reads of a trace: the name of each, the field of Go it
+// is read into, and what that field takes.
+const TRACE_OPTIONS: Array<[
+  string,
+  string,
+  "bool" | "int" | "uint64" | "string" | "any"
+]> = [
+  ["enableMemory", "Config.EnableMemory", "bool"],
+  ["disableStack", "Config.DisableStack", "bool"],
+  ["disableStorage", "Config.DisableStorage", "bool"],
+  ["enableReturnData", "Config.EnableReturnData", "bool"],
+  ["debug", "Config.Debug", "bool"],
+  ["limit", "Config.Limit", "int"],
+  ["tracer", "Tracer", "string"],
+  ["timeout", "Timeout", "string"],
+  ["reexec", "Reexec", "uint64"],
+  ["tracerConfig", "TracerConfig", "any"],
+];
+
+// The numbers Go takes for an int and for a uint64, as far as a number of
+// JavaScript tells them apart.
+const INT_MIN = -9223372036854775808;
+const INT_END = 9223372036854775808;
+const UINT64_END = 18446744073709551616;
+
+// The options of a trace, read as go-qrl reads them. It takes null for none,
+// and names the parameter and the type it reads them into when they are no
+// object. It takes the name of an option in any case, and null for an option
+// as none. What it cannot read is refused in the words of go-qrl, which names
+// the field the value was for: the first one, in the order of the request.
 function parseTraceConfig(
   raw: unknown,
   argument: number = 1,
   type: string = "tracers.TraceConfig"
 ): QrlTraceConfig {
-  const config: any = objectParam(raw, argument, type);
-  if (config === undefined) {
+  const given = objectParam(raw, argument, type);
+  if (given === undefined) {
     return {};
+  }
+  // The options of a call are those of a trace within others, and go-qrl
+  // names the way to a field from the struct it reads.
+  const struct =
+    type === "tracers.TraceCallConfig"
+      ? "TraceCallConfig.TraceConfig"
+      : "TraceConfig";
+
+  const config: any = {};
+  for (const key of Object.keys(given)) {
+    const option = TRACE_OPTIONS.find(
+      ([known]) => known.toLowerCase() === key.toLowerCase()
+    );
+    if (option === undefined) {
+      continue;
+    }
+    const [name, field, takes] = option;
+    const value = given[key];
+    if (value === null) {
+      config[name] = undefined;
+      continue;
+    }
+    const whole =
+      typeof value === "number" && Number.isInteger(value) ? value : undefined;
+    const fits =
+      takes === "any" ||
+      (takes === "bool" && typeof value === "boolean") ||
+      (takes === "string" && typeof value === "string") ||
+      (takes === "int" &&
+        whole !== undefined &&
+        whole >= INT_MIN &&
+        whole < INT_END) ||
+      (takes === "uint64" &&
+        whole !== undefined &&
+        whole >= 0 &&
+        whole < UINT64_END);
+    if (!fits) {
+      // Go says which number it could not take as a whole one.
+      const what =
+        typeof value === "number" && (takes === "int" || takes === "uint64")
+          ? `number ${String(value)}`
+          : jsonKind(value);
+      throw new InvalidArgumentsError(
+        `invalid argument ${argument}: json: cannot unmarshal ${what} into Go struct field ${struct}.${field} of type ${takes}`
+      );
+    }
+    config[name] = value;
   }
 
   if (config.tracer !== undefined) {
     throw new InvalidArgumentsError("custom tracers are not supported");
   }
-  validateOptionalBoolean(config, "disableStack");
-  validateOptionalBoolean(config, "enableMemory");
-  validateOptionalBoolean(config, "disableStorage");
-  validateOptionalBoolean(config, "enableReturnData");
 
   return {
     disableStack: config.disableStack === true,
     enableMemory: config.enableMemory === true,
     disableStorage: config.disableStorage === true,
     enableReturnData: config.enableReturnData === true,
-    limit: parseTraceLimit(config.limit),
+    limit: config.limit,
   };
-}
-
-function validateOptionalBoolean(
-  config: Record<string, unknown>,
-  name: string
-): void {
-  if (config[name] !== undefined && typeof config[name] !== "boolean") {
-    throw new InvalidArgumentsError(`${name} must be a boolean`);
-  }
-}
-
-function parseTraceLimit(value: unknown): number | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  let limit: number;
-  if (typeof value === "number") {
-    limit = value;
-  } else if (
-    typeof value === "string" &&
-    (/^0x[0-9a-fA-F]+$/.test(value) || /^[0-9]+$/.test(value))
-  ) {
-    limit = Number((global as any).BigInt(value));
-  } else {
-    throw new InvalidArgumentsError(
-      "trace limit must be a non-negative integer"
-    );
-  }
-
-  if (!Number.isSafeInteger(limit) || limit < 0) {
-    throw new InvalidArgumentsError(
-      "trace limit must be a non-negative integer"
-    );
-  }
-  return limit;
 }

@@ -17,7 +17,10 @@ export interface StructLogConfig {
   enableMemory?: boolean;
   disableStorage?: boolean;
   enableReturnData?: boolean;
-  /** No more steps than this are kept, as go-qrl: none is no limit. */
+  /**
+   * No more steps than this are kept, as go-qrl: none or 0 is no limit,
+   * and below 0 no step is kept at all.
+   */
   limit?: number;
 }
 
@@ -130,7 +133,9 @@ export function createStructLogCollector(
   const keepStorage = config.disableStorage !== true;
   const keepReturnData = config.enableReturnData === true;
   const limit =
-    config.limit !== undefined && config.limit > 0 ? config.limit : undefined;
+    config.limit === undefined || config.limit === 0
+      ? undefined
+      : Math.max(config.limit, 0);
 
   const kept: Kept[] = [];
   // The gas that was left at the step after each one, in the same call.

@@ -238,8 +238,8 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-// What Go calls a value of JSON that it cannot read into a struct or a map.
-function jsonKind(value: unknown): string {
+/** What Go calls a value of JSON that it cannot read into a struct or a map. */
+export function jsonKind(value: unknown): string {
   if (Array.isArray(value)) {
     return "array";
   }

@@ -275,6 +275,20 @@ describe("Korythos QRVM provider, the steps of a run as go-qrl logs them", funct
     });
     assert.deepEqual(plain(first), GO_QRL.callsFirst20);
     assert.deepEqual(first.structLogs, trace.structLogs.slice(0, 20));
+    // As on go-qrl, a limit of 0 is none, and one below 0 keeps no step:
+    // what the run came to is answered all the same.
+    assert.deepEqual(
+      await ask("debug_traceTransaction", receipt.transactionHash, {
+        limit: 0,
+      }),
+      trace
+    );
+    assert.deepEqual(
+      await ask("debug_traceTransaction", receipt.transactionHash, {
+        limit: -1,
+      }),
+      { ...trace, structLogs: [] }
+    );
 
     // Storage is kept unless it is asked not to be: to ask for it is no
     // more than that.

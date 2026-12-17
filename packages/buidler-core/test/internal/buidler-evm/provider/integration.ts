@@ -2658,7 +2658,7 @@ describe("Korythos QRVM provider", function () {
     const callTrace = await provider.send("debug_traceCall", [
       { from: SENDER, to: contractAddress, gas: "0x186a0" },
       "latest",
-      { limit: "0x2" },
+      { limit: 2 },
     ]);
     assert.isTrue(callTrace.failed);
     assert.lengthOf(callTrace.structLogs, 2);
