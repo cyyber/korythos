@@ -1535,6 +1535,16 @@ describe("Korythos QRVM provider", function () {
     ]);
     assert.deepEqual((await prove(store, null, "latest")).storageProof, []);
 
+    // Without a block, or with null for it, the proof is of the latest one.
+    assert.deepEqual(await prove(store, ["0x0"]), {
+      ...contract,
+      storageProof: [contract.storageProof[0]],
+    });
+    assert.deepEqual(await prove(store, ["0x0"], null), {
+      ...contract,
+      storageProof: [contract.storageProof[0]],
+    });
+
     // The block may be named by its number, its hash or as the pending one.
     for (const block of [head.number, head.hash, "pending"]) {
       assert.deepEqual(await prove(store, ["0x0"], block), {
@@ -1584,7 +1594,6 @@ describe("Korythos QRVM provider", function () {
     assertLeadsFrom(head.stateRoot, nobody.accountProof);
 
     for (const [params, message, code] of [
-      [[store, []], "missing value for required argument 2", -32602],
       [[store], "missing value for required argument 1", -32602],
       [[], "missing value for required argument 0", -32602],
       [[store, ["0xzz"], "latest"], "hex string invalid", -32000],

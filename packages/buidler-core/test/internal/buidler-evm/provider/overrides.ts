@@ -866,11 +866,45 @@ describe("Korythos QRVM provider, calls on other state and in another block", fu
       word(0x64)
     );
     assert.equal(await refused("debug_traceCall", { to: X }, {}), noBlock(1));
-    assert.equal(await refused("qrl_getBalance", X, null), noBlock(1));
-    assert.equal(await refused("qrl_getCode", X, null), noBlock(1));
-    assert.equal(await refused("qrl_getTransactionCount", X, null), noBlock(1));
-    assert.equal(await refused("qrl_getStorageAt", X, "0x0", null), noBlock(2));
-    assert.equal(await refused("qrl_getProof", X, [], null), noBlock(2));
+    // What reads the state of a block reads that of the latest one when it
+    // names none.
+    const balance = await ask("qrl_getBalance", SENDER, "latest");
+    const code = await ask("qrl_getCode", storer, "latest");
+    const nonce = await ask("qrl_getTransactionCount", SENDER, "latest");
+    const slot = await ask("qrl_getStorageAt", storer, "0x1", "latest");
+    const proof = await ask("qrl_getProof", storer, ["0x1"], "latest");
+    assert.notEqual(balance, await ask("qrl_getBalance", SENDER, "earliest"));
+    assert.equal(code, CODE.stores);
+    assert.equal(nonce, "0x2");
+    assert.equal(slot, word(0x2a));
+    assert.equal(proof.storageProof[0].value, "0x2a");
+    for (const block of [[], [null]]) {
+      assert.equal(await ask("qrl_getBalance", SENDER, ...block), balance);
+      assert.equal(await ask("qrl_getCode", storer, ...block), code);
+      assert.equal(
+        await ask("qrl_getTransactionCount", SENDER, ...block),
+        nonce
+      );
+      assert.equal(
+        await ask("qrl_getStorageAt", storer, "0x1", ...block),
+        slot
+      );
+      assert.deepEqual(
+        await ask("qrl_getProof", storer, ["0x1"], ...block),
+        proof
+      );
+      assert.deepEqual(await ask("qrl_getProof", storer, null, ...block), {
+        ...proof,
+        storageProof: [],
+      });
+    }
+    assert.equal(await refused("qrl_getBalance", X, {}), noBlock(1));
+    assert.equal(await refused("qrl_getStorageAt", X, "0x0", {}), noBlock(2));
+    assert.equal(await refused("qrl_getProof", X, [], {}), noBlock(2));
+    assert.equal(
+      await refused("qrl_getProof", X),
+      "-32602 missing value for required argument 1"
+    );
     assert.equal(await refused("qrl_getBlockReceipts", null), noBlock(0));
 
     // More parameters than a method takes, and fewer.

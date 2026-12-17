@@ -102,6 +102,22 @@ export function takeBlockParam(
   return [rest, block];
 }
 
+/**
+ * The same, of a method that go-qrl lets name no block: a null where the
+ * block goes names none there, as leaving it out does.
+ */
+export function takeOptionalBlockParam(
+  params: any[],
+  index: number
+): [any[], BlockParam] {
+  if (params[index] !== null) {
+    return takeBlockParam(params, index);
+  }
+  const rest = params.slice();
+  rest[index] = undefined;
+  return [rest, undefined];
+}
+
 /** The part of a chain it takes to find the block a request names. */
 export interface StateBlockChain {
   getLatestBlock(): Promise<Block>;

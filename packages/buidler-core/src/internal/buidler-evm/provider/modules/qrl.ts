@@ -73,6 +73,7 @@ import {
   StateBlock,
   stateBlockOf,
   takeBlockParam,
+  takeOptionalBlockParam,
   withOverrides,
 } from "../state-block";
 
@@ -751,8 +752,10 @@ export class QrlModule {
 
   // qrl_getBalance
 
+  // As in go-qrl, the block may be left out, or be null: the balance is
+  // that of the latest block then.
   private _getBalanceParams(params: any[]): [Uint8Array, BlockParam] {
-    const [rest, block] = takeBlockParam(params, 1);
+    const [rest, block] = takeOptionalBlockParam(params, 1);
     const [address, tag] = validateParams(rest, rpcAddress, optionalBlockTag);
     return [address, block ?? tag];
   }
@@ -899,7 +902,7 @@ export class QrlModule {
   // qrl_getCode
 
   private _getCodeParams(params: any[]): [Uint8Array, BlockParam] {
-    const [rest, block] = takeBlockParam(params, 1);
+    const [rest, block] = takeOptionalBlockParam(params, 1);
     const [address, tag] = validateParams(rest, rpcAddress, optionalBlockTag);
     return [address, block ?? tag];
   }
@@ -976,16 +979,17 @@ export class QrlModule {
 
   // qrl_getProof
 
-  // As go-qrl does, it wants all three: the account, the storage slots,
-  // which may be none or null, and the block, by its number, a tag or its
-  // hash. A slot is hex digits, with or without 0x, up to 64 bytes of them.
+  // As go-qrl does, it wants the account and the storage slots, which may
+  // be none or null, and takes the block, by its number, a tag or its hash:
+  // left out, or null, it is the latest one. A slot is hex digits, with or
+  // without 0x, up to 64 bytes of them.
   private _getProofParams(
     params: any[]
-  ): [Uint8Array, StorageSlotParam[], BlockTag | Uint8Array] {
+  ): [Uint8Array, StorageSlotParam[], BlockParam] {
     if (params.length > 3) {
       throw new InvalidArgumentsError("too many arguments, want at most 3");
     }
-    if (params.length < 3) {
+    if (params.length < 2) {
       throw new InvalidArgumentsError(
         `missing value for required argument ${params.length}`
       );
@@ -1006,8 +1010,12 @@ export class QrlModule {
       );
     }
     const slots = given.map(parseStorageSlot);
-    const [rest, hash] = takeBlockParam(params, 2);
-    const block = hash ?? validateParams([rest[2]], rpcBlockTag)[0];
+    const [rest, hash] = takeOptionalBlockParam(params, 2);
+    const block =
+      hash ??
+      (rest[2] === undefined
+        ? undefined
+        : validateParams([rest[2]], rpcBlockTag)[0]);
     return [address, slots, block];
   }
 
@@ -1020,7 +1028,7 @@ export class QrlModule {
   private async _getProofAction(
     addressBytes: Uint8Array,
     slots: StorageSlotParam[],
-    block: BlockTag | Uint8Array
+    block: BlockParam
   ): Promise<RpcProofOutput> {
     const state = await this._stateOf(block);
     const address = this._config.addressFromBytes(addressBytes);
@@ -1087,7 +1095,7 @@ export class QrlModule {
   private _getStorageAtParams(
     params: any[]
   ): [Uint8Array, Uint8Array, BlockParam] {
-    const [rest, block] = takeBlockParam(params, 2);
+    const [rest, block] = takeOptionalBlockParam(params, 2);
     const [address, key, tag] = validateParams(
       rest,
       rpcAddress,
@@ -1176,7 +1184,7 @@ export class QrlModule {
   // qrl_getTransactionCount
 
   private _getTransactionCountParams(params: any[]): [Uint8Array, BlockParam] {
-    const [rest, block] = takeBlockParam(params, 1);
+    const [rest, block] = takeOptionalBlockParam(params, 1);
     const [address, tag] = validateParams(rest, rpcAddress, optionalBlockTag);
     return [address, block ?? tag];
   }

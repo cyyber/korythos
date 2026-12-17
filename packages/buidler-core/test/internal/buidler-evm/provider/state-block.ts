@@ -10,6 +10,7 @@ import {
   PENDING_STATE,
   stateBlockOf,
   takeBlockParam,
+  takeOptionalBlockParam,
 } from "../../../../src/internal/buidler-evm/provider/state-block";
 
 const big = (value: number): bigint => (global as any).BigInt(value);
@@ -172,6 +173,37 @@ describe("QRL state block", function () {
     assert.throws(
       () => takeBlockParam(["a", { blockNumber: "soon" }], 1),
       InvalidArgumentsError
+    );
+  });
+
+  it("takes a null for no block, of a method that may name none", function () {
+    const HASH = `0x${"0a".repeat(64)}`;
+    const taken = (params: any[], index: number) => {
+      const [rest, block] = takeOptionalBlockParam(params, index);
+      return [rest, block instanceof Uint8Array ? hex(block) : block];
+    };
+
+    assert.deepEqual(taken(["a", null], 1), [["a", undefined], undefined]);
+    assert.deepEqual(taken(["a", "b", null], 2), [
+      ["a", "b", undefined],
+      undefined,
+    ]);
+    // A null that is not where the block goes is left where it is.
+    assert.deepEqual(taken(["a", null, "latest"], 2), [
+      ["a", null, "latest"],
+      undefined,
+    ]);
+    // What is no null is taken as of any other method.
+    assert.deepEqual(taken(["a"], 1), [["a"], undefined]);
+    assert.deepEqual(taken(["a", "0x5"], 1), [["a", "0x5"], undefined]);
+    assert.deepEqual(taken(["a", HASH], 1), [["a", undefined], HASH]);
+    assert.deepEqual(taken(["a", { blockHash: HASH }], 1), [
+      ["a", undefined],
+      HASH,
+    ]);
+    assert.throws(
+      () => takeOptionalBlockParam(["a", {}], 1),
+      "invalid argument 1: must specify either BlockHash or BlockNumber"
     );
   });
 });
