@@ -64,6 +64,12 @@ export function takeBlockParam(
 ): [any[], BlockParam] {
   const value = params[index];
   let block: BlockParam;
+  if (value === null) {
+    // What go-qrl says of a null where it reads a block.
+    throw new InvalidArgumentsError(
+      `invalid argument ${index}: must specify either BlockHash or BlockNumber`
+    );
+  }
   if (isBlockHash(value)) {
     block = validateParams([value], rpcHash)[0];
   } else if (

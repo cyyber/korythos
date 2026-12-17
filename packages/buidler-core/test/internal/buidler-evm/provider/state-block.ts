@@ -117,10 +117,15 @@ describe("QRL state block", function () {
     };
 
     // By a number or a tag in the plain way: left for what reads the rest.
-    for (const plain of ["0x5", "latest", undefined, null, 5, "0x1234"]) {
+    for (const plain of ["0x5", "latest", undefined, 5, "0x1234"]) {
       assert.deepEqual(taken(["a", plain], 1), [["a", plain], undefined]);
     }
     assert.deepEqual(taken(["a"], 1), [["a"], undefined]);
+    // A null is no block, to go-qrl.
+    assert.throws(
+      () => takeBlockParam(["a", null], 1),
+      "invalid argument 1: must specify either BlockHash or BlockNumber"
+    );
 
     assert.deepEqual(taken(["a", HASH], 1), [["a", undefined], HASH]);
     assert.deepEqual(taken(["a", { blockHash: HASH }], 1), [

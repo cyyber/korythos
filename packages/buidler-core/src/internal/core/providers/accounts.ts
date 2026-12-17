@@ -158,7 +158,13 @@ export function createSenderProvider(provider: IQrlProvider, from?: string) {
       method === "qrl_call" ||
       method === "qrl_estimateGas"
     ) {
-      const tx: JsonRpcTransactionData = params[0];
+      // What is no request is left for the network to refuse.
+      const tx: JsonRpcTransactionData | undefined =
+        typeof params[0] === "object" &&
+        params[0] !== null &&
+        !Array.isArray(params[0])
+          ? params[0]
+          : undefined;
 
       if (tx !== undefined && tx.from === undefined) {
         const [senderAccount] = await getAccounts();

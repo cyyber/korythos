@@ -546,15 +546,23 @@ are pending.
   started with `--cache.preimages`, and without that `debug_dumpBlock` and
   `debug_accountRange` name no account there. `korythosqrvm` names them all.
 - A go-qrl node wants the block named for `qrl_getBalance`, `qrl_getCode`,
-  `qrl_getStorageAt` and `qrl_getTransactionCount`, and answers
-  `missing value for required argument 1` without it. `korythosqrvm` answers
-  for the latest block then. Both want it for `qrl_getProof`.
+  `qrl_getStorageAt`, `qrl_getTransactionCount` and `debug_traceCall`, and
+  answers `missing value for required argument 1` without it. `korythosqrvm`
+  answers for the latest block then. Both want it for `qrl_getProof`, and
+  both refuse a `null` there
+  (`invalid argument 1: must specify either BlockHash or BlockNumber`).
 - A go-qrl node does not trace a call on the pending block
   (`tracing on top of pending is not supported`). `korythosqrvm` does.
 - With a `baseFee` named for the block of a call, a go-qrl node still takes
   what the gas costs, which is what GASPRICE answers, from the base fee the
   block has on the chain. `korythosqrvm` takes it from the one that was
   named.
+- A method that is given too many parameters or too few says what go-qrl
+  says: `too many arguments, want at most 2`,
+  `missing value for required argument 0`. A parameter that cannot be read
+  is refused with the code of go-qrl, `-32602`, and where this page does not
+  say otherwise in other words: `Errors encountered in param 0: …` where a
+  go-qrl node says `invalid argument 0: …`.
 - A go-qrl node signs the transaction it sends for one of its accounts, and
   so does `korythosqrvm` for an account that is configured with its `seed`.
   An account without a seed still sends, which a go-qrl node has no way to

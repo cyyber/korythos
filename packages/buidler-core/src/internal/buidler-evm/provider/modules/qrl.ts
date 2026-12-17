@@ -434,7 +434,10 @@ export class QrlModule {
 
   // As in go-qrl, the block may be named by its hash too.
   private _createAccessListParams(params: any[]): [RpcCallRequest, BlockParam] {
-    const [rest, block] = takeBlockParam(params, 1);
+    if (params.length > 2) {
+      throw new InvalidArgumentsError("too many arguments, want at most 2");
+    }
+    const [rest, block] = takeBlockParam(callAndBlockOf(params), 1);
     const [request, tag] = validateParams(
       rest,
       rpcCallRequest,

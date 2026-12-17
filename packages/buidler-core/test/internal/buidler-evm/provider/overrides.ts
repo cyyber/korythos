@@ -740,6 +740,116 @@ describe("Korythos QRVM provider, calls on other state and in another block", fu
     );
   });
 
+  it("takes the parameters of a call as go-qrl takes them", async function () {
+    const { ask, storer } = await createChain();
+    const refused = (method: string, ...params: any[]) =>
+      messageOf(() => ask(method, ...params));
+    const notACall = (kind: string) =>
+      `-32602 invalid argument 0: json: cannot unmarshal ${kind} into Go value of type qrlapi.TransactionArgs`;
+    const noBlock = (argument: number) =>
+      `-32602 invalid argument ${argument}: must specify either BlockHash or BlockNumber`;
+
+    // A null where the call is names a call of nothing: it makes a
+    // contract of no code.
+    assert.equal(await ask("qrl_call", null, "latest"), "0x");
+    assert.equal(await ask("qrl_estimateGas", null, "latest"), "0xcf08");
+    assert.equal((await ask("debug_traceCall", null, "latest")).gas, 53000);
+    assert.equal(
+      await refused("qrl_createAccessList", null),
+      "-32000 contract creation without any data provided"
+    );
+    for (const method of [
+      "qrl_call",
+      "qrl_estimateGas",
+      "qrl_createAccessList",
+      "debug_traceCall",
+    ]) {
+      assert.equal(
+        await refused(method),
+        "-32602 missing value for required argument 0"
+      );
+      assert.equal(await refused(method, "0x", "latest"), notACall("string"));
+      assert.equal(await refused(method, [], "latest"), notACall("array"));
+      assert.equal(await refused(method, 5, "latest"), notACall("number"));
+    }
+
+    // A null where the block is names none, where go-qrl lets a request
+    // name none, and is refused where it does not.
+    assert.equal(await ask("qrl_call", { to: storer }, null), "0x");
+    assert.equal(await ask("qrl_estimateGas", { to: storer }, null), "0x5b0b");
+    assert.equal(
+      (await ask("qrl_createAccessList", { from: SENDER, to: storer }, null))
+        .accessList.length,
+      1
+    );
+    assert.equal(await refused("debug_traceCall", { to: X }, null), noBlock(1));
+    assert.equal(await refused("qrl_getBalance", X, null), noBlock(1));
+    assert.equal(await refused("qrl_getCode", X, null), noBlock(1));
+    assert.equal(await refused("qrl_getTransactionCount", X, null), noBlock(1));
+    assert.equal(await refused("qrl_getStorageAt", X, "0x0", null), noBlock(2));
+    assert.equal(await refused("qrl_getProof", X, [], null), noBlock(2));
+    assert.equal(await refused("qrl_getBlockReceipts", null), noBlock(0));
+
+    // More parameters than a method takes, and fewer.
+    const tooMany = (most: number) =>
+      `-32602 too many arguments, want at most ${most}`;
+    assert.equal(
+      await refused("qrl_createAccessList", { to: X }, "latest", {}),
+      tooMany(2)
+    );
+    assert.equal(
+      await refused("debug_traceCall", { to: X }, "latest", {}, {}),
+      tooMany(3)
+    );
+    assert.equal(await refused("qrl_getBalance", X, "latest", {}), tooMany(2));
+    assert.equal(
+      await refused("qrl_getStorageAt", X, "0x0", "latest", {}),
+      tooMany(3)
+    );
+    assert.equal(await refused("qrl_blockNumber", "0x1"), tooMany(0));
+    assert.equal(
+      await refused("qrl_getBlockReceipts"),
+      "-32602 missing value for required argument 0"
+    );
+    assert.equal(
+      await refused("qrl_getStorageAt", X),
+      "-32602 missing value for required argument 1"
+    );
+
+    // The options of a trace that are no object.
+    const hash = `0x${"00".repeat(64)}`;
+    const notOptions = (argument: number, kind: string, type: string) =>
+      `-32602 invalid argument ${argument}: json: cannot unmarshal ${kind} into Go value of type tracers.${type}`;
+    assert.equal(
+      await refused("debug_traceCall", { to: X }, "latest", "0x"),
+      notOptions(2, "string", "TraceCallConfig")
+    );
+    assert.equal(
+      await refused("debug_traceCall", { to: X }, "latest", []),
+      notOptions(2, "array", "TraceCallConfig")
+    );
+    assert.equal(
+      (await ask("debug_traceCall", { to: X }, "latest", null)).gas,
+      21000
+    );
+    for (const [method, first] of [
+      ["debug_traceTransaction", hash],
+      ["debug_traceBlockByNumber", "latest"],
+      ["debug_traceBlockByHash", hash],
+      ["debug_traceBlock", "0x00"],
+      ["debug_intermediateRoots", hash],
+    ]) {
+      assert.equal(
+        await refused(method, first, "0x"),
+        notOptions(1, "string", "TraceConfig")
+      );
+      assert.equal(
+        await refused(method, first, []),
+        notOptions(1, "array", "TraceConfig")
+      );
+    }
+  });
+
   it("traces a call on the state and in the block it is told of, as go-qrl does", async function () {
     const { ask, storer } = await createChain();
     const trace = (request: Record<string, any>, config: any) =>

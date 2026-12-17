@@ -401,12 +401,6 @@ export function validateParams(
 // tslint:disable only-korythos-error
 
 export function validateParams(params: any[], ...types: Array<t.Type<any>>) {
-  if (types === undefined && params.length > 0) {
-    throw new InvalidArgumentsError(
-      `No argument was expected and got ${params.length}`
-    );
-  }
-
   let optionalParams = 0;
   for (let i = types.length - 1; i >= 0; i--) {
     if (types[i].is(undefined)) {
@@ -416,23 +410,17 @@ export function validateParams(params: any[], ...types: Array<t.Type<any>>) {
     }
   }
 
-  if (optionalParams === 0) {
-    if (params.length !== types.length) {
-      throw new InvalidArgumentsError(
-        `Expected exactly ${types.length} arguments and got ${params.length}`
-      );
-    }
-  } else {
-    if (
-      params.length > types.length ||
-      params.length < types.length - optionalParams
-    ) {
-      throw new InvalidArgumentsError(
-        `Expected between ${types.length - optionalParams} and ${
-          types.length
-        } arguments and got ${params.length}`
-      );
-    }
+  // As go-qrl says it: how many a method takes when it is given more, and
+  // the first one that is missing when it is given fewer.
+  if (params.length > types.length) {
+    throw new InvalidArgumentsError(
+      `too many arguments, want at most ${types.length}`
+    );
+  }
+  if (params.length < types.length - optionalParams) {
+    throw new InvalidArgumentsError(
+      `missing value for required argument ${params.length}`
+    );
   }
 
   const decoded: any[] = [];
