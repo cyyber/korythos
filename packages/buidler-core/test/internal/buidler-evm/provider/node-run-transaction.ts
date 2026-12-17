@@ -546,7 +546,9 @@ describe("Korythos QRL node transactions", function () {
 
   it("Corrects an initial gas-used estimate that cannot execute", async function () {
     const requiredGas = bigint(30_000);
+    const tried: string[] = [];
     const runtime = createRuntime(async (options) => {
+      tried.push(options.tx.gasLimit.toString());
       // tslint:disable-next-line:strict-comparisons
       if (options.tx.gasLimit < requiredGas) {
         return {
@@ -564,8 +566,18 @@ describe("Korythos QRL node transactions", function () {
 
     const result = await node.estimateGas(estimationTx(100_000), "sender");
 
-    assert.equal(result.estimation, bigint(30_102));
+    // The least gas it runs with, as go-qrl looks for it: halving what is
+    // left, and trying no more than twice the gas of a run that failed.
+    assert.equal(result.estimation.toString(), "30000");
     assert.isUndefined(result.error);
+    assert.deepEqual(tried.slice(0, 5), [
+      "100000",
+      "21000",
+      "42000",
+      "31500",
+      "26250",
+    ]);
+    assert.equal(tried.length, 17);
   });
 
   it("Returns the upper-bound execution error when estimation cannot succeed", async function () {

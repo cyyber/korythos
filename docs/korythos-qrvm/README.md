@@ -121,6 +121,11 @@ which goes to the coinbase, so:
   pay for at that fee, as in go-qrl, so an account that holds little can
   still send what it can afford; where that is not enough it fails with
   `gas required exceeds allowance (N)`,
+- a `qrl_estimateGas` answers with the least gas the transaction runs with,
+  to the unit, as go-qrl does. Where a run needs more gas than it uses, as
+  one that is given gas back or that hands gas to a call does, it is looked
+  for between a run that fails and one that does not until one more gas is
+  what tells them apart,
 - a `qrl_call` or `qrl_estimateGas` that names no fee pays none.
 
 A `qrl_call` is run as go-qrl runs one: as a transaction of which nothing is

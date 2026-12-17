@@ -1664,89 +1664,52 @@ export class KorythosNode extends EventEmitter {
     };
   }
 
+  /**
+   * The least gas a transaction succeeds with, given what it used with the
+   * most it may have. As go-qrl looks for it: between the two, halving what
+   * is left until one more gas is what tells a run that fails from one that
+   * does not, and trying no more than twice the gas of a run that failed.
+   */
   private async _correctInitialEstimation(
     transaction: any,
     initialEstimation: bigint,
     upperBound: bigint,
     executionContext: GasEstimationExecutionContext
   ): Promise<bigint> {
-    const initialTransaction = this._copyTransactionWithGasLimit(
-      transaction,
-      initialEstimation
-    );
-    const initialExecution = await this._runTxAndRevertMutations(
-      initialTransaction,
-      executionContext
-    );
+    const succeedsWith = async (gasLimit: bigint): Promise<boolean> => {
+      const execution = await this._runTxAndRevertMutations(
+        this._copyTransactionWithGasLimit(transaction, gasLimit),
+        executionContext
+      );
+      return execution.success;
+    };
 
-    if (initialExecution.success) {
+    // Most transactions need no more than they use.
+    if (await succeedsWith(initialEstimation)) {
       return initialEstimation;
     }
 
-    return this._binarySearchEstimation(
-      transaction,
-      initialEstimation,
-      upperBound,
-      executionContext
-    );
-  }
-
-  private async _binarySearchEstimation(
-    transaction: any,
-    highestFailingEstimation: bigint,
-    lowestSuccessfulEstimation: bigint,
-    executionContext: GasEstimationExecutionContext,
-    roundNumber: number = 0
-  ): Promise<bigint> {
-    // tslint:disable-next-line:strict-comparisons
-    if (lowestSuccessfulEstimation <= highestFailingEstimation) {
-      return lowestSuccessfulEstimation;
-    }
-
-    const maxRounds = 20;
-    const diff = lowestSuccessfulEstimation - highestFailingEstimation;
-    const minDiff = minimumGasEstimationDifference(highestFailingEstimation);
-    // tslint:disable-next-line:strict-comparisons
-    if (diff <= minDiff || roundNumber > maxRounds) {
-      return lowestSuccessfulEstimation;
-    }
-
+    const one: bigint = (global as any).BigInt(1);
     const two: bigint = (global as any).BigInt(2);
-    const three: bigint = (global as any).BigInt(3);
-    const midpoint = highestFailingEstimation + diff / two;
-    const optimizedEstimation =
-      roundNumber === 0 ? highestFailingEstimation * three : midpoint;
-    const newEstimation =
+    let highestFailing = initialEstimation;
+    let lowestSuccessful = upperBound;
+    // tslint:disable-next-line:strict-comparisons
+    while (highestFailing + one < lowestSuccessful) {
+      const half = (lowestSuccessful + highestFailing) / two;
+      const twice = highestFailing * two;
       // tslint:disable-next-line:strict-comparisons
-      optimizedEstimation > midpoint ? midpoint : optimizedEstimation;
+      const attempt = half < twice ? half : twice;
 
-    await new Promise((resolve) => setImmediate(resolve));
+      await new Promise((resolve) => setImmediate(resolve));
 
-    const candidate = this._copyTransactionWithGasLimit(
-      transaction,
-      newEstimation
-    );
-    const execution = await this._runTxAndRevertMutations(
-      candidate,
-      executionContext
-    );
-    if (execution.success) {
-      return this._binarySearchEstimation(
-        transaction,
-        highestFailingEstimation,
-        newEstimation,
-        executionContext,
-        roundNumber + 1
-      );
+      if (await succeedsWith(attempt)) {
+        lowestSuccessful = attempt;
+      } else {
+        highestFailing = attempt;
+      }
     }
 
-    return this._binarySearchEstimation(
-      transaction,
-      newEstimation,
-      lowestSuccessfulEstimation,
-      executionContext,
-      roundNumber + 1
-    );
+    return lowestSuccessful;
   }
 
   private async _runTxAndRevertMutations(
@@ -2643,31 +2606,6 @@ function subscriptionMatchesBlock(
     }
   }
   return true;
-}
-
-function minimumGasEstimationDifference(estimation: bigint): bigint {
-  const bigint = (value: number): bigint => (global as any).BigInt(value);
-  // tslint:disable-next-line:strict-comparisons
-  if (estimation >= bigint(4_000_000)) {
-    return bigint(50_000);
-  }
-  // tslint:disable-next-line:strict-comparisons
-  if (estimation >= bigint(1_000_000)) {
-    return bigint(10_000);
-  }
-  // tslint:disable-next-line:strict-comparisons
-  if (estimation >= bigint(100_000)) {
-    return bigint(1_000);
-  }
-  // tslint:disable-next-line:strict-comparisons
-  if (estimation >= bigint(50_000)) {
-    return bigint(500);
-  }
-  // tslint:disable-next-line:strict-comparisons
-  if (estimation >= bigint(30_000)) {
-    return bigint(300);
-  }
-  return bigint(200);
 }
 
 function hasBlockOverrides(options: MineBlockOptions): boolean {
