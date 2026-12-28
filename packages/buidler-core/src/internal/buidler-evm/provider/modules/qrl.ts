@@ -499,15 +499,14 @@ export class QrlModule {
         })),
       });
 
-    let previous = new AccessListTracer(
-      request.accessList ?? [],
-      senderBytes,
-      receiver
-    );
+    const precompiles = this._node.getPrecompileAddresses();
+    const newTracer = (list: AccessTuple[]) =>
+      new AccessListTracer(list, senderBytes, receiver, precompiles);
+    let previous = newTracer(request.accessList ?? []);
     for (let run = 0; run < MAX_ACCESS_LIST_RUNS; run++) {
       const accessList = previous.accessList();
       const transaction = withAccessList(accessList);
-      const tracer = new AccessListTracer(accessList, senderBytes, receiver);
+      const tracer = newTracer(accessList);
 
       let result: RunCallResult;
       try {

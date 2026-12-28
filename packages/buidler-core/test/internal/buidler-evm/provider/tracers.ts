@@ -66,6 +66,49 @@ describe("Korythos QRVM provider, the tracers of go-qrl", function () {
     }
   });
 
+  it("uses the runtime's precompiles for access lists and traces", async () => {
+    const provider = createProvider();
+    const caller = `Q${"ab".repeat(64)}`;
+    const sha512 = `Q${"00".repeat(63)}08`;
+    const other = `Q${"00".repeat(63)}09`;
+    // Older runtimes treat 0x08 as an empty account.
+    const digest = await provider.send("qrl_call", [{ to: sha512 }, "latest"]);
+    const expected = digest === "0x" ? [sha512, other] : [other];
+    const request = { from: SENDER, to: caller };
+    const { accessList } = await provider.send("qrl_createAccessList", [
+      {
+        ...request,
+        accessList: [sha512, other].map((address) => ({
+          address,
+          storageKeys: [],
+        })),
+      },
+    ]);
+    assert.sameMembers(
+      accessList.map((item: any) => item.address),
+      expected
+    );
+
+    // STATICCALL 0x08 and 0x09, each with four zero bytes of input.
+    const code = "0x5f5f60045f60085afa505f5f60045f60095afa5000";
+    const trace = (tracer: string, tracerConfig = {}) =>
+      provider.send("debug_traceCall", [
+        request,
+        "latest",
+        { tracer, tracerConfig, stateOverrides: { [caller]: { code } } },
+      ]);
+    const flat = await trace("flatCallTracer");
+    assert.deepEqual(
+      flat.slice(1).map((call: any) => call.action.to),
+      expected
+    );
+    const all = await trace("flatCallTracer", { includePrecompiles: true });
+    assert.lengthOf(all, 3);
+    assert.deepEqual(await trace("4byteTracer"), {
+      "0x00000000-0": expected.length,
+    });
+  });
+
   it("refuses a tracer that is not one of them", async () => {
     const provider = createProvider();
     const ask = (method: string, ...params: any[]) =>

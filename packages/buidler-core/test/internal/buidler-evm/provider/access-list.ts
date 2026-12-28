@@ -29,6 +29,9 @@ const SENDER = filled(0xa1);
 const RECEIVER = filled(0xb2);
 const OTHER = filled(0xc3);
 const THIRD = filled(0xd4);
+const PRECOMPILES = [1, 2, 3, 4, 5, 6, 7, 8].map(small);
+const newTracer = (given: AccessTuple[] = []) =>
+  new AccessListTracer(given, SENDER, RECEIVER, PRECOMPILES);
 
 // A step of the interpreter: the top of its stack is the last word.
 const step = (opcode: number, ...stack: Uint8Array[]) => ({
@@ -50,7 +53,7 @@ const collected = (tracer: AccessListTracer): string[] =>
 
 describe("QRL access list tracer", function () {
   it("lists the storage a run touches under the contract that holds it", function () {
-    const tracer = new AccessListTracer([], SENDER, RECEIVER);
+    const tracer = newTracer();
     const { listener } = tracer;
 
     // The receiver reads and writes its own storage: it is listed with it.
@@ -99,7 +102,7 @@ describe("QRL access list tracer", function () {
   });
 
   it("lists the accounts a run asks about or calls, but for the warm ones", function () {
-    const tracer = new AccessListTracer([], SENDER, RECEIVER);
+    const tracer = newTracer();
     const { listener } = tracer;
     const call = (opcode: number, target: Uint8Array) =>
       step(opcode, small(0), small(0), small(0), small(0), target, small(5));
@@ -118,13 +121,13 @@ describe("QRL access list tracer", function () {
     listener.step(step(EXTCODESIZE, RECEIVER));
     listener.step(call(CALL, small(1)));
     listener.step(call(STATICCALL, small(7)));
+    listener.step(call(STATICCALL, small(8)));
     assert.lengthOf(collected(tracer), 4);
-    // The address 8 is no precompile.
-    listener.step(call(CALL, small(8)));
+    listener.step(call(CALL, small(9)));
     assert.deepEqual(collected(tracer).slice(4), ["00:"]);
 
     // An opcode that has not the stack it needs touches nothing.
-    const short = new AccessListTracer([], SENDER, RECEIVER);
+    const short = newTracer();
     short.listener.step(step(SLOAD));
     short.listener.step(step(BALANCE));
     short.listener.step(step(CALL, small(0), small(0), OTHER, small(5)));
@@ -132,7 +135,7 @@ describe("QRL access list tracer", function () {
   });
 
   it("lists the storage of a contract that is created once its address is known", function () {
-    const tracer = new AccessListTracer([], SENDER, RECEIVER);
+    const tracer = newTracer();
     const { listener } = tracer;
 
     listener.enterFrame({ kind: "create" });
@@ -159,13 +162,14 @@ describe("QRL access list tracer", function () {
       { address: SENDER, storageKeys: [small(3)] },
       { address: RECEIVER, storageKeys: [small(4)] },
       { address: small(2), storageKeys: [] },
+      { address: small(8), storageKeys: [] },
       { address: THIRD, storageKeys: [] },
     ];
-    const tracer = new AccessListTracer(given, SENDER, RECEIVER);
+    const tracer = newTracer(given);
     assert.deepEqual(collected(tracer), ["c3:01,02", "d4:"]);
 
     // The same accounts and slots are the same list, in any order.
-    const other = new AccessListTracer([], SENDER, RECEIVER);
+    const other = newTracer();
     assert.isFalse(tracer.equals(other));
     assert.isFalse(other.equals(tracer));
     other.listener.step(step(BALANCE, THIRD));

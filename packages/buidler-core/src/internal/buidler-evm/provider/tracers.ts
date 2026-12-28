@@ -40,6 +40,7 @@ export type TracerSpec =
 
 /** What a tracer needs of the QRL runtime to tell addresses. */
 export interface TracerAddresses {
+  isPrecompile: (address: any) => boolean;
   fromBytes: (bytes: Uint8Array) => any;
   /** The address of a contract an account makes at a nonce. */
   ofCreate: (creator: any, nonce: bigint) => any;
@@ -422,9 +423,6 @@ const STATICCALL = 0xfa;
 const WORD_BYTES = 64;
 const WORD_HEX = WORD_BYTES * 2;
 const ZERO_WORD = "0".repeat(WORD_HEX);
-const ADDRESS_BYTES = 64;
-// The precompiles of go-qrl are at the addresses 1 to 7.
-const PRECOMPILES = 7;
 // No more than this is added to the memory of a run to read out of it.
 const MEMORY_PAD_LIMIT = big(1024 * 1024);
 
@@ -444,19 +442,6 @@ interface Owner {
 
 function isReverted(message: string): boolean {
   return /execution reverted$/.test(message);
-}
-
-function isPrecompile(address: any): boolean {
-  const bytes: Uint8Array | undefined = address?.bytes;
-  if (bytes === undefined || bytes.length !== ADDRESS_BYTES) {
-    return false;
-  }
-  const last = bytes[ADDRESS_BYTES - 1];
-  return (
-    last >= 1 &&
-    last <= PRECOMPILES &&
-    bytes.subarray(0, ADDRESS_BYTES - 1).every((byte) => byte === 0)
-  );
 }
 
 function compareText(a: string, b: string): number {
@@ -720,7 +705,7 @@ function createCallTracer(
         flat !== undefined &&
         !flat.includePrecompiles &&
         (frame.type === "CALL" || frame.type === "STATICCALL") &&
-        isPrecompile(frame.to)
+        run.addresses.isPrecompile(frame.to)
       ) {
         return;
       }
@@ -894,7 +879,7 @@ function createFourByteTracer(run: TracerRun): Tracer {
           entered.kind === "staticcall" ||
           entered.kind === "delegatecall") &&
         input.length >= 4 &&
-        !isPrecompile(entered.target);
+        !run.addresses.isPrecompile(entered.target);
       stack.push({
         input: counted ? new Uint8Array(input) : undefined,
         ran: false,

@@ -40,9 +40,12 @@ export interface QrlNodeRuntime {
   };
   qrvmQrl: {
     QRVM: new (options?: any) => any;
+    precompileAddresses?: () => Array<{ toBytes: () => Uint8Array }>;
+    isPrecompile?: (address: any) => boolean;
   };
   stateQrl: {
     StateManager: new (options?: any) => any;
+    validateGenesisSupply?: (genesis: Record<string, any>) => void;
   };
   txQrl?: {
     DynamicFeeTransaction: new (data?: any) => any;
@@ -258,6 +261,26 @@ interface NodeSnapshot {
 
 // tslint:disable only-korythos-error
 
+function checkLegacyGenesisSupply(genesis: Record<string, any>): void {
+  const big = (global as any).BigInt;
+  const balances = new Map<string, bigint>();
+  for (const [address, account] of Object.entries(genesis)) {
+    const balance = big(account.balance ?? 0);
+    if (balance < big(0)) {
+      throw new InvalidInputError("Negative genesis balance");
+    }
+    balances.set(address.toLowerCase(), balance);
+  }
+
+  let total = big(0);
+  for (const balance of balances.values()) {
+    total += balance;
+  }
+  if (total > big("105000000000000000000000000")) {
+    throw new InvalidInputError("genesis allocation exceeds 105000000 quanta");
+  }
+}
+
 export class KorythosNode extends EventEmitter {
   public static async create(
     runtime: QrlNodeRuntime,
@@ -272,6 +295,11 @@ export class KorythosNode extends EventEmitter {
       };
     }
 
+    // Newer state managers check the final allocation during construction.
+    // Also enforce the limit when running with the 1.0.1 packages.
+    if (runtime.stateQrl.validateGenesisSupply === undefined) {
+      checkLegacyGenesisSupply(genesis);
+    }
     const stateManager = new runtime.stateQrl.StateManager({
       genesis,
     });
@@ -378,6 +406,14 @@ export class KorythosNode extends EventEmitter {
     this._getBlock = promisify(
       this._blockchain.getBlock.bind(this._blockchain)
     );
+  }
+
+  public getPrecompileAddresses(): Uint8Array[] {
+    const addresses = this._runtime.qrvmQrl.precompileAddresses;
+    if (addresses === undefined) {
+      throw new InvalidInputError("QRL precompile addresses are unavailable");
+    }
+    return addresses().map((address) => address.toBytes());
   }
 
   public async getLatestBlock(): Promise<Block> {
@@ -2623,12 +2659,14 @@ function traceOf(
   }
 
   const utilQrl = runtime.utilQrl;
-  if (utilQrl === undefined) {
+  const isPrecompile = runtime.qrvmQrl.isPrecompile;
+  if (utilQrl === undefined || isPrecompile === undefined) {
     throw new InvalidInputError("QRL address helpers are unavailable");
   }
   const tracer = createTracer(spec, {
     ...run,
     addresses: {
+      isPrecompile,
       fromBytes: (bytes) => utilQrl.Address.fromBytes(bytes),
       ofCreate: (creator, nonce) =>
         utilQrl.createContractAddress(creator, nonce),

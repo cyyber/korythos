@@ -26,7 +26,7 @@ packages with a locally built `qrljs-monorepo` checkout:
 ~~~sh
 cd /path/to/qrljs-monorepo
 npm install
-npm run build
+npm run build --workspaces --if-present
 
 cd /path/to/korythos-project
 export QRLJS_MONOREPO_PATH=/path/to/qrljs-monorepo
@@ -82,7 +82,14 @@ Korythos reads `QRLJS_MONOREPO_PATH`; when neither is set, the released
 
 `accounts` is an array of local account objects. Each account needs a QRL
 address. `balance` can be a decimal string, hex string, or safe non-negative
-number. `nonce` is optional.
+number. `nonce` is optional. The final genesis balances together may use at
+most 105,000,000 quanta (10^18 planck per quantum). The in-process network
+has no beacon rewards.
+
+Access lists and traces follow the precompiles provided by the loaded QRLJS
+runtime. To test the SHA-512 precompile at `0x08` and 64-byte deposit roots
+with an older installed runtime, set `QRLJS_MONOREPO_PATH` to a built checkout
+that supports them.
 
 `from` sets the default sender for transactions on this network.
 

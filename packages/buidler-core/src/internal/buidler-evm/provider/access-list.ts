@@ -9,11 +9,6 @@ const CALL = 0xf1;
 const DELEGATECALL = 0xf4;
 const STATICCALL = 0xfa;
 
-// The precompiles of go-qrl, at the addresses 1 to 7: they are warm for any
-// transaction, so no access list names them.
-const PRECOMPILES = 7;
-const ADDRESS_BYTES = 64;
-
 export interface AccessTuple {
   address: Uint8Array;
   storageKeys: Uint8Array[];
@@ -53,13 +48,17 @@ export class AccessListTracer {
    *  whether the run touches it or not.
    * @param sender The sender of the transaction.
    * @param receiver Its receiver, or the contract it creates.
+   * @param precompiles The addresses the loaded runtime keeps warm.
    */
-  constructor(given: AccessTuple[], sender: Uint8Array, receiver: Uint8Array) {
+  constructor(
+    given: AccessTuple[],
+    sender: Uint8Array,
+    receiver: Uint8Array,
+    precompiles: readonly Uint8Array[]
+  ) {
     this._excluded.add(toKey(sender));
     this._excluded.add(toKey(receiver));
-    for (let precompile = 1; precompile <= PRECOMPILES; precompile++) {
-      const address = new Uint8Array(ADDRESS_BYTES);
-      address[ADDRESS_BYTES - 1] = precompile;
+    for (const address of precompiles) {
       this._excluded.add(toKey(address));
     }
 

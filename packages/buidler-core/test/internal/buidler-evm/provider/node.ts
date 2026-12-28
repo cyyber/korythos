@@ -86,6 +86,26 @@ describe("Korythos QRL node", function () {
     assert.deepEqual(latest.header.stateRoot, new Uint8Array(64).fill(7));
   });
 
+  it("caps the merged genesis and local account balances in planck", async function () {
+    const runtime = createRuntime();
+    const genesis = {
+      sender: { balance: "105000000000000000000000000" },
+      receiver: { balance: "0x1" },
+    };
+    const node = await KorythosNode.create(runtime, {
+      genesis,
+      accounts: [{ address: "sender", balance: "104999999999999999999999999" }],
+    });
+    assert.equal(await node.getAccountBalance("receiver"), bigint(1));
+
+    try {
+      await KorythosNode.create(runtime, { genesis });
+      assert.fail("accepted a genesis allocation one planck over the cap");
+    } catch (error) {
+      assert.include((error as Error).message, "exceeds 105000000 quanta");
+    }
+  });
+
   it("Initializes and exposes local accounts", async function () {
     const runtime = createRuntime();
     const node = await KorythosNode.create(runtime, {
